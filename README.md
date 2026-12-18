@@ -115,6 +115,7 @@ Serve `/bitpont.js` on your site and load it once. The example works offline, so
 | Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
+| OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
 | AI assistants | [Six read-only tools for MCP, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Snapshot coverage and data sources](DATA.md) |
 
