@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.png binary
+core/market-data.mjs linguist-generated=true

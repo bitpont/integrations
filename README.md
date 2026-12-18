@@ -2,6 +2,8 @@
 
 Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading dashboard. Select exact token contracts, request an estimate and open the same market on [Bitpont](https://www.bitpont.com/). Users enter the amount again, review fresh terms and sign in their wallets.
 
+[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download widget JavaScript v1.1.1](https://www.bitpont.com/assets/js/bitpont-widgets-1.1.1.js) · [Partner Kit v1.1.1](https://github.com/bitpont/integrations/releases/tag/v1.1.1)
+
 ![Widget Studio with a USDC to WETH swap on Base and its embed code](docs/studio.png)
 
 ## Start with a wallet-free example

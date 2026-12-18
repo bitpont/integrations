@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.zip
+*.tar.gz
+Bitpont-Widget-Studio-*.html
+PUBLIC.sha256
+RELEASE.sha256
+deploy/
+deploy.sh
+.env
+.env.*
+*.pem
+*.key
+*.log
+__pycache__/
+*.pyc
+.DS_Store
