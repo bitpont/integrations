@@ -69,3 +69,14 @@ test('network list distinguishes explicit addresses from reviewed native selecto
   assert.doesNotMatch(result.stdout, /^evm-(2741|48900)\t/m);
   assert.match(result.stderr, /Offline catalogue/);
 });
+
+test('bridge search keeps the two HYPE assets separate and excludes networks on hold', () => {
+  const result = run('--find', elysium, 'hype');
+  assert.equal(result.status, 0, result.stderr);
+  const rows = result.stdout.trim().split('\n').slice(1);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.includes(zero + '\treviewed\tnative or address'));
+  assert.ok(rows.some(row => row.endsWith('\tunreviewed\taddress only')));
+  rejects('--find', 'evm-2741', 'ETH');
+  rejects('--find', 'evm-48900', 'ETH');
+});

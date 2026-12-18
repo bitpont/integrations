@@ -43,16 +43,39 @@ Host `dist/bitpont.js` at `/bitpont.js` on your HTTPS website. Load the script o
 
 For estimates inside the widget, mount the [quote relay](relay/README.md) at `/bitpont/quote` on your origin and add `quotes="relay"` to the element. The [Partner Kit guide](PARTNERS.md) includes complete examples and event handling.
 
+### Generate a swap widget for one network
+
+Use the [swap example](examples/swap.mjs) from a checkout of `main` with Node.js 24. If your website has no quote relay, this gives you the same **Market links** mode you can select in Widget Studio.
+
+```sh
+node examples/swap.mjs --networks
+node examples/swap.mjs --find etherlink USDC
+node examples/swap.mjs etherlink native 0x796ea11fa2dd751ed01b53c372ffdb4aaa8f00f9 > swap.html
+```
+
+The last command writes an HTML fragment for [XTZ to USDC on Etherlink](https://www.bitpont.com/swap/etherlink/xtz/usdc/). Check the market ID and review URL printed in your terminal, then paste the fragment into the page that serves `/bitpont.js`. Include the script tag just once per page.
+
+Use `--find` to see every matching identifier and its review status. For example, `node examples/swap.mjs --find ethereum USDC` shows two contracts. Verify the full identifier with the issuer before using it. The example refuses flagged tokens and unsupported directions. It warns when a selected token is unreviewed.
+
+Use `native` only where `--networks` offers it. Arc and Solana require both identifiers in this swap catalogue. For [USDC to EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/), run the following command.
+
+```sh
+node examples/swap.mjs arc 0x3600000000000000000000000000000000000000 0xbef5f6d51cb62b58e6a8f77868681825c6fe21c1
+```
+
+Both examples use the offline [catalogue](DATA.md). Check the pair on Bitpont for current availability and pricing.
+
 ### Select a bridge asset when symbols collide
 
 Elysium has two assets named HYPE in the [catalogue](DATA.md). To select native HYPE for a bridge from Ethereum, run the [bridge example](examples/bridge.mjs) from a checkout of `main` with Node.js 24.
 
 ```sh
 node examples/bridge.mjs --networks
+node examples/bridge.mjs --find evm-99901 HYPE
 node examples/bridge.mjs ethereum native evm-99901 native > bridge.html
 ```
 
-The first command lists network IDs and whether each accepts `native`. The second writes an HTML fragment and prints the market ID and review URL in your terminal. You can also supply a full contract address or mint in either token position. Keep the case of Solana mints.
+The first command lists network IDs and whether each accepts `native`. The second lists both HYPE identifiers. The third writes an HTML fragment and prints the market ID and review URL in your terminal. You can also supply a full contract address or mint in either token position. Keep the case of Solana mints.
 
 Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit are excluded from this example pending support checks.
 
