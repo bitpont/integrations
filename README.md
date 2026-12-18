@@ -31,6 +31,23 @@ npm start
 
 Open [the local Studio](http://127.0.0.1:8787/) and choose **Swap** or **Bridge**. Select a network and look up a token by address. Copy the embed code for a website or copy the market ID for an adapter. The preview server binds to loopback.
 
+## Inspect a network in Postman or Bruno
+
+[Download the collection](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont.postman_collection.json) or [review the JSON](examples/Bitpont.postman_collection.json) before importing. In Postman or Bruno, choose **Import** and select the downloaded file. No API key, wallet or environment is required.
+
+1. Open **Arc** and send **Swap settings (arc)**. Check the example token identifiers against the [swap network guide](https://www.bitpont.com/developers/swap-networks/).
+2. In the same folder, send **Bridge tokens (evm:5042)**. The bridge endpoint uses a chain ID. A token can appear in the swap catalogue without appearing in the bridge response.
+3. Before embedding a pair, check the exact contract or mint and request a fresh estimate. Token lists can be partial and do not establish a live route.
+
+The file groups 26 swap lookups and 52 bridge lookups into 58 network folders. Abstract and Zircuit are excluded pending support checks. Each request is a public GET to Bitpont. Send one request at a time to stay within the [shared request budget](https://www.bitpont.com/developers/free-access/). If the service returns HTTP 429, follow `Retry-After`.
+
+To export one network offline, pass a chain ID such as `evm:5042` or `solana:mainnet` to the generator in a checkout of `main`. For example, the first command exports Arc and the second rebuilds the full collection.
+
+```sh
+node examples/network-collection.mjs evm:5042 > arc.postman_collection.json
+node examples/network-collection.mjs > examples/Bitpont.postman_collection.json
+```
+
 ## Embed a market
 
 Host `dist/bitpont.js` at `/bitpont.js` on your HTTPS website. Load the script once. The following elements open the selected market for review.

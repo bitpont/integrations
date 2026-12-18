@@ -1,0 +1,2509 @@
+{
+  "info": {
+    "name": "Bitpont network discovery",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Choose a network, then send one GET request. No API key, wallet or scripts. Avoid running every folder together. Respect Retry-After on HTTP 429. https://www.bitpont.com/developers/free-access/"
+  },
+  "item": [
+    {
+      "name": "ApeChain",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:33139)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:33139",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:33139"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aptos",
+      "item": [
+        {
+          "name": "Swap settings (aptos)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=aptos",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "aptos"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Arbitrum",
+      "item": [
+        {
+          "name": "Swap settings (arbitrum)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=arbitrum",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "arbitrum"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:42161)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:42161",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:42161"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Arc",
+      "item": [
+        {
+          "name": "Swap settings (arc)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=arc",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "arc"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:5042)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:5042",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:5042"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Avalanche",
+      "item": [
+        {
+          "name": "Swap settings (avalanche)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=avalanche",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "avalanche"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:43114)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:43114",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:43114"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Base",
+      "item": [
+        {
+          "name": "Swap settings (base)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=base",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "base"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:8453)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:8453",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:8453"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Berachain",
+      "item": [
+        {
+          "name": "Swap settings (berachain)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=berachain",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "berachain"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:80094)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:80094",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:80094"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "BNB Chain",
+      "item": [
+        {
+          "name": "Swap settings (bnb)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=bnb",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "bnb"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:56)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:56",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:56"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "BOB",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:60808)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:60808",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:60808"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Boba Network",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:288)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:288",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:288"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Celo",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:42220)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:42220",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:42220"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Codex",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:81224)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:81224",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:81224"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cronos",
+      "item": [
+        {
+          "name": "Swap settings (cronos)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=cronos",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "cronos"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:25)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:25",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:25"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doma",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:97477)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:97477",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:97477"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eclipse",
+      "item": [
+        {
+          "name": "Swap settings (eclipse)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=eclipse",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "eclipse"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edge",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:3343)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:3343",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:3343"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elysium",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:99901)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:99901",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:99901"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ethereum",
+      "item": [
+        {
+          "name": "Swap settings (ethereum)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=ethereum",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "ethereum"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:1)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:1",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:1"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Etherlink",
+      "item": [
+        {
+          "name": "Swap settings (etherlink)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=etherlink",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "etherlink"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Flow EVM",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:747)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:747",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:747"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gensyn",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:685689)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:685689",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:685689"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gnosis",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:100)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:100",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:100"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "HyperEVM",
+      "item": [
+        {
+          "name": "Swap settings (hyperevm)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=hyperevm",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "hyperevm"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:999)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:999",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:999"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ink",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:57073)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:57073",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:57073"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Katana",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:747474)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:747474",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:747474"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Linea",
+      "item": [
+        {
+          "name": "Swap settings (linea)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=linea",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "linea"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:59144)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:59144",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:59144"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Manta Pacific",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:169)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:169",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:169"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mantle",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:5000)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:5000",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:5000"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "MegaETH",
+      "item": [
+        {
+          "name": "Swap settings (megaeth)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=megaeth",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "megaeth"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:4326)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:4326",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:4326"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Metis",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:1088)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:1088",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:1088"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mode",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:34443)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:34443",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:34443"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Monad",
+      "item": [
+        {
+          "name": "Swap settings (monad)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=monad",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "monad"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:143)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:143",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:143"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Morph",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:2818)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:2818",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:2818"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mythos",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:42018)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:42018",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:42018"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optimism",
+      "item": [
+        {
+          "name": "Swap settings (optimism)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=optimism",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "optimism"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:10)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:10",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:10"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Plasma",
+      "item": [
+        {
+          "name": "Swap settings (plasma)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=plasma",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "plasma"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:9745)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:9745",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:9745"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Plume",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:98866)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:98866",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:98866"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Polygon",
+      "item": [
+        {
+          "name": "Swap settings (polygon)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=polygon",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "polygon"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:137)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:137",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:137"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Robinhood Chain",
+      "item": [
+        {
+          "name": "Swap settings (robinhood)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=robinhood",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "robinhood"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:4663)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:4663",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:4663"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ronin",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:2020)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:2020",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:2020"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scroll",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:534352)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:534352",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:534352"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sei",
+      "item": [
+        {
+          "name": "Swap settings (sei)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=sei",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "sei"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:1329)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:1329",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:1329"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shape",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:360)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:360",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:360"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Solana",
+      "item": [
+        {
+          "name": "Swap settings (solana)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=solana",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "solana"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (solana:mainnet)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=solana:mainnet",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "solana:mainnet"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Somnia",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:5031)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:5031",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:5031"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Soneium",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:1868)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:1868",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:1868"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sonic",
+      "item": [
+        {
+          "name": "Swap settings (sonic)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=sonic",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "sonic"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:146)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:146",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:146"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sonic SVM",
+      "item": [
+        {
+          "name": "Swap settings (sonic-svm)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=sonic-svm",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "sonic-svm"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stable",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:988)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:988",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:988"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sui",
+      "item": [
+        {
+          "name": "Swap settings (sui)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=sui",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "sui"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tempo",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:4217)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:4217",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:4217"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "TRON",
+      "item": [
+        {
+          "name": "Swap settings (tron)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=tron",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "tron"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unichain",
+      "item": [
+        {
+          "name": "Swap settings (unichain)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/agent/discovery/swap-integration?network=unichain",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "agent",
+                "discovery",
+                "swap-integration"
+              ],
+              "query": [
+                {
+                  "key": "network",
+                  "value": "unichain"
+                }
+              ]
+            },
+            "description": "Inspect the example pair and token identifiers before requesting a quote. https://www.bitpont.com/developers/swap-networks/"
+          }
+        },
+        {
+          "name": "Bridge tokens (evm:130)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:130",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:130"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "World Chain",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:480)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:480",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:480"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "X Layer",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:196)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:196",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:196"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "XDC",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:50)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:50",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:50"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "zkSync Era",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:324)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:324",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:324"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Zora",
+      "item": [
+        {
+          "name": "Bridge tokens (evm:7777777)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:7777777",
+              "protocol": "https",
+              "host": [
+                "www",
+                "bitpont",
+                "com"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "read",
+                "bridge.tokens"
+              ],
+              "query": [
+                {
+                  "key": "chainId",
+                  "value": "evm:7777777"
+                }
+              ]
+            },
+            "description": "Check chain and token identifiers. Provider data can be partial. A token record does not guarantee a route."
+          }
+        }
+      ]
+    }
+  ]
+}
