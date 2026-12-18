@@ -43,6 +43,19 @@ Host `dist/bitpont.js` at `/bitpont.js` on your HTTPS website. Load the script o
 
 For estimates inside the widget, mount the [quote relay](relay/README.md) at `/bitpont/quote` on your origin and add `quotes="relay"` to the element. The [Partner Kit guide](PARTNERS.md) includes complete examples and event handling.
 
+### Select a bridge asset when symbols collide
+
+Elysium has two assets named HYPE in the [catalogue](DATA.md). To select native HYPE for a bridge from Ethereum, run the [bridge example](examples/bridge.mjs) from a checkout of `main` with Node.js 24.
+
+```sh
+node examples/bridge.mjs --networks
+node examples/bridge.mjs ethereum native evm-99901 native > bridge.html
+```
+
+The first command lists network IDs and whether each accepts `native`. The second writes an HTML fragment and prints the market ID and review URL in your terminal. You can also supply a full contract address or mint in either token position. Keep the case of Solana mints.
+
+Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit are excluded from this example pending support checks.
+
 ## Choose an integration
 
 | Use case | Guide |
