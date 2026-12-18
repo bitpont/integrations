@@ -31,6 +31,16 @@ npm start
 
 Open [the local Studio](http://127.0.0.1:8787/) and choose **Swap** or **Bridge**. Select a network and look up a token by address. Copy the embed code for a website or copy the market ID for an adapter. The preview server binds to loopback.
 
+## Check token identity across networks
+
+The [network reference](docs/network-reference.md) lists all 60 chain identifiers and the matching swap and bridge slugs. In a checkout of `main`, compare an exact token across both products offline. For example, inspect the six-decimal USDC interface on Arc.
+
+```sh
+node examples/asset-identity.mjs evm:5042 --address 0x3600000000000000000000000000000000000000
+```
+
+Run `node examples/asset-identity.mjs --audit` to find conflicting decimals or native asset flags. The bundled snapshot contains three precision conflicts, so the audit exits with code `2` for review. Check current onchain metadata before calculating amounts.
+
 ## Inspect a network in Postman or Bruno
 
 [Download the collection](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont.postman_collection.json) or [review the JSON](examples/Bitpont.postman_collection.json) before importing. In Postman or Bruno, choose **Import** and select the downloaded file. No API key, wallet or environment is required.
