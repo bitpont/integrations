@@ -1,0 +1,241 @@
+// Server-side integrations for existing bots. No registration, polling or message
+// delivery starts on import. Remote market calls are read-only estimates.
+import { routes, validateAmount } from '../core/routes.mjs';
+import { requestQuote } from '../core/quote.mjs';
+import { formatQuote } from '../core/display.mjs';
+import { quoteMarket, quoteInput, needsWallet } from '../core/market-quote.mjs';
+
+const BUTTON = 'Review on Bitpont';
+const REVIEW = 'Re-enter the amount on Bitpont. Check the latest quote, fees and recipient before signing in your wallet.';
+const PRIVACY = 'Never send wallet addresses, private keys or recovery phrases in chat.';
+const NO_WALLET = 'A linked public address is required for an EVM comparison. Open the pair on Bitpont to connect your wallet.';
+const UNAVAILABLE = 'No verified quote available. Check the market on Bitpont.';
+const BUSY = 'Quote limit reached. Try again later.';
+const validUser = id => /^[1-9]\d{0,19}$/.test(String(id));
+const isEvmSwap = route => route.kind === 'swap' && route.from.chain.startsWith('evm:');
+
+// Discord API chat input, STRING choices, exact decimal as STRING, INTEGER bps.
+export const discordCommand = {
+  name: 'bitpont', type: 1,
+  description: 'Review a Bitpont swap or bridge. Include an amount to request an estimate.',
+  options: [
+    { name: 'market', type: 3, description: 'Choose a pair and direction', required: true,
+      choices: routes.map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
+    { name: 'amount', type: 3, description: 'Amount in source tokens, e.g. 0.1', min_length: 1, max_length: 97 },
+    { name: 'bps', type: 4, description: 'Slippage in basis points, default 50 (0.50%)', min_value: 1, max_value: 300 }
+  ]
+};
+
+// Full IDs may exceed the Discord choice-value limit, so use a separate free-text command.
+export const discordMarketCommand = {
+  ...discordCommand, name:'bitpont-market',
+  options:[{ name:'market', type:3, required:true, min_length:1, max_length:800,
+    description:'Paste a Widget Studio market ID or type find swap base USDC' },
+    ...discordCommand.options.slice(1)]
+};
+
+const safeTicker = value => typeof value === 'string' && /^[a-zA-Z0-9._$+-]{1,28}$/.test(value) ?
+  value.replaceAll('.', '·').replaceAll('_','-') : 'Token';
+const addressForm = /^[A-Za-z0-9_:]{1,300}$/;
+const searchHelp = 'Use find swap base USDC or find bridge ethereum USDC. Add a numeric offset to see more results.';
+
+async function findTokens(args) {
+  const [,kind,slug,query,offset='0'] = args;
+  if (args.length < 4 || args.length > 5 || !['swap','bridge'].includes(kind) ||
+      !/^[a-z0-9-]{1,48}$/.test(slug) || !/^[a-z0-9_$+.:-]{1,300}$/i.test(query) ||
+      !/^\d{1,6}$/.test(offset)) return {text:searchHelp};
+  const {searchTokens} = await import('../core/catalogue.mjs');
+  const start = Number(offset);
+  const {items, total} = await searchTokens(kind, slug, query, start, 5);
+  const lines = [kind + ' · ' + slug + ' · ' + Number(total) + ' matches'];
+  for (const token of items.slice(0,5)) {
+    if (typeof token.address !== 'string' || !addressForm.test(token.address)) continue;
+    lines.push((token.flagged ? 'Flagged · ' : '') + safeTicker(token.symbol) + '  ' + token.address);
+  }
+  if (lines.length < 2) lines.push('No tokens on this page. Check the network and spelling.');
+  if (start + 5 < total) lines.push('Next offset ' + (start + 5));
+  lines.push(kind==='swap' ? 'ID format s~network~input~output' : 'ID format b~source~input~destination~output');
+  return {text:lines.join('\n')};
+}
+
+function safePair(route, id) {
+  const url = new URL(route.url);
+  if (route.id !== id || !['swap','bridge'].includes(route.kind) || url.origin !== 'https://www.bitpont.com' ||
+      url.username || url.password || url.search || url.hash || !url.pathname.startsWith('/'+route.kind+'/')) throw Error();
+  const clean = asset => {
+    if (typeof asset.address !== 'string' || !addressForm.test(asset.address)) throw Error();
+    return {...asset, symbol:safeTicker(asset.symbol)};
+  };
+  const from = clean(route.from), to = clean(route.to);
+  const label = a => a.symbol + ' on ' + safeTicker(a.network) + ' (' + a.address.slice(0,6) + '…' + a.address.slice(-4) + ')';
+  const caution = from.flagged || to.flagged ? 'Flagged token. Verify both assets before continuing.\n' : '';
+  return {...route, from, to, label:caution + label(from) + ' → ' + label(to)};
+}
+
+function summaryOf(route, view) {
+  if (view.market !== route.url || view.expiresAt <= Date.now()) throw Error();
+  const notes = view.notes.map(line => line.replace(/(Additional source fee [0-9.]+ )([a-zA-Z0-9._-]+)\.$/,
+    (_, prefix, symbol) => prefix + safeTicker(symbol) + '.'));
+  return ['Estimate for '+view.quantity+' '+route.from.symbol,
+    ...view.rows.map(r => r.name+' · '+r.output+' '+r.symbol+' · minimum '+r.minimum+' '+r.symbol+
+      ' · Bitpont fee '+r.rate+' ('+r.fee+')'), ...notes,
+    'Refresh by '+new Date(view.expiresAt).toISOString()].join('\n');
+}
+
+function catalogue(kind) {
+  const lines = [
+    'Bitpont markets',
+    '/bitpont MARKET AMOUNT [BPS]',
+    'Use a Widget Studio ID or one of the shortcuts below.',
+    '/bitpont find swap base USDC',
+    'Example: /bitpont bridge-base-usdc-ethereum-usdc 100',
+    'Default slippage 50 bps (0.50%). Omit amount to open a pair without a quote.',
+    PRIVACY
+  ];
+  for (const k of ['swap','bridge']) {
+    if (kind && kind !== k) continue;
+    lines.push('', k === 'swap' ? 'Swaps' : 'Bridges');
+    for (const r of routes) if (r.kind === k) lines.push(r.id + ' · ' + r.label);
+  }
+  return { text: lines.join('\n') };
+}
+
+function waitUntil(value) {
+  if (typeof value !== 'string' || value.length > 64) return 0;
+  if (/^\d+$/.test(value)) return Date.now() + Number(value) * 1000;
+  return Date.parse(value) || 0;
+}
+
+// A faulty account lookup cannot block the entire quote pool indefinitely.
+async function lookup(resolveAddress, identity) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      new Promise(resolve => {
+        timer = setTimeout(() => { controller.abort(); resolve(undefined); }, 3000);
+      }),
+      Promise.resolve().then(() => resolveAddress({ ...identity, signal: controller.signal }))
+    ]);
+  } catch {
+    return undefined;
+  } finally { clearTimeout(timer); }
+}
+
+export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
+  if (typeof transport !== 'function' || (evmAddress !== undefined && typeof evmAddress !== 'function')) {
+    throw new TypeError('Expected function for bot transport or address lookup.');
+  }
+  const pending = new Set(), recent = new Set(), starts = [];
+  let pausedUntil = 0;
+  const paused = () => pausedUntil > Date.now();
+  const pauseMessage = () => 'Quotes paused. Retry in ' + Math.max(1, Math.ceil((pausedUntil - Date.now()) / 1000)) + ' s.';
+
+  async function respond({ platform, userId, direct, market, amount, bps, search }) {
+    let route = routes.find(r => r.id === market);
+    const dynamic = !route;
+    const pair = msg => route ? {url:route.url,text:route.label+'\n'+msg+'\n\n'+REVIEW} : {text:msg};
+    const linkOnly = amount === undefined && bps === undefined;
+    const limit = bps ?? 50;
+    if (search && !linkOnly) return {text:searchHelp};
+    if (!search && dynamic && (typeof market !== 'string' || market.length > 800 || !/^[sb]~[a-zA-Z0-9_~:-]+$/.test(market)))
+      return {text:'Unknown market. Select a Bitpont pair. '+PRIVACY};
+    if (!Number.isInteger(limit) || limit < 1 || limit > 300) return { text: 'Use 1 through 300 whole basis points.' };
+    if (!dynamic) {
+      if (linkOnly) return pair('Pair link only. No quote requested.');
+      try { validateAmount(route, amount); } catch {
+        return { text: 'Use a positive decimal amount in ' + route.from.symbol + ' with up to ' + route.from.decimals + ' decimal places.' };
+      }
+      if (isEvmSwap(route) && (!direct || !evmAddress)) return pair(NO_WALLET);
+    }
+    const key = platform + '/' + userId;
+    if (paused()) return pair(pauseMessage());
+    const now = Date.now();
+    while (starts.length && starts[0] <= now - 60_000) starts.shift();
+    if (pending.size >= 2 || pending.has(key) || recent.has(key) || starts.length >= 10) return pair(BUSY);
+    pending.add(key);
+    starts.push(now);
+    try {
+      if (search) return await findTokens(search);
+      if (dynamic) {
+        const {resolveMarket} = await import('../core/catalogue.mjs');
+        route = safePair(await resolveMarket(market), market);
+        if (linkOnly) return pair('Pair link only. No quote requested.');
+        if (needsWallet(route)) return pair('This pair requires a wallet on Bitpont.');
+        // Validate amounts and networks before consulting a private account service.
+        try { quoteInput(route,amount,limit); } catch { return {text:'Check the amount and token precision.'}; }
+      }
+      let wallet;
+      if (direct && evmAddress && isEvmSwap(route)) {
+        wallet = await lookup(evmAddress, { platform, userId, chain: route.from.chain });
+        if (typeof wallet !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(wallet) || !BigInt(wallet)) {
+          if (!dynamic) return pair(NO_WALLET);
+          wallet = undefined;
+        }
+      }
+      if (paused()) return pair(pauseMessage());
+      const summary = dynamic ?
+        summaryOf(route, await quoteMarket(route,amount,limit,wallet,transport)) :
+        formatQuote(route,await requestQuote(route.id,amount,limit,wallet,transport));
+      // Avoid unsafe message content, accidental user-address disclosure and partial fee summaries.
+      if (typeof summary !== 'string' || !summary.trim() || summary.length > 1500 ||
+        /(?:https?:|www\.|@|[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069])/i.test(summary) ||
+        (wallet && summary.toLowerCase().includes(wallet.toLowerCase()))) return pair(UNAVAILABLE);
+      return pair(summary + '\nRequested slippage ' + limit + ' bps.');
+    } catch (error) {
+      const retryAt = waitUntil(error?.retryAfter);
+      const fallback = error?.status === 429 && retryAt <= Date.now() ? Date.now() + 60_000 : 0;
+      pausedUntil = Math.max(pausedUntil, retryAt, fallback);
+      return pair(paused() ? pauseMessage() : route ? UNAVAILABLE : 'Catalogue lookup failed. Check the network and market ID.');
+    } finally {
+      pending.delete(key);
+      recent.add(key);
+      setTimeout(() => recent.delete(key), 5000).unref();
+    }
+  }
+
+  async function telegram(ctx) {
+    if (!ctx.message || ctx.from?.is_bot || !validUser(ctx.from?.id)) return;
+    if (ctx.chat?.type !== 'private' || String(ctx.chat.id) !== String(ctx.from.id)) {
+      return ctx.reply('Use /bitpont in a private chat with this bot. ' + PRIVACY);
+    }
+    const args = String(ctx.message.text ?? '').trim().split(/\s+/).slice(1);
+    let response;
+    if (!args.length || (args.length === 1 && ['swap','bridge','help'].includes(args[0]))) {
+      response = catalogue(args[0] === 'help' ? undefined : args[0]);
+    } else if (args[0] === 'find') {
+      response = await respond({platform:'telegram',userId:String(ctx.from.id),direct:true,search:args});
+    } else if (args.length > 3 || (args.length === 3 && !/^[1-9]\d{0,2}$/.test(args[2]))) {
+      response = { text: 'Use /bitpont MARKET AMOUNT [BPS]. ' + PRIVACY };
+    } else {
+      response = await respond({ platform: 'telegram', userId: String(ctx.from.id), direct: true,
+        market: args[0], amount: args[1], bps: args[2] === undefined ? undefined : Number(args[2]) });
+    }
+    const options = { link_preview_options: { is_disabled: true } };
+    if (response.url) options.reply_markup = { inline_keyboard: [[{ text: BUTTON, url: response.url }]] };
+    return ctx.reply(response.text, options);
+  }
+
+  function installTelegram(bot) {
+    bot.command('bitpont', telegram);
+    return bot;
+  }
+
+  async function handleDiscord(interaction) {
+    if (!interaction.isChatInputCommand() || !['bitpont','bitpont-market'].includes(interaction.commandName) ||
+        interaction.user?.bot || !validUser(interaction.user?.id)) return false;
+    await interaction.deferReply({ flags: 64 }); // MessageFlags.Ephemeral
+    const market = interaction.options.getString('market', true).trim();
+    const response = await respond({ platform: 'discord', userId: String(interaction.user.id),
+      direct: !interaction.inGuild() && interaction.context === 1, // BOT_DM only
+      market, search:/^find(?:\s|$)/.test(market) ? market.split(/\s+/) : undefined,
+      amount: interaction.options.getString('amount') ?? undefined,
+      bps: interaction.options.getInteger('bps') ?? undefined });
+    await interaction.editReply({ content: response.text, allowedMentions: { parse: [] },
+      components: response.url ? [{ type: 1, components: [
+        { type: 2, style: 5, label: BUTTON, url: response.url }
+      ] }] : [] });
+    return true;
+  }
+  return { installTelegram, handleDiscord };
+}

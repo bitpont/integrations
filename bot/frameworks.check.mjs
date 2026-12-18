@@ -1,0 +1,53 @@
+// Optional local smoke checks using the actual peer packages. No API connection.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Telegraf } from 'telegraf';
+import { Bot } from 'grammy';
+import { ApplicationCommandManager, MessageFlags, ButtonStyle, ActionRowBuilder, InteractionContextType } from 'discord.js';
+import { createBitpontBot, discordCommand } from './index.mjs';
+
+const identity = { id: 1234, is_bot: true, username: 'testbot', first_name: 'Local' };
+const market = 'bridge-base-usdc-ethereum-usdc';
+const destination = 'https://www.bitpont.com/bridge/base/usdc/ethereum/usdc/';
+const noNetwork = { transport: () => { throw Error('Unexpected quote'); } };
+
+for (const name of ['Telegraf', 'grammY']) {
+  test(name + ' dispatches /bitpont and ignores commands for another bot', async () => {
+    const bot = name === 'Telegraf' ? new Telegraf('1234:local') : new Bot('1234:local', {botInfo:identity});
+    if (name === 'Telegraf') bot.botInfo = identity;
+    const replies = [];
+    bot.use((ctx, next) => {
+      ctx.reply = async (text, options) => { replies.push({ text, options }); };
+      return next();
+    });
+    createBitpontBot(noNetwork).installTelegram(bot);
+    let id = 0;
+    for (const command of ['/bitpont@otherbot', '/bitpont@testbot']) {
+      const sender = {id: 42, is_bot: false, first_name: 'Trader'};
+      await bot.handleUpdate({update_id:++id, message:{
+        message_id:id, chat:{type:'private', id:sender.id}, from:sender, date:Math.floor(Date.now()/1000),
+        text:command + ' ' + market, entities:[{type:'bot_command',offset:0,length:command.length}]
+      }});
+    }
+    assert.equal(replies.length, 1);
+    assert.match(replies[0].text, /Pair link only/);
+    assert.equal(replies[0].options.reply_markup.inline_keyboard[0][0].url, destination);
+  });
+}
+
+test('discord.js serializes the slash command and link component', async () => {
+  const cmd = ApplicationCommandManager.transformCommand(discordCommand);
+  assert.equal(cmd.options[0].choices.length, 18);
+  assert.equal(cmd.options[1].type, 3);
+  assert.equal(cmd.options[1].max_length, 97);
+  let link;
+  await createBitpontBot(noNetwork).handleDiscord({
+    commandName: cmd.name, user: {id:'12345'}, context: InteractionContextType.BotDM,
+    isChatInputCommand: () => true, inGuild: () => false,
+    options:{getString: key => key === 'market' ? market : null, getInteger: () => null},
+    deferReply: async ({flags}) => assert.equal(flags, MessageFlags.Ephemeral),
+    editReply: async ({components}) => { link = ActionRowBuilder.from(components[0]).toJSON().components[0]; }
+  });
+  assert.equal(link.url, destination);
+  assert.equal(link.style, ButtonStyle.Link);
+});

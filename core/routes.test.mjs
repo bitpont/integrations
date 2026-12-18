@@ -1,0 +1,110 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {routes,nextMarkets,makeQuote} from './routes.mjs';
+import {requestQuote} from './quote.mjs';
+import {check} from './check.mjs';
+
+const read=name=>JSON.parse(readFileSync(new URL('./cases/'+name+'.json',import.meta.url)));
+const demoWallet='0x'+'1'.repeat(40);
+const bridge='bridge-base-usdc-ethereum-usdc',sol='swap-sol-usdc',evm='swap-base-weth-usdc';
+const reply=data=>async()=>({ok:true,json:async()=>({data})});
+
+test('one distinct Bitpont pair URL per direction, no trackers or wallet information',()=>{
+  assert.equal(routes.filter(r=>r.kind==='swap').length,10);
+  assert.equal(routes.filter(r=>r.kind==='bridge').length,8);
+  assert.equal(new Set(routes.map(r=>r.url)).size,18);
+  for(const r of routes){
+    const u=new URL(r.url);
+    assert.equal(u.origin,'https://www.bitpont.com');
+    assert.equal(u.pathname.slice(1,-1).replaceAll('/','-'),r.id);
+    assert.equal(u.search+u.hash,'');
+    assert.equal(r.from.chain===r.to.chain,r.kind==='swap');
+  }
+});
+for(const r of routes){
+  test(r.id+' preserves both asset identities, chain and precision',()=>{
+    const q=makeQuote(r.id,'1',50,demoWallet),p=q.body;
+    assert.equal(q.market,r.url);
+    assert.equal(p.amount,(10n**BigInt(r.from.decimals)).toString());
+    assert.equal(p.from??p.inputMint,r.from.address);
+    assert.equal(p.to??p.outputMint,r.to.address);
+    assert.equal(p.slippageBps,50);
+    if(r.kind==='bridge'){
+      assert.equal(p.sourceChain,r.from.chain);assert.equal(p.destinationChain,r.to.chain);
+      assert.ok(!('wallet' in p || 'recipient' in p || 'sourceWallet' in p));
+    }else if (r.from.network==='solana')assert.ok(!('wallet' in p));
+    else {assert.equal(p.network,r.from.network);assert.equal(p.wallet,demoWallet);}
+  });
+}
+test('Base credit offers only Base native USDC as input',()=>{
+  const result=nextMarkets(check(read('base')));
+  assert.equal(result.length,4);
+  assert.deepEqual(result.map(r=>r.to.name),['Base','Ethereum','Solana','Arbitrum']);
+});
+test('BNB credit starts the bridge with the correct WBNB identity',()=>{
+  const result=nextMarkets(check(read('bsc')));
+  assert.deepEqual(result.map(r=>r.id),['swap-bnb-wbnb-usdt','bridge-evm-56-wbnb-base-usdc']);
+});
+test('pending, below minimum, malformed, ambiguous or unknown credits never suggest a follow-up',()=>{
+  const x=read('base');
+  for(const v of [{...x,receipt:null},{...x,decimals:18},{...x,chainId:9,receiptChainId:9},
+      {...x,minimum:'7'}, {...x,token:demoWallet},null,{}]) assert.deepEqual(nextMarkets(check(v)),[]);
+  x.receipt.logs.length=0;assert.deepEqual(nextMarkets(check(x)),[]);
+});
+test('base units retain precision and cannot silently round to zero',()=>{
+  assert.equal(makeQuote(bridge,'0.000001',1).body.amount,'1');
+  assert.equal(makeQuote(sol,'1.000000001',300).body.amount,'1000000001');
+  for(const amount of ['0','1.0000001','-1','1e2',1,'0x12',''])assert.throws(()=>makeQuote(bridge,amount,50));
+  for(const bps of [0,301,4.2,'1'])assert.throws(()=>makeQuote(bridge,'1',bps));
+  assert.throws(()=>makeQuote(sol,'18446744074',50));
+});
+test('only allowlisted markets and valid EVM wallet forms',()=>{
+  assert.throws(()=>makeQuote('https://example.com','1',50));
+  for(const wallet of ['0x'+'0'.repeat(40),'0x'+'a'.repeat(64),undefined])assert.throws(()=>makeQuote(evm,'1',50,wallet));
+});
+test('a bridge quote is an estimate, no workspace or order creation headers are sent',async()=>{
+  const q=makeQuote(bridge,'100',50);
+  const data={source:{chainId:'evm:8453',address:q.body.from},destination:{chainId:'evm:1',address:q.body.to},
+    submitted:false,provider:'debridge',amount:'100000000',minOut:'97500000',outAmount:'98000000',
+    expiresAt:Date.now()+60000,fee:{basis:'source-input',referralCode:33127,
+    recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9',sourceAsset:q.body.from,chainId:'evm:8453',state:'quoted',settlementVerified:false,
+    bps:40,expectedBaseUnits:'400000'},workspace:'dummy'};
+  const r=await requestQuote(bridge,'100',50,undefined,async(url,options)=>{
+    assert.equal(url,'https://www.bitpont.com/api/v1/agent/bridge/quote');
+    assert.equal(options.redirect,'error');assert.equal(options.credentials,'omit');
+    assert.deepEqual(JSON.parse(options.body),q.body);
+    assert.deepEqual(Object.keys(options.headers),['Content-Type']);
+    return reply(data)();
+  });
+  assert.ok(!('workspace' in r));assert.equal(r.fee.settlementVerified,false);
+  for(const inc of [{amount:'1'},{submitted:true},{expiresAt:1},{fee:{...data.fee,recipient:demoWallet}},{fee:{...data.fee,settlementVerified:true}},
+      {source:data.destination},{destination:data.source},{minOut:'99999999999'}])
+    await assert.rejects(requestQuote(bridge,'100',50,undefined,reply({...data,...inc})));
+});
+test('Jupiter estimates retain the actual fee mint and reject contradictory fees',async()=>{
+  const p=makeQuote(sol,'1',50).body;
+  const data={...p,outAmount:'40000000',minOut:'39800000',feeReady:true,submitted:false,fee:{side:'output',mint:p.outputMint,feeBps:40,bps:40,amount:'160000',account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',collectionAccountState:'ready',recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H'}};
+  assert.equal((await requestQuote(sol,'1',50,null,reply(data))).fee.mint,p.outputMint);
+  data.fee.mint=p.inputMint;await assert.rejects(requestQuote(sol,'1',50,null,reply(data)));
+});
+test('show all returned EVM routes, including zero-fee alternatives',async()=>{
+  const routes=[{provider:'kyber',amountOut:'123',minOut:'122',feeBps:40,expectedFeeBaseUnits:'4000000000000000',feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677'},{provider:'lifi',amountOut:'124',minOut:'123',feeBps:0,expectedFeeBaseUnits:'0',feeRecipient:null}];
+  const q=makeQuote(evm,'1',50,demoWallet);
+  const x={...q.body,id:'i',expiresAt:Date.now()+60000,routes,
+    from:{chainId:'evm:8453',address:q.body.from,decimals:18},
+    to:{chainId:'evm:8453',address:q.body.to,decimals:6}};
+  assert.deepEqual((await requestQuote(evm,'1',50,demoWallet,reply(x))).routes,routes);
+  for(const inc of [{routes:[]},{from:x.to},{wallet:'0x'+'2'.repeat(40)},{amount:'1'},{expiresAt:Date.now()-1},
+      {routes:[{provider:'kyber',amountOut:'1',minOut:'3'}]}])
+    await assert.rejects(requestQuote(evm,'1',50,demoWallet,reply({...x,...inc})));
+});
+test('do not retry failures or guess a price',async()=>{
+  let count=0;
+  await assert.rejects(requestQuote(bridge,'1',50,null,async()=>{count++;return {ok:false,status:503}}));
+  assert.equal(count,1);
+});
+test('honor a wait instruction without retrying',async()=>{
+  await assert.rejects(requestQuote(bridge,'100',50,null,async()=>({ok:false,status:502,
+    headers:new Headers({'retry-after':'60'})})),e=>e.retryAfter==='60');
+});

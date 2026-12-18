@@ -1,0 +1,31 @@
+{
+  "quantity": "100",
+  "view": {
+    "market": "https://www.bitpont.com/swap/base/usdc/weth/",
+    "quantity": "100",
+    "expiresAt": 1797607995038,
+    "rows": [
+      {
+        "name": "KyberSwap",
+        "output": "0.067762755540498368",
+        "minimum": "0.067423941762795875",
+        "symbol": "WETH",
+        "rate": "0.40%",
+        "fee": "0.4 USDC"
+      },
+      {
+        "name": "LI.FI",
+        "output": "0.067630951147851726",
+        "minimum": "0.067292796392112467",
+        "symbol": "WETH",
+        "rate": "0.40%",
+        "fee": "0.4 USDC"
+      }
+    ],
+    "notes": [
+      "LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.",
+      "Network and approval costs may be extra."
+    ]
+  },
+  "stamp": "2026-12-18 15:32 UTC, patched test server"
+}

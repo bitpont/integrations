@@ -1,0 +1,86 @@
+:host{display:block;width:100%;max-width:440px;min-width:0;container-type:inline-size;color-scheme:dark;--base:#0d2226;--panel:#172e32;--line:#294246;--pill:#223c40;--txt:#f7fcfc;--soft:#a4bcbd;--mint:#68e8c1;--ink:#07352d;--warn:#ffd38b}
+:host([theme=light]){color-scheme:light;--base:white;--panel:#eff6f5;--line:#dce9e7;--pill:white;--txt:#102e33;--soft:#506964;--mint:#007865;--ink:white;--warn:#8b4b12}
+*,*::after,*::before{box-sizing:border-box}
+[hidden]{display:none!important}
+.card,.loading{font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:normal;color:var(--txt);text-align:left;background:var(--base);padding:20px;border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 28px #0e4b4321}
+h2{font-size:24px;line-height:1.2;font-weight:650;letter-spacing:-.7px;margin:0}
+input,button,select,a,output{color:inherit;font:inherit;min-width:0}
+input,button,select,a{background:none;border:none;padding:0;outline-offset:3px}
+a{text-decoration:none}
+button,select,a,summary{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.57;cursor:default}
+button:hover:not(:disabled),a:hover{filter:brightness(1.11)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+svg{display:block;width:19px;height:19px;flex-shrink:0}
+header,footer,.money,#info,.token,.brand,.pill,.round,.cta{display:flex;align-items:center}
+header,footer,.money,#info{justify-content:space-between;gap:8px}
+header{margin:0 1px 17px 3px}
+.round{width:37px;height:37px;border:1px solid var(--line);border-radius:50%;justify-content:center;background:var(--panel)}
+#reverse{background:var(--pill);box-shadow:0 0 0 4px var(--base);margin:-12px auto;position:relative;width:38px;height:38px;border-radius:13px;z-index:1}
+#reverse svg{width:18px;height:18px}
+.box{padding:16px 16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:18px;font-size:13px;color:var(--soft)}
+.box:focus-within{border-color:var(--mint)}
+.money{color:var(--txt);margin-top:8px;min-height:51px}
+#amount,#out{display:block;width:100%;flex:1;letter-spacing:-.04em;font-size:clamp(23px,7cqw,31px);font-weight:550;font-variant-numeric:tabular-nums;line-height:1.3}
+#amount.long,#out.long{font-size:clamp(16px,4.7cqw,20px)}
+#out{overflow-wrap:anywhere}
+#out.empty,#amount::placeholder{color:var(--soft);opacity:.85}
+#amount:focus{outline:none}
+#amount:read-only{cursor:default}
+.pill{padding:8px 10px 8px 9px;border-radius:15px;gap:8px;background:var(--pill);border:1px solid var(--line);max-width:54%;flex:0 0 auto;min-width:min(132px,48%);text-align:left}
+.pill:hover,.token:hover,.more:hover,.round:hover{border-color:var(--soft)}
+.asset{flex:1;min-width:0}
+.asset b,.asset small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;line-height:1.26}
+.asset b{font-size:15px;font-weight:670}
+.asset small{color:var(--soft);font-size:11.5px;margin-top:1px}
+.pill>svg{width:15px;color:var(--soft)}
+.coin{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#437971;color:white;font-size:15px;font-weight:700}
+.coin svg{width:100%;height:100%}
+#info,#warning{margin:15px 3px 0;font-size:13px;color:var(--soft)}
+#info:has(#cost:empty):has(#timer:empty){display:none}
+#cost{white-space:pre-wrap;overflow-wrap:anywhere}
+#timer{white-space:nowrap;color:var(--mint);font-size:12px}
+#warning,.attention{color:var(--warn)}
+details{font-size:13px;margin:3px 3px 5px;color:var(--soft);overflow-wrap:anywhere}
+summary{padding:11px 0;list-style:none;display:flex;align-items:center;gap:8px;width:fit-content}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';width:6px;height:6px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
+details[open] summary::after{transform:rotate(225deg);margin:3px 0 0}
+details b,.quote span{display:block;color:var(--txt)}
+#ids,#breakdown{padding:0 0 7px}
+#breakdown:empty{display:none}
+#ids b{margin-top:7px}
+code{font:11.5px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all;display:block;margin:3px 0;color:var(--soft)}
+.quote{border-top:1px solid var(--line);padding:8px 0}
+small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.cta{justify-content:center;gap:8px;min-height:53px;padding:12px;width:100%;background:var(--mint);color:var(--ink);font-weight:680;letter-spacing:-.15px;font-size:16px;border-radius:15px}
+.cta+.cta:not([hidden]){margin-top:8px}
+#price[hidden]+#open{margin-top:0}
+#price:not([hidden])+#open{font-size:14px;min-height:35px;background:none;color:var(--mint)}
+footer{margin:16px 3px 0;color:var(--soft);min-height:25px}
+.brand{font-size:17px;font-weight:680;gap:6px;letter-spacing:-.6px;color:var(--txt)}
+.brand img{width:21px;height:21px}
+#copy{font-size:12px;font-weight:550;min-height:28px}
+select,#wallet,#query{background:var(--panel);border:1px solid var(--line);padding:10px 12px;border-radius:11px;width:100%;font-size:16px;min-height:44px}
+#settings{padding:1px 1px 16px;font-size:13px}
+#slip{margin-left:10px;width:auto;font-size:14px}
+#address{margin-top:12px}
+#wallet{margin:5px 0}
+#query{margin-top:10px}
+#total{font-size:12px;color:var(--soft);margin:12px 0 5px 2px}
+#results{height:310px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.token{width:100%;background:var(--panel);border:1px solid var(--line);padding:11px;border-radius:13px;text-align:left;gap:10px;margin-bottom:6px}
+.tokenLabel{min-width:0;flex:1;overflow-wrap:anywhere}
+.tokenLabel b,.tokenLabel small,.asset b{unicode-bidi:isolate}
+.tokenLabel code{font-size:11.5px}
+.more{width:100%;min-height:42px;border-radius:13px;color:var(--mint);border:1px solid var(--line)}
+@container(max-width:365px){
+  .card{padding:14px;border-radius:21px}
+  .box{padding:13px 10px 14px}
+  .pill{gap:5px;padding:7px 6px}
+  .asset b{font-size:14px}
+  .coin{width:25px;height:25px}
+  .token{padding:9px;gap:7px}
+  .cta{font-size:15px}
+}
+@container(max-width:296px){.pill .badge{display:none}.pill{padding:8px}#info{flex-wrap:wrap}.card{padding:11px}#amount,#out{font-size:20px}.money{gap:4px}}

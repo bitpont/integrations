@@ -1,0 +1,321 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { routes } from '../core/routes.mjs';
+import { createBitpontBot, discordCommand } from './index.mjs';
+
+const bridge = 'bridge-base-usdc-ethereum-usdc', swap = 'swap-base-weth-usdc';
+const evm = '0x' + '1'.repeat(40);
+const url = id => routes.find(route => route.id === id).url;
+const noQuote = () => { throw Error('Unexpected quote'); };
+const reply = data => Response.json({data});
+function fixture(body) {
+  const b = JSON.parse(body);
+  const expiresAt = Date.now() + 45_000;
+  if (b.sourceChain) return {
+    amount: b.amount, source:{ chainId:b.sourceChain, address:b.from, decimals:6, symbol:'USDC' },
+    destination:{ chainId:b.destinationChain, address:b.to, decimals:6, symbol:'USDC' },
+    quoteId:'test', expiresAt, provider:'debridge', submitted:false, outAmount:'98000000', minOut:'97500000',
+    warning:null, additionalSourceFee:{amount:'1000000000000000', decimals:18, symbol:'ETH'},
+    fee:{ basis:'source-input', referralCode:33127, chainId:b.sourceChain, sourceAsset:b.from,
+      recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9', state:'quoted',
+      settlementVerified:false, bps:40, expectedBaseUnits:'400000' }
+  };
+  return {
+    ...b, id:'test', expiresAt,
+    from:{chainId:'evm:8453', address:b.from, decimals:18, symbol:'WETH'},
+    to:{chainId:'evm:8453', address:b.to, decimals:6, symbol:'USDC'},
+    routes:[
+      {provider:'lifi', id:'lifi', name:'LI.FI', feeBps:0, feeRecipient:null, expectedFeeBaseUnits:'0',
+        partnerPreparation:false, amountOut:'145000000', minOut:'144275000'},
+      {provider:'kyber', id:'kyber', name:'KyberSwap', feeBps:40, feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677',
+        expectedFeeBaseUnits:'400000000000000', partnerPreparation:true,
+        amountOut:'144000000', minOut:'143280000'}
+    ]
+  };
+}
+function telegram(plugin) {
+  let handler;
+  plugin.installTelegram({command(name, fn) { assert.equal(name, 'bitpont'); handler = fn; }});
+  return (args = '', userId = 1, chatType = 'private') => handler({
+    from: { id:userId }, chat:{ type:chatType, id:userId },
+    message:{text:'/bitpont@mybot ' + args},
+    reply:async (text, options) => ({text, options, link:options?.reply_markup?.inline_keyboard[0][0].url})
+  });
+}
+function discord(values, context=0) {
+  return {
+    user:{id:'1234567890123456789'}, commandName:'bitpont', context, stages:[],
+    isChatInputCommand:() => true, inGuild:() => context === 0,
+    options:{getString:key => values[key] ?? null, getInteger:key => values[key] ?? null},
+    async deferReply(opts) { this.stages.push(opts.flags); },
+    async editReply(response) { this.stages.push('edit'); this.response = response; }
+  };
+}
+
+test('Telegram catalogue, filters and every review URL are available without remote calls', async () => {
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:() => {calls++;}}));
+  const help = (await ask()).text;
+  assert.ok(help.length < 4096);
+  assert.doesNotMatch((await ask('bridge')).text, /swap-base/);
+  assert.doesNotMatch((await ask('swap')).text, /\nbridge-base/);
+  for (const route of routes) {
+    assert.ok(help.includes(route.id));
+    const r = await ask(route.id);
+    assert.equal(r.link, route.url);
+    assert.match(r.text, /Pair link only/);
+    assert.ok(r.options.link_preview_options.is_disabled);
+  }
+  assert.equal(calls,0);
+});
+
+test('Telegram group and malformed commands never resolve, forward or echo addresses', async () => {
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:() => {calls++;}, evmAddress:() => {calls++;}}));
+  for (const type of ['group', 'supergroup', 'channel']) {
+    const r = await ask(swap+' 0.1',1,type);
+    assert.match(r.text,/private chat/);
+    assert.equal(r.link, undefined);
+  }
+  for (const args of [evm, swap+' '+evm, swap+' 0.1 '+evm, swap+' 1 50 '+evm, swap+' 1e4',
+    swap+' -1', swap+' 0', swap+' 1 301', bridge+' 0.0000001', 'swap-sol-usdc 18446744074']) {
+    const r = await ask(args);
+    assert.equal(r.link, undefined);
+    assert.ok(!r.text.includes(evm));
+  }
+  assert.equal(calls, 0);
+});
+
+test('Telegram bridge estimate has a fresh minimum, fee and a canonical review link', async () => {
+  let sent;
+  const ask = telegram(createBitpontBot({evmAddress: noQuote, transport:async (endpoint, opts) => {
+    sent = {endpoint, body:JSON.parse(opts.body)};
+    return reply(fixture(opts.body));
+  }}));
+  const r = await ask(bridge+' 100 25');
+  assert.equal(sent.endpoint, 'https://www.bitpont.com/api/v1/agent/bridge/quote');
+  assert.equal(sent.body.amount, '100000000');
+  assert.equal(sent.body.slippageBps, 25);
+  assert.ok(!('wallet' in sent.body));
+  assert.equal(r.link, url(bridge));
+  assert.match(r.text,/97\.5/);
+  assert.match(r.text,/0\.4|40 bps/);
+  assert.match(r.text,/0\.001 ETH/);
+  assert.match(r.text,/Re-enter/);
+});
+
+test('EVM lookup is opt-in. Failed, invalid and absent resolvers produce a link only', async () => {
+  let calls = 0;
+  for (const evmAddress of [undefined, () => undefined, () => '0x'+'0'.repeat(40), () => '0x'+'a'.repeat(64),
+    () => {throw Error(evm);}]) {
+    const ask = telegram(createBitpontBot({evmAddress, transport:() => {calls++;}}));
+    const r = await ask(swap+' 0.1');
+    assert.equal(r.link, url(swap));
+    assert.match(r.text,/linked public address/);
+    assert.ok(!r.text.includes(evm));
+  }
+  assert.equal(calls, 0);
+});
+
+test('A direct Telegram quote uses a consented address and shows both provider outputs', async () => {
+  let identity, sent;
+  const ask = telegram(createBitpontBot({
+    evmAddress: async arg => { identity = arg; return evm; },
+    transport: async (_, opts) => { sent = JSON.parse(opts.body); return reply(fixture(opts.body)); }
+  }));
+  const r = await ask(swap+' 0.1');
+  assert.equal(identity.platform,'telegram');
+  assert.equal(identity.chain,'evm:8453');
+  assert.equal(identity.userId,'1');
+  assert.equal(sent.wallet, evm);
+  assert.equal(sent.slippageBps,50);
+  assert.ok(!JSON.stringify(r).includes(evm));
+  assert.match(r.text,/145/);
+  assert.match(r.text,/144/);
+  assert.equal(r.link,url(swap));
+});
+
+test('An expired quote or upstream error never leaks details or shows a stale estimate', async () => {
+  for (const transport of [async () => { throw Error(evm); },
+    async (_,opts) => reply({...fixture(opts.body),expiresAt:1})]) {
+    const ask = telegram(createBitpontBot({transport}));
+    const r = await ask(bridge+' 100');
+    assert.equal(r.link,url(bridge));
+    assert.match(r.text,/No verified quote/);
+    assert.ok(!r.text.includes(evm));
+    assert.doesNotMatch(r.text,/97\.5/);
+  }
+});
+
+test('Retry-After blocks both adapters, independent of user and without a retry', async () => {
+  for (const wait of [null,'60',new Date(Date.now()+60_000).toUTCString()]) {
+    let calls = 0;
+    const plugin = createBitpontBot({transport:async () => {
+      calls++;
+      return new Response(null,{status:429,headers:wait ? {'retry-after':wait} : {}});
+    }});
+    const r = await telegram(plugin)(bridge+' 100');
+    const i = discord({market:bridge, amount:'100'});
+    await plugin.handleDiscord(i);
+    assert.match(r.text,/paused/);
+    assert.match(i.response.content,/paused/);
+    assert.equal(calls,1);
+  }
+});
+
+test('Single in-flight request per user, two per bot, and five-second user cooldown', async () => {
+  const waiting = [];
+  const ask = telegram(createBitpontBot({transport:() => new Promise(resolve => waiting.push(resolve))}));
+  const first = ask(bridge+' 100',1);
+  assert.match((await ask(bridge+' 100',1)).text,/limit reached/);
+  const second = ask(bridge+' 100',2);
+  assert.match((await ask(bridge+' 100',3)).text,/limit reached/);
+  assert.equal(waiting.length,2);
+  for (const finish of waiting) finish(new Response(null,{status:503}));
+  await Promise.all([first,second]);
+  assert.match((await ask(bridge+' 100',1)).text,/limit reached/);
+});
+
+test('Ten attempts per rolling minute leave offline links available', async () => {
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:async () => {calls++; return new Response(null,{status:503});}}));
+  for (let id=1; id<=10; id++) await ask(bridge+' 100',id);
+  assert.match((await ask(bridge+' 100',11)).text,/limit reached/);
+  assert.match((await ask(bridge,11)).text,/Pair link only/);
+  assert.equal(calls,10);
+});
+
+test('Discord provides valid choices, defers privately, disables mentions and skips unrelated commands', async () => {
+  const choices = discordCommand.options[0].choices;
+  assert.ok(choices.length <= 25);
+  assert.deepEqual(choices.map(c => c.value),routes.map(r => r.id));
+  assert.ok(choices.every(c => c.name.length <= 100 && c.value.length <= 100));
+  const i = discord({market:bridge, amount:'100'});
+  const plugin = createBitpontBot({transport:async (_,opts) => {
+    assert.deepEqual(i.stages,[64]);
+    return reply(fixture(opts.body));
+  }});
+  assert.equal(await plugin.handleDiscord({...i, commandName:'other'}), false);
+  assert.equal(await plugin.handleDiscord(i), true);
+  assert.deepEqual(i.stages,[64,'edit']);
+  assert.deepEqual(i.response.allowedMentions.parse,[]);
+  assert.equal(i.response.components[0].components[0].url,url(bridge));
+  assert.match(i.response.content,/97\.5/);
+  assert.ok(i.response.content.length < 2000);
+});
+
+test('Discord only resolves an EVM address in a verified bot DM, never in guilds or group DMs', async () => {
+  const lookups = [];
+  const plugin = createBitpontBot({evmAddress:arg => {lookups.push(arg); return evm;},
+    transport:async (_,opts) => reply(fixture(opts.body))});
+  for (const context of [0,2,null,1]) {
+    const i = discord({market:swap, amount:'0.1'},context);
+    await plugin.handleDiscord(i);
+    assert.equal(lookups.length,context===1 ? 1 : 0);
+    assert.ok(!JSON.stringify(i.response).includes(evm));
+    assert.equal(i.response.components[0].components[0].url,url(swap));
+  }
+  assert.equal(lookups[0].platform,'discord');
+  assert.equal(lookups[0].userId,'1234567890123456789');
+});
+
+test('Provider mismatches or changed fee recipients suppress the entire comparison', async () => {
+  for (const patch of [{feeRecipient:evm},{provider:'https://example.invalid'},{expectedFeeBaseUnits:'1'}]) {
+    const ask = telegram(createBitpontBot({evmAddress:() => evm, transport:async (_,opts) => {
+      const data = fixture(opts.body);
+      Object.assign(data.routes[1],patch);
+      return reply(data);
+    }}));
+    const r = await ask(swap+' 0.1');
+    assert.match(r.text,/No verified quote/);
+    assert.doesNotMatch(r.text,/example|145|144/);
+    assert.equal(r.link,url(swap));
+  }
+});
+
+test('Solana requests omit wallets and retain the output-token fee and refresh requirement', async () => {
+  let payload;
+  const ask = telegram(createBitpontBot({evmAddress:noQuote, transport:async (_,opts) => {
+    payload = JSON.parse(opts.body);
+    return Response.json({state:'available',servedAt:Date.now(),data:{
+      ...payload, outAmount:'55805164', minOut:'55526139', feeReady:true, submitted:false,
+      fee:{mint:payload.outputMint, account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
+        collectionAccountState:'ready',recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',
+        feeBps:40,bps:40,amount:'224117',amountSource:'provider',side:'output'}
+    }});
+  }}));
+  const r = await ask('swap-sol-usdc 1');
+  assert.ok(!('wallet' in payload));
+  assert.equal(payload.amount,'1000000000');
+  assert.match(r.text,/0\.224117 USDC/);
+  assert.match(r.text,/Refresh/);
+  assert.equal(r.link,url('swap-sol-usdc'));
+});
+
+const dynamicSwap = ['s','base','0x4200000000000000000000000000000000000006',
+  '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'].join('~');
+const dynamicBridge = ['b','base','0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  'ethereum','0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'].join('~');
+
+test('Studio IDs and token search share Telegram quote limits without collecting user addresses', async () => {
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:async (_,opts) => {
+    calls++;
+    return reply(fixture(opts.body));
+  }}));
+  const result = await ask('find bridge base USDC');
+  assert.match(result.text,/0x833589fcd6edb6e08f4c7c32d4f71b54bda02913/i);
+  assert.match((await ask(bridge+' 100')).text,/limit reached/);
+  const review = await ask(dynamicBridge + ' 100',2);
+  assert.match(review.text,/97\.5/);
+  assert.equal(review.link,url(bridge));
+  assert.equal(calls,1);
+});
+
+test('Discord provides full-ID comparisons without account lookup in a guild', async () => {
+  const {discordMarketCommand} = await import('./index.mjs');
+  let calls=0, lookups=0, sent;
+  const plugin = createBitpontBot({
+    evmAddress:() => { lookups++; return evm; },
+    transport:async (endpoint,opts) => {
+      calls++;
+      sent={endpoint,...JSON.parse(opts.body)};
+      return Response.json(fixture(opts.body));
+    }
+  });
+  const i = discord({market:dynamicSwap,amount:'0.1'});
+  i.commandName = discordMarketCommand.name;
+  await plugin.handleDiscord(i);
+  assert.deepEqual(i.stages,[64,'edit']);
+  assert.equal(lookups,0);
+  assert.equal(calls,1);
+  assert.equal(sent.wallet,'');
+  assert.equal(sent.endpoint,'https://www.bitpont.com/api/evm-swap/quote');
+  assert.match(i.response.content,/145 USDC/);
+  assert.equal(i.response.components[0].components[0].url,url(swap));
+});
+
+test('No echo or network requests for malformed Studio commands, groups or invalid searches', async () => {
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:() => { calls++; },evmAddress:() => { calls++; }}));
+  for (const raw of [dynamicSwap+' @everyone','find swap base https://example.invalid','s~base~@everyone~x 1',
+    'find swap base USDC 2 extraneous','s~base~unknown~token 1']) {
+    const message = await ask(raw);
+    assert.doesNotMatch(message.text, /@everyone|example.invalid/);
+    assert.equal(message.link,undefined);
+  }
+  assert.match((await ask('find swap base USDC',1,'group')).text,/private chat/);
+  assert.equal(calls,0);
+});
+
+test('Token search preserves the local Solana risk flag and never requests a quote', async () => {
+  const {tokensFor} = await import('../core/catalogue.mjs');
+  const flagged = (await tokensFor('swap','solana')).find(t => t.flagged);
+  if (!flagged) return;
+  let calls = 0;
+  const ask = telegram(createBitpontBot({transport:() => {calls++;}}));
+  const result = await ask('find swap solana '+flagged.address);
+  assert.match(result.text,/Flagged/);
+  assert.ok(result.text.includes(flagged.address));
+  assert.equal(calls,0);
+});

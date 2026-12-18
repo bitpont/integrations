@@ -1,0 +1,452 @@
+{
+  "swap-base-weth-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797605736392,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "145.50764",
+          "minimum": "144.780102",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 WETH"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "145.047145",
+          "minimum": "144.321908",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.0004 WETH"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:55 UTC"
+  },
+  "swap-base-usdc-weth": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605525245,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "0.067853024469438215",
+          "minimum": "0.067513759347091024",
+          "symbol": "WETH",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.067735538637079728",
+          "minimum": "0.067396860943894328",
+          "symbol": "WETH",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:51 UTC"
+  },
+  "swap-bnb-usdt-wbnb": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605744204,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "0.229021564712576251",
+          "minimum": "0.22787645688901337",
+          "symbol": "WBNB",
+          "rate": "0%",
+          "fee": "0 USDT"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.228456410361970132",
+          "minimum": "0.22731412831016028",
+          "symbol": "WBNB",
+          "rate": "0.40%",
+          "fee": "0.4 USDT"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:55 UTC"
+  },
+  "swap-bnb-wbnb-usdt": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797605752131,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "43.523054891173223354",
+          "minimum": "43.305439616717357237",
+          "symbol": "USDT",
+          "rate": "0%",
+          "fee": "0 WBNB"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "43.427542436372661294",
+          "minimum": "43.210404724190797986",
+          "symbol": "USDT",
+          "rate": "0.40%",
+          "fee": "0.0004 WBNB"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:55 UTC"
+  },
+  "swap-sol-usdc": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1797605517331,
+      "quantity": "1",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "55.805164",
+          "minimum": "55.526139",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.224117 USDC"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:51 UTC"
+  },
+  "swap-usdc-sol": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605749904,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "1.792060884",
+          "minimum": "1.78310058",
+          "symbol": "SOL",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:55 UTC"
+  },
+  "swap-ethereum-eth-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797605635124,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "146.123457",
+          "minimum": "145.39284",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 ETH"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "145.900345",
+          "minimum": "145.170842",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.0004 ETH"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:53 UTC"
+  },
+  "swap-ethereum-usdc-eth": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605626374,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "0.068207926479035017",
+          "minimum": "0.067866886846639842",
+          "symbol": "ETH",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.068176946721980842",
+          "minimum": "0.067836061988370936",
+          "symbol": "ETH",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:53 UTC"
+  },
+  "swap-arbitrum-eth-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797605618435,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "145.884086",
+          "minimum": "145.154666",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 ETH"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "145.651156",
+          "minimum": "144.922899",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.0004 ETH"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:53 UTC"
+  },
+  "swap-arbitrum-usdc-eth": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605608265,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "0.068181505678209912",
+          "minimum": "0.067840598149818862",
+          "symbol": "ETH",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.068051940824389578",
+          "minimum": "0.067711681120267629",
+          "symbol": "ETH",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-base-usdc-ethereum-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605518521,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "98.9274",
+          "minimum": "98.9274",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:51 UTC"
+  },
+  "bridge-ethereum-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605599406,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99.149551",
+          "minimum": "99.149551",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-base-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605590358,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99.070137",
+          "minimum": "99.070137",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-solana-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605522648,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99.116787",
+          "minimum": "99.116787",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:51 UTC"
+  },
+  "bridge-base-usdc-arbitrum-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605580511,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99.332749",
+          "minimum": "99.332749",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-arbitrum-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605572552,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99.335257",
+          "minimum": "99.335257",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-evm-56-wbnb-base-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797605561883,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "43.136842",
+          "minimum": "43.136842",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.0004 WBNB"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  },
+  "bridge-ethereum-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797605542821,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "98.862751",
+          "minimum": "98.862751",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-18 14:52 UTC"
+  }
+}

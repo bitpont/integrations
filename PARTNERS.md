@@ -1,0 +1,109 @@
+# Bitpont Partner Kit 1.1.1
+
+Embed a swap or bridge on your site, or use the same market ID in a bot or AI assistant. Users can request an estimate and open the exact market on [Bitpont](https://www.bitpont.com/). They enter the amount again, review fresh terms and sign in their wallet. The review URL contains the market direction only.
+
+## Preview Widget Studio
+
+Extract the entire kit. From its root, start the local preview with Node.js 24. The prebuilt widgets and relay need no npm installation or API key.
+
+```sh
+node relay/server.mjs
+```
+
+Open [the local studio](http://127.0.0.1:8787/) using that exact hostname. The preview binds to loopback. Stop it with Ctrl+C.
+
+1. Select **Swap** for USDC to WETH on Base, or **Bridge** for USDC from Base to Ethereum.
+2. Choose the networks and tokens. Search by contract or mint when multiple tokens share a symbol. Verify both asset identifiers and the direction.
+3. Choose a theme, then select **Live quotes** or **Market links**. A live quote request sends the selected market, amount, slippage and any supplied public address through the local relay to Bitpont.
+4. Select **Copy code** for the embed or **Copy ID** for bot and API integrations.
+
+The Studio download provides the widget script. This ZIP also contains the relay, bot and agent adapters and Python tools. Open [the catalogue notes](DATA.md) for snapshot coverage and test data sources.
+
+## Embed the widgets
+
+Serve `dist/bitpont.js` from your own HTTPS origin at `/bitpont.js`. Load the script once and include either or both elements. The examples below use the default markets and the optional relay.
+
+```html
+<script defer src="/bitpont.js"></script>
+
+<bitpont-swap
+  market="s~base~0x833589fcd6edb6e08f4c7c32d4f71b54bda02913~0x4200000000000000000000000000000000000006"
+  theme="dark"
+  quotes="relay"></bitpont-swap>
+
+<bitpont-bridge
+  market="b~base~0x833589fcd6edb6e08f4c7c32d4f71b54bda02913~ethereum~0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+  theme="light"
+  quotes="relay"></bitpont-bridge>
+```
+
+**For market links only**, omit `quotes="relay"`. Visitors can still open the selected market on Bitpont.
+
+**For live pricing**, mount the [quote relay](relay/README.md) at `/bitpont/quote` on your origin. The local preview already includes this route. Keep the browser request same-origin and respect the server's retry instructions. Test your content security policy, mobile layout and wallet webview before release.
+
+| Setting | Meaning |
+| --- | --- |
+| `market` | Exact Studio ID for the selected direction. Preserve the network slugs and identifier case. |
+| `route` | Compatibility option for an original shortcut such as `swap-base-usdc-weth`. Use one identifier attribute per element. |
+| `theme` | `dark` or `light`. |
+| `quotes="relay"` | Enables user-requested estimates through the partner server. |
+
+## Choose a market
+
+| Product | Networks | Token listings | ID format |
+| --- | ---: | ---: | --- |
+| Swap | 26 | 31,595 | `s~network~inputAsset~outputAsset` |
+| Bridge | 54 | 38,826 | `b~sourceNetwork~inputAsset~destinationNetwork~outputAsset` |
+
+A swap stays on one network. A bridge crosses two different networks. Use the product's exact network slug, for example `bnb` for swaps and `evm-56` for bridges on BNB Smart Chain. Always use Studio or the included catalogue to resolve the full direction. The 18 original shortcuts remain available in [core/routes.mjs](core/routes.mjs).
+
+Listings represent candidate assets. Some networks restrict valid combinations. The catalogue is a December 18, 2026 snapshot. Quote availability also depends on the amount, provider and current liquidity. Treat token names and tickers as untrusted display text. Surface catalogue warnings and check the full token identifier on the intended chain.
+
+## Address handling and pricing
+
+- **EVM swaps** can request a Studio estimate without an address. Supplying the intended public address can unlock additional quotes. The original EVM shortcut format still requires an address in the relay, Python and chat bot adapters.
+- **Aptos swaps** require a public owner address for pricing. Use Bitpont directly when the host does not support this input.
+- **Bridges and other supported swaps** need no public address for these estimates.
+
+Obtain consent before sharing any public address with your service and Bitpont. Exclude amounts, addresses and request bodies from analytics and logs. Never request signing credentials, private keys or seed phrases.
+
+The widget keeps the main view focused on the amounts. Open **Details** for additional information. Recheck the selected route, minimum output, fees, network costs and recipient on Bitpont. Changes to the inputs require a new estimate. If the estimate expires or the provider is unavailable, the market link is still useful for manual review.
+
+The kit reads the returned fee terms. It has no partner setting for fee rates or collection addresses. The live Bitpont fee for eligible LI.FI EVM market swaps is 0.40% of input. Historic samples include the former 0% rate. Other markets may quote different terms. Provider, network and approval costs may also apply. Check [Bitpont's fee schedule](https://www.bitpont.com/fees/) and the current quote. Avoid subtracting fees already included in the output a second time.
+
+## Measure visits to Bitpont
+
+Listen for the local `bitpont-event` on a widget. Its `detail` contains `phase`, `kind` and `market`. This example counts review clicks in memory.
+
+```js
+let reviewClicks = 0
+document.querySelectorAll('bitpont-swap, bitpont-bridge').forEach(widget => {
+  widget.addEventListener('bitpont-event', ({ detail }) => {
+    if (detail.phase === 'handoff') reviewClicks += 1
+  })
+})
+```
+
+A handoff records a click. It cannot confirm that a visitor completed a swap or received bridged funds. Count settled fees only after verifying the collection credit separately. The kit sends no analytics by default.
+
+## Integrate an existing product
+
+| Host | Starting point |
+| --- | --- |
+| Telegram with Telegraf or grammY, Discord with discord.js | [Register commands and search tokens](bot/README.md) |
+| Python trading strategy | [Compare a minimum output with a target](trading/README.md) |
+| MCP, OpenAI Responses, Claude Messages or Gemini Interactions | [Configure six read-only tools](plugins/README.md) |
+| Website, wallet or Node.js host | [Mount the quote relay](relay/README.md) |
+
+Keep the adjacent `core/` folder and its catalogue data with every adapter. Installing the static script does not register a bot or an assistant.
+
+## Offline verification
+
+Run from the extracted kit root with Node.js 24 and Python 3.9 or later.
+
+```sh
+node --test core/*.test.mjs bot/*.test.mjs relay/*.test.mjs plugins/*.test.mjs
+python3 -B -m unittest trading.test_trading
+```
+
+These tests use local examples and loopback HTTP. They never broadcast a transaction.

@@ -1,0 +1,110 @@
+{
+  "swap-base-usdc-weth": {
+    "data": {
+      "id": "fixture",
+      "expiresAt": 1797605525245,
+      "network": "base",
+      "from": {
+        "chainId": "evm:8453",
+        "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "decimals": 6
+      },
+      "to": {
+        "chainId": "evm:8453",
+        "address": "0x4200000000000000000000000000000000000006",
+        "decimals": 18
+      },
+      "amount": "100000000",
+      "wallet": "0x1111111111111111111111111111111111111111",
+      "slippageBps": 50,
+      "ranking": "token-output",
+      "routes": [
+        {
+          "provider": "lifi",
+          "amountOut": "67853024469438215",
+          "minOut": "67513759347091024",
+          "feeBps": 0,
+          "expectedFeeBaseUnits": "0",
+          "feeRecipient": null,
+          "gasExceedsInput": false
+        },
+        {
+          "provider": "kyber",
+          "amountOut": "67735538637079728",
+          "minOut": "67396860943894328",
+          "feeBps": 40,
+          "expectedFeeBaseUnits": "400000",
+          "feeRecipient": "0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677",
+          "gasExceedsInput": false
+        }
+      ],
+      "unavailable": []
+    },
+    "servedAt": 1797605495676
+  },
+  "swap-sol-usdc": {
+    "data": {
+      "inputMint": "So11111111111111111111111111111111111111112",
+      "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "1000000000",
+      "slippageBps": 50,
+      "outAmount": "55805164",
+      "minOut": "55526139",
+      "fee": {
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "account": "3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA",
+        "collectionAccountState": "ready",
+        "recipient": "Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H",
+        "bps": 40,
+        "feeBps": 40,
+        "amount": "224117",
+        "amountSource": "provider",
+        "side": "output"
+      },
+      "feeReady": true,
+      "submitted": false
+    },
+    "servedAt": 1797605497331
+  },
+  "bridge-base-usdc-ethereum-usdc": {
+    "data": {
+      "quoteId": null,
+      "source": {
+        "chainId": "evm:8453",
+        "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "decimals": 6
+      },
+      "destination": {
+        "chainId": "evm:1",
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "decimals": 6
+      },
+      "amount": "100000000",
+      "outAmount": "98927400",
+      "minOut": "98927400",
+      "provider": "debridge",
+      "expiresAt": 1797605518521,
+      "warning": null,
+      "additionalSourceFee": {
+        "amount": "1000000000000000",
+        "decimals": 18,
+        "symbol": "ETH"
+      },
+      "fee": {
+        "bps": 40,
+        "recipient": "0x780f073c511C72fd49ead763F75e89a68B3075D9",
+        "chainId": "evm:8453",
+        "referralCode": 33127,
+        "state": "quoted",
+        "expectedBaseUnits": "400000",
+        "sourceAsset": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "basis": "source-input",
+        "settlementVerified": false
+      },
+      "executable": false,
+      "reviewUrl": "/bridge/base/usdc/ethereum/usdc/",
+      "submitted": false
+    },
+    "servedAt": 1797605489568
+  }
+}

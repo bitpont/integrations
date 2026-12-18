@@ -1,0 +1,259 @@
+// Public estimates only. The caller resolves the pair against Bitpont's catalogue first.
+import {isLifiInputFee} from './display.mjs';
+const origin='https://www.bitpont.com';
+const evm=/^evm:[1-9]\d{0,9}$/;
+const addr=/^0x[\da-fA-F]{40}$/;
+const move=/^0x[\da-fA-F]{1,64}$/;
+const mint=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const sol='solana:mainnet';
+const standard='0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677';
+const dedicated='0xf0ecb82c638ca3da3fbdaa8908694adc0b9e16ca';
+const zeroFee=new Set(['evm:4326','evm:42793']);
+const special=new Set(['evm:1329','evm:5042','evm:143','evm:9745','evm:999','evm:80094']);
+const labels=new Map([['kyber','KyberSwap'],['lifi','LI.FI'],['zerox','0x'],['0x','0x'],
+  ['oneinch','1inch'],['1inch','1inch'],['dragonswap','DragonSwap'],['elk','Elk Finance']]);
+const wrapped={
+  'evm:1329':['WSEI','0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7'],
+  'evm:25':['WCRO','0x5c7f8a570d578ed84e63fdfa7b1ee72deae1ae23']
+};
+const nonEvmChains={
+  solana:sol,aptos:'aptos:1',sui:'sui:mainnet',tron:'tron:728126428',
+  eclipse:'solana:EAQLJCV2mh23BsK2P9oYpV5CHVLDNHTx','sonic-svm':'solana:9qoRTAHGWBZHYzMJGkt62wBbFRASj6H7'
+};
+const ops={solana:'solQuote',sui:'suiQuote',tron:'tronQuote',aptos:'aptosQuote',
+  eclipse:'eclipseQuote','sonic-svm':'sonicSvmQuote'};
+function check(ok,message='Quote terms do not match this market. Refresh on Bitpont.'){
+  if(!ok)throw Error(message);
+}
+function uint(value,allowZero=false){
+  check(typeof value==='string' && /^(0|[1-9]\d{0,77})$/.test(value) &&
+    (allowZero||value!=='0') && BigInt(value)<(1n<<256n));
+  return BigInt(value);
+}
+function decimal(units,d){
+  check(Number.isInteger(d)&&d>=0&&d<=255);
+  const s=uint(units,true).toString().padStart(d+1,'0');
+  if(!d)return s;
+  const fraction=s.slice(-d).replace(/0+$/,'');
+  return s.slice(0,-d)+(fraction?'.'+fraction:'');
+}
+function amountIn(a,quantity){
+  check(typeof quantity==='string'&&quantity.length<=96&&/^(0|[1-9]\d*)(\.\d+)?$/.test(quantity),
+    'Enter a positive amount as a decimal string.');
+  const [whole,fraction='']=quantity.split('.');
+  check(Number.isInteger(a.decimals)&&a.decimals>=0&&a.decimals<=255&&fraction.length<=a.decimals,
+    'Amount exceeds this token’s precision.');
+  const value=BigInt(whole+fraction.padEnd(a.decimals,'0'));
+  check(value>0n&&value<(1n<<(/^(?:solana|sui|aptos):/.test(a.chain)?64n:256n)),
+    'Amount outside token limits.');
+  return value.toString();
+}
+const eq=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase();
+const same=(a,id)=>evm.test(a.chain)?eq(a.address,id):a.address===id;
+const account=(a,b)=>typeof a==='string'&&typeof b==='string'&&move.test(a)&&move.test(b)&&BigInt(a)===BigInt(b);
+function identity(a,t,optional=false){
+  check(t&&t.chainId===a.chain&&same(a,t.address)&&
+    (t.decimals===a.decimals||(optional&&t.decimals===undefined)));
+}
+export const needsWallet=route=>route.kind==='swap'&&route.from.network==='aptos';
+export const acceptsWallet=route=>needsWallet(route)||(route.kind==='swap'&&evm.test(route.from.chain));
+
+export function quoteInput(route,quantity,slippageBps,wallet){
+  const {kind,from:a,to:b}=route;
+  check(Number.isInteger(slippageBps)&&slippageBps>=1&&slippageBps<=300,
+    'Choose slippage between 1 and 300 basis points.');
+  for(const asset of [a,b]){
+    check(Number.isInteger(asset.decimals)&&asset.decimals>=0&&asset.decimals<=255,
+      'Token precision unavailable. Review this pair on Bitpont.');
+    check(typeof asset.address==='string'&&asset.address.length>0&&asset.address.length<=300&&
+      (!evm.test(asset.chain)||addr.test(asset.address)));
+  }
+  const amount=amountIn(a,quantity);
+  if(kind==='bridge'){
+    check(a.chain!==b.chain&&[a,b].every(t=>evm.test(t.chain)||(t.chain===sol&&mint.test(t.address))));
+    return {endpoint:origin+'/api/v1/agent/bridge/quote',body:{sourceChain:a.chain,from:a.address,
+      destinationChain:b.chain,to:b.address,amount,slippageBps}};
+  }
+  check(kind==='swap'&&a.chain===b.chain&&a.network===b.network&&!same(a,b.address));
+  const pair={network:a.network,from:a.address,to:b.address,slippageBps};
+  if(evm.test(a.chain)){
+    if(wallet==null||wallet===''){
+      return {endpoint:origin+'/api/evm-swap/quote',body:{...pair,amount,wallet:''}};
+    }
+    check(typeof wallet==='string'&&addr.test(wallet)&&BigInt(wallet)>0n,'Use a public EVM address.');
+    pair.wallet=wallet;
+  }else{
+    check(Object.hasOwn(ops,a.network)&&a.chain===nonEvmChains[a.network]);
+    if(needsWallet(route)){
+      check(typeof wallet==='string'&&move.test(wallet)&&BigInt(wallet)>0n,'Use a public Aptos address.');
+      pair.wallet=wallet;
+    }
+  }
+  return {endpoint:origin+'/api/v1/agent/swap/network-quote',body:{...pair,amount:quantity}};
+}
+
+function safeState(d){
+  check(d&&typeof d==='object'&&d.submitted!==true&&d.executable!==true&&
+    d.degraded!==true&&d.stale!==true&&
+    !['degraded','stale','expired','unavailable','error','pending'].some(s=>s===d.freshness||s===d.status)&&
+    (d.state===undefined||d.state==='available'));
+}
+function normalize(route,body,payload,amount,started){
+  const a=route.from,b=route.to,rows=[],notes=[],network=a.network,now=Date.now();
+  const disconnected=body.wallet==='';
+  const path=new URL(route.url);
+  check(path.origin===origin&&path.pathname.startsWith('/'+route.kind+'/'));
+  const matchesPath=value=>value===path.pathname||value===origin+path.pathname;
+  safeState(payload);
+  const d=disconnected?payload:payload.data;
+  safeState(d);
+  let q=d;
+  if(route.kind==='swap'&&!disconnected){
+    const op=evm.test(a.chain)?'swapQuote':ops[network];
+    check(d.network===network&&d.amountBaseUnits===amount&&matchesPath(d.workspace)&&
+      d.operation===op&&(!d.steps||d.steps.quote===op));
+    q=d.quote;safeState(q);
+  }
+  check(q.slippageBps===undefined||q.slippageBps===body.slippageBps);
+  if(q.network!==undefined&&route.kind==='swap')check(q.network===network);
+  const inputFee=String(BigInt(amount)*40n/10000n);
+  let expiresAt=Infinity;
+  function expiry(ts){
+    check(Number.isSafeInteger(ts)&&ts>now&&ts<=now+300000,'This quote has expired or has no valid expiry.');
+    expiresAt=Math.min(expiresAt,ts);
+  }
+  function row(name,out,min,feeToken,cost,bps=40){
+    const minimum=uint(min),output=uint(out);
+    check(name&&minimum<=output&&[0,40].includes(bps));
+    // A one-unit tolerance accommodates integer rounding of a fee on gross output.
+    if(route.kind==='swap')check(minimum+1n>=output*BigInt(10000-body.slippageBps)/10000n,
+      'The quoted minimum is below the requested slippage limit.');
+    check(bps?uint(cost)>0n:cost==='0');
+    rows.push({name,output:decimal(out,b.decimals),minimum:decimal(min,b.decimals),symbol:b.symbol,
+      rate:bps===0?'0%':'0.40%',fee:decimal(cost,feeToken.decimals)+' '+feeToken.symbol});
+  }
+  if(route.kind==='bridge'){
+    expiry(q.expiresAt);
+    check(q.provider==='debridge'&&q.submitted===false&&q.amount===amount&&
+      (q.reviewUrl==null||matchesPath(q.reviewUrl)));
+    identity(a,q.source,true);identity(b,q.destination,true);
+    const f=q.fee;
+    check(f?.basis==='source-input'&&f.bps===40&&f.state==='quoted'&&f.settlementVerified===false&&
+      f.chainId===a.chain&&same(a,f.sourceAsset)&&f.expectedBaseUnits===inputFee&&f.referralCode===33127&&
+      (a.chain===sol?f.recipient==='CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A':
+        eq(f.recipient,'0x780f073c511C72fd49ead763F75e89a68B3075D9')));
+    row('deBridge',q.outAmount,q.minOut,a,inputFee);
+    if(q.additionalSourceFee!=null){
+      const x=q.additionalSourceFee;
+      check(typeof x.symbol==='string'&&/^[a-zA-Z0-9._-]{1,20}$/.test(x.symbol)&&x.decimals<=36);
+      notes.push('Additional source fee '+decimal(x.amount,x.decimals)+' '+x.symbol+'.');
+    }
+    if(q.warning)notes.push('This route has a provider warning. Review it on Bitpont.');
+  }else if(evm.test(a.chain)){
+    expiry(q.expiresAt);
+    check(q.id&&q.network===network&&q.amount===amount&&q.slippageBps===body.slippageBps&&
+      eq(q.wallet,body.wallet)&&Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=4);
+    identity(a,q.from);identity(b,q.to);
+    const seen=new Set(),recipient=special.has(a.chain)?dedicated:standard;
+    for(const option of q.routes){
+      safeState(option);
+      const p=option.provider,name=labels.get(p),fee=option.expectedFeeBaseUnits;
+      check(name&&!seen.has(name));seen.add(name);
+      const local=a.chain==='evm:1329'?'dragonswap':a.chain==='evm:25'?'elk':null;
+      check(local?local===p:p!=='dragonswap'&&p!=='elk');
+      let charged=a;
+      if(local){
+        const [symbol,id]=wrapped[a.chain];
+        const native=/^0x(?:0{40}|e{40})$/i.test(b.address);
+        check(option.feeBps===40&&eq(option.feeRecipient,recipient)&&option.feeBasis==='output'&&
+          eq(option.feeToken,native?id:b.address)&&
+          (uint(option.amountOut)+uint(fee))*40n/10000n===uint(fee));
+        charged=native?{symbol,decimals:b.decimals}:b;
+      }else if(p==='lifi'&&option.feeBps===40){
+        check(isLifiInputFee(option,a.address,inputFee));
+        notes.push('LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.');
+      }else if(p==='kyber'&&!zeroFee.has(a.chain)){
+        check(option.feeBps===40&&eq(option.feeRecipient,recipient)&&fee===inputFee);
+      }else{
+        check(option.feeBps===0&&fee==='0'&&option.feeRecipient==null);
+      }
+      row(name,option.amountOut,option.minOut,charged,fee,option.feeBps);
+      if(option.gasExceedsInput)notes.push(name+' gas may exceed the input.');
+    }
+    if(disconnected&&!zeroFee.has(a.chain)&&!special.has(a.chain)&&a.chain!=='evm:25')
+      notes.push('A public address may unlock more quotes.');
+  }else if(network==='sui'){
+    check(Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=12);
+    for(const [index,r] of q.routes.entries()){
+      safeState(r);identity(a,r.from);identity(b,r.to);expiry(r.expiresAt);
+      check(r.id&&r.amount===amount&&r.slippageBps===body.slippageBps&&r.feeBps===40&&
+        r.feeRecipient==='0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419'&&
+        r.feeAmount===inputFee&&uint(r.netInput)+uint(r.feeAmount)===BigInt(amount));
+      row(q.routes.length===1?'Cetus':'Cetus '+(index+1),r.output,r.minimum,a,r.feeAmount);
+    }
+    if(Number(q.failures)>0)notes.push('Some Sui pools returned no quote.');
+  }else if(network==='solana'){
+    const f=q.fee;
+    check(q.inputMint===a.address&&q.outputMint===b.address&&q.amount===amount&&
+      q.slippageBps===body.slippageBps&&q.feeReady===true&&q.submitted===false&&
+      f?.recipient==='Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H'&&f.collectionAccountState==='ready'&&
+      f.feeBps===40&&f.bps===40&&typeof f.account==='string'&&mint.test(f.account)&&['input','output'].includes(f.side));
+    const token=f.side==='input'?a:b;
+    check(f.mint===token.address);
+    if(f.mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')
+      check(f.account==='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA');
+    const diff=uint(f.amount)-uint(q.outAmount)*40n/9960n;
+    check(f.side==='input'?f.amount===inputFee:diff>=-1n&&diff<=1n);
+    check((payload.servedAt==null||Number.isSafeInteger(payload.servedAt))&&
+      (q.expiresAt==null||Number.isSafeInteger(q.expiresAt)));
+    expiry(Math.min(started+20000,(payload.servedAt??started)+20000,q.expiresAt??Infinity));
+    row('Jupiter',q.outAmount,q.minOut,token,f.amount);
+    notes.push('Refresh this estimate on Bitpont.');
+  }else{
+    expiry(q.expiresAt);
+    const f=q.fee;
+    check(q.quoteId&&q.amountIn===amount&&f?.bps===40);
+    if(network==='aptos'){
+      check(account(q.owner,body.wallet)&&account(q.from,a.address)&&account(q.to,b.address)&&
+        (q.chainId===undefined||q.chainId===1)&&f.state==='requested'&&f.receivedBaseUnits===null&&
+        account(f.recipient,'0xd87a1cdc968859c85dfc92f0c0fad00cdaf2dd6a0c86185e9b1977c9fd145301'));
+      const token=[a,b].find(t=>account(t.address,f.providerFeeToken));
+      check(token);
+      row('Panora',q.amountOut,q.minimumOut,token,f.providerFeeBaseUnits);
+      notes.push('Panora shares this gross integration fee with Bitpont.');
+    }else if(network==='tron'){
+      const wrap='TNUC9Qb1rRpS5CbWLmNMxXBjyFoydXjWFR';
+      const native=b.address==='T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb';
+      check(q.from===a.address&&q.to===b.address&&q.slippageBps===body.slippageBps&&
+        f.side==='output'&&f.token===(native?wrap:b.address)&&f.recipient==='TTHn31VoqZKjyCDQJnR1NmBn1pdCZFjF7h'&&
+        q.route?.version==='v3'&&uint(q.grossAmountOut)===uint(q.amountOut)+uint(f.expectedBaseUnits)&&
+        uint(q.grossAmountOut)*40n/10000n===uint(f.expectedBaseUnits));
+      row('SunSwap V3',q.amountOut,q.minimumOut,native?{symbol:'WTRX',decimals:b.decimals}:b,f.expectedBaseUnits);
+    }else{
+      check(['sonic-svm','eclipse'].includes(network)&&q.chainId===a.chain&&q.from===a.address&&
+        q.to===b.address&&q.slippageBps===body.slippageBps&&f.basis==='input'&&f.token===a.address&&
+        f.recipient==='AX36bWw5gAT4T2EZ2C4woe2X4e3sk7BVyjRYddzUAi3N'&&
+        f.expectedBaseUnits===inputFee&&uint(q.netAmountIn)+uint(inputFee)===BigInt(amount));
+      row(network==='eclipse'?'Orca':'SEGA',q.amountOut,q.minimumOut,a,inputFee);
+    }
+  }
+  check(rows.length&&expiresAt>Date.now());
+  notes.push('Network and approval costs may be extra.');
+  return {market:route.url,quantity:decimal(amount,a.decimals),expiresAt,rows,notes};
+}
+
+export async function quoteMarket(route,quantity,slippageBps,wallet,transport=fetch){
+  const {endpoint,body}=quoteInput(route,quantity,slippageBps,wallet);
+  const amount=amountIn(route.from,quantity),started=Date.now();
+  const response=await transport(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',
+    referrerPolicy:'same-origin',signal:AbortSignal.timeout(26000)});
+  if(!response.ok){
+    const err=Error('Quote unavailable. HTTP '+response.status);
+    err.status=response.status;err.retryAfter=response.headers?.get('retry-after')??null;
+    throw err;
+  }
+  const revision=response.headers?.get('x-bitpont-api-revision');
+  check(!revision||revision==='1.36.0','Bitpont API version changed. Check this market directly.');
+  return normalize(route,body,await response.json(),amount,started);
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Bitpont | Widget studio</title>
+<link rel="stylesheet" href="./studio.css">
+<script defer src="./bitpont.js"></script>
+<script defer src="./studio.js"></script>
+</head>
+<body>
+<header><nav aria-label="Bitpont">
+  <a class="brand" href="https://www.bitpont.com/" target="_blank" rel="noopener noreferrer">
+    <img alt="" id="brand" width="32" height="32"><b>bitpont</b><span>Developers</span>
+  </a>
+  <div class="actions">
+    <a class="docs" href="https://www.bitpont.com/developers/" target="_blank" rel="noopener noreferrer">
+      Docs<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+    </a>
+    <a id="download" href="./bitpont.js" download="bitpont.js" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download JS
+    </a>
+  </div>
+</nav></header>
+<main>
+  <div class="intro">
+    <h1>Widget studio</h1>
+    <p>Pick the tokens and networks in the preview to update your embed code.</p>
+  </div>
+  <div class="grid">
+    <section class="configure" aria-label="Widget settings">
+      <div class="controls">
+        <h2>Configure</h2>
+        <div class="tabs" role="group" aria-label="Widget type">
+          <button type="button" value="swap" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>Swap</button>
+          <button type="button" value="bridge" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 19h20M6 4v15M18 4v15M2 7q10 12 20 0M10 14v5M14 14v5"/></svg>Bridge</button>
+        </div>
+        <div class="row">
+          <label>Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+          <label>Mode<select id="mode"><option value="relay">Live quotes</option><option value="link">Market links</option></select></label>
+        </div>
+        <p id="hint"></p>
+      </div>
+      <div class="integration">
+        <div class="line"><h2>Embed code</h2>
+          <button type="button" id="copy" aria-label="Copy embed code">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
+            <span aria-live="polite">Copy code</span>
+          </button>
+        </div>
+        <pre tabindex="0" aria-label="HTML embed code"><code id="snippet"></code></pre>
+        <div class="line"><h2>Market ID for bots</h2>
+          <button type="button" id="copy-id" aria-label="Copy market ID for bots">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
+            <span aria-live="polite">Copy ID</span>
+          </button>
+        </div>
+        <code id="market-id" tabindex="0" aria-label="Selected market identifier"></code>
+        <details>
+          <summary>Install on your site</summary>
+          <ol>
+            <li>Download <b>bitpont.js</b> and host it at the root of your site.</li>
+            <li id="relayStep">From the Bitpont Partner Kit, mount the quote relay at <b>/bitpont/quote</b> on your domain.</li>
+            <li>Paste the embed code into your page. Load the script only once.</li>
+          </ol>
+        </details>
+      </div>
+    </section>
+    <section class="canvas" aria-label="Widget preview">
+      <div class="line bar">
+        <span id="preview-label">Preview</span>
+        <span id="caption"></span>
+      </div>
+      <div id="mount"></div>
+      <p id="message"></p>
+    </section>
+  </div>
+  <footer>
+    <span>Bitpont 1.1.1</span>
+    <a href="https://github.com/bitpont" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <a href="https://www.bitpont.com/fees/" target="_blank" rel="noopener noreferrer">Fee policy<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+  </footer>
+  <noscript>Enable JavaScript to preview a widget.</noscript>
+</main>
+</body>
+</html>

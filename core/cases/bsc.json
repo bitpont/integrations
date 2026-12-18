@@ -1,0 +1,42 @@
+{
+  "chainId": 56,
+  "txHash": "0xe6724562f97658639701a74b118957d6a6a8af23f0a05cf1c6ba635883e706f4",
+  "recipient": "0x628010e5b0c4dc04caf498312486841630f8b567",
+  "token": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",
+  "decimals": 18,
+  "quote": "0.005343872269267638",
+  "minimum": "0.005290433546574961",
+  "reported": "0.005343872269267638",
+  "receiptChainId": 56,
+  "receipt": {
+    "status": "0x1",
+    "transactionHash": "0xe6724562f97658639701a74b118957d6a6a8af23f0a05cf1c6ba635883e706f4",
+    "blockNumber": "0x827b00b",
+    "logs": [
+      {
+        "transactionHash": "0xe6724562f97658639701a74b118957d6a6a8af23f0a05cf1c6ba635883e706f4",
+        "blockNumber": "0x827b00b",
+        "logIndex": "0x158",
+        "address": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",
+        "topics": [
+          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "0x00000000000000000000000047a90a2d92a8367a91efa1906bfc8c1e05bf10c4",
+          "0x000000000000000000000000628010e5b0c4dc04caf498312486841630f8b567"
+        ],
+        "data": "0x0000000000000000000000000000000000000000000000000012fa0cdfc90ef8"
+      },
+      {
+        "transactionHash": "0xe6724562f97658639701a74b118957d6a6a8af23f0a05cf1c6ba635883e706f4",
+        "blockNumber": "0x827b00b",
+        "logIndex": "0x159",
+        "address": "0x55d398326f99059ff775485246999027b3197955",
+        "topics": [
+          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "0x000000000000000000000000628010e5b0c4dc04caf498312486841630f8b567",
+          "0x00000000000000000000000047a90a2d92a8367a91efa1906bfc8c1e05bf10c4"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000029a2241af62c0000"
+      }
+    ]
+  }
+}

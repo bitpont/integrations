@@ -1,0 +1,15 @@
+{
+  "name":"bitpont-integrations",
+  "version":"1.1.1",
+  "description":"Bitpont widgets, bot adapters and read-only quote tools",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=22.14"},
+  "scripts":{
+    "test":"node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs",
+    "start":"node relay/server.mjs",
+    "build":"node build.mjs",
+    "mcp":"node plugins/mcp.mjs"
+  },
+  "devDependencies":{"esbuild":"0.28.2"}
+}
