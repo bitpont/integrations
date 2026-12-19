@@ -1,0 +1,279 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_BITPONT",
+      "label": "Bitpont public data",
+      "description": "Select an Infinity source with no credentials.",
+      "type": "datasource",
+      "pluginId": "yesoreyeram-infinity-datasource",
+      "pluginName": "Infinity"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "yesoreyeram-infinity-datasource",
+      "name": "Infinity",
+      "version": "4.1.9"
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    }
+  ],
+  "title": "Bitpont · Ethereum Pendle rates",
+  "description": "Live snapshot. This dashboard reads one catalog page and does not request historical data.",
+  "id": null,
+  "uid": null,
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": [
+    "bitpont",
+    "pendle"
+  ],
+  "timezone": "utc",
+  "refresh": "",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": []
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Ethereum Pendle markets · first page only",
+      "description": "Sorted by liquidity within this page. Gap is implied APY minus underlying APY in percentage points. Select a market contract to inspect it on Bitpont. Refresh manually for a new snapshot.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 20
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_BITPONT}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_BITPONT}"
+          },
+          "format": "table",
+          "type": "json",
+          "source": "url",
+          "parser": "jq-backend",
+          "url": "https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum",
+          "url_options": {
+            "method": "GET"
+          },
+          "root_selector": "if .resource != \"pendle.markets\" or .state != \"available\" or .freshness != \"observed\" or .data.network != \"ethereum\" or (.observedAt|type) != \"number\" or (.servedAt|type) != \"number\" or .servedAt < .observedAt or .servedAt - .observedAt > 120000 or (now*1000-.observedAt) > 120000 or (.observedAt-now*1000) > 5000 then error(\"Expected an observed Ethereum Pendle snapshot\") else . end\n| .observedAt as $stamp\n| .data.markets\n| if type != \"array\" or length == 0 or (map(.address)|unique|length) != length then error(\"Empty or duplicate market page\") else . end\n| map(if (.name|type) == \"string\" and (.protocol|type) == \"string\" and (.expiry|type) == \"string\" and (.address|test(\"^0x[0-9a-f]{40}$\")) and (.impliedApy|type) == \"number\" and (.underlyingApy|type) == \"number\" and (.liquidityUsd|type) == \"number\" and .liquidityUsd >= 0 then\n    {Market:.name, Protocol:.protocol, Maturity:.expiry, Implied:.impliedApy, Underlying:.underlyingApy, Gap:((.impliedApy-.underlyingApy)*100), Liquidity:.liquidityUsd, Contract:.address, Observed:$stamp}\n  else error(\"Invalid Pendle row\") end)\n| sort_by(-.Liquidity)",
+          "columns": [
+            {
+              "selector": "Market",
+              "text": "Market",
+              "type": "string"
+            },
+            {
+              "selector": "Protocol",
+              "text": "Protocol",
+              "type": "string"
+            },
+            {
+              "selector": "Maturity",
+              "text": "Maturity",
+              "type": "string"
+            },
+            {
+              "selector": "Implied",
+              "text": "Implied",
+              "type": "number"
+            },
+            {
+              "selector": "Underlying",
+              "text": "Underlying",
+              "type": "number"
+            },
+            {
+              "selector": "Gap",
+              "text": "Gap",
+              "type": "number"
+            },
+            {
+              "selector": "Liquidity",
+              "text": "Liquidity",
+              "type": "number"
+            },
+            {
+              "selector": "Contract",
+              "text": "Contract",
+              "type": "string"
+            },
+            {
+              "selector": "Observed",
+              "text": "Observed",
+              "type": "timestamp_epoch"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Implied"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Underlying"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gap"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Gap (pp)"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Liquidity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Contract"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open market on Bitpont",
+                    "url": "https://www.bitpont.com/earn/pendle/markets/ethereum/${__value.raw}/",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Market": 0,
+              "Protocol": 1,
+              "Maturity": 2,
+              "Implied": 3,
+              "Underlying": 4,
+              "Gap": 5,
+              "Liquidity": 6,
+              "Observed": 7,
+              "Contract": 8
+            },
+            "excludeByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Liquidity",
+            "desc": true
+          }
+        ]
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "All Ethereum Pendle markets",
+      "url": "https://www.bitpont.com/earn/pendle/markets/ethereum/",
+      "targetBlank": true
+    }
+  ]
+}

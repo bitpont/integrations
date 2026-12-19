@@ -80,6 +80,10 @@ Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/
 
 Choose 24 hours, three days or a week and run all cells. Two public [Bitpont chart requests](https://www.bitpont.com/developers/markets/) compare BTC and ETH on GMX Arbitrum. Turn on `check_mcp` to verify every completed close against the [hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Missing hours, stale data or a mismatch stop the comparison. No Bitpont key or wallet is needed.
 
+## Compare Pendle rates in Grafana
+
+[Import the Grafana dashboard](examples/grafana/README.md) to compare implied and underlying APY, liquidity and maturities on the first page of [Bitpont’s Ethereum Pendle markets](https://www.bitpont.com/earn/pendle/markets/ethereum/). Select a contract to open its market on Bitpont. The Infinity data source makes one public request when the dashboard opens. Automatic refresh starts disabled.
+
 ## Compare GMX open interest in Sim
 
 [Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.
