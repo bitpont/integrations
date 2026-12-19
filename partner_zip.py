@@ -5,11 +5,11 @@ import zipfile
 
 base = Path(__file__).resolve().parent
 version = json.loads((base / 'package.json').read_text(encoding='utf-8'))['version']
-if version != '1.1.2':
+if version != '1.1.3':
     raise ValueError('Check the partner archive contents before changing the version')
 
 files = {
-    '': ('PARTNERS.md','DATA.md'),
+    '': ('PARTNERS.md','DATA.md','LICENSE'),
     'examples': ('markets.mjs','quote.mjs'),
     'core': ('catalogue.mjs', 'market-data.mjs', 'market-quote.mjs', 'quote.mjs',
              'display.mjs', 'routes.mjs', 'check.mjs', 'routes.test.mjs'),

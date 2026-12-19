@@ -2,7 +2,7 @@
 
 Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading dashboard. Select exact token contracts, request an estimate and open the same market on [Bitpont](https://www.bitpont.com/). Users enter the amount again, review fresh terms and sign in their wallets.
 
-[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download Partner Kit v1.1.2](https://github.com/bitpont/integrations/releases/tag/v1.1.2) · [Upgrade notes](CHANGELOG.md)
+[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
 ![Widget Studio with a USDC to WETH swap on Base and its embed code](docs/studio.png)
 
@@ -129,6 +129,10 @@ Use the fees returned with each quote. The 0.40% Bitpont fee on eligible LI.FI E
 
 The integrations do not receive private keys, sign transactions or execute trades. Ask for consent before passing a public address to an estimate service. A review click records interest. Confirm completed transactions and any fee transfers separately.
 
+## Using the Partner Kit
+
+The [Bitpont public integration license](LICENSE) covers the widget SDK, example quote relay, integration examples and API documentation in this kit. You can adapt them for commercial integrations with the Bitpont API. Keep the notice with substantial copies and identify material modifications. The license excludes the proprietary backend and white-label copies of Bitpont. API access terms and third-party rights still apply.
+
 ## Check the build
 
 ```sh
@@ -137,5 +141,11 @@ python3 -B -m unittest trading.test_trading
 ```
 
 Run these commands after building. The tests use fixtures and loopback HTTP. The optional [browser checks](tests/browser.py) use Python Playwright and Chromium. The build writes four browser assets under `dist/`, a checksum manifest and a versioned Partner Kit ZIP.
+
+## Verify a release
+
+Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/releases). Compare its SHA-256 with the value in the [verification workflow](.github/workflows/verify-release.yml) for that tag before extracting it. On Linux, run `sha256sum Bitpont-Partner-Kit-1.1.3.zip`. On macOS, use `shasum -a 256 Bitpont-Partner-Kit-1.1.3.zip`.
+
+For maintainers, build and test the ZIP twice from a clean checkout before tagging. Add the reviewed digest to the workflow and release notes. Attach the ZIP before publishing. The workflow checks the published asset and tests its contents. To repeat a check, run **Verify published Partner Kit** from the main branch and select the tag.
 
 For broader Bitpont development, see the [JavaScript SDK](https://github.com/bitpont/sdk-js), [Python SDK](https://github.com/bitpont/sdk-python), [MCP server](https://github.com/bitpont/mcp-server) and [developer documentation](https://www.bitpont.com/developers/).

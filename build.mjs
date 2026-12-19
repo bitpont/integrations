@@ -13,7 +13,8 @@ mkdirSync('dist',{recursive:true});
 await build({
   entryPoints:{bitpont:'widget/component.mjs',studio:'widget/studio.mjs'},
   outdir:'dist', loader:{'.png':'dataurl','.css':'text'}, format:'iife', bundle:true,
-  target:['es2022'], minify:true, legalComments:'none', charset:'utf8'
+  target:['es2022'], minify:true, legalComments:'none', charset:'utf8',
+  banner:{js:'/*!\n'+read('LICENSE','utf8').trimEnd().replaceAll('*/','* /')+'\n*/'}
 });
 write('dist/studio.html',html);
 write('dist/studio.css',styles);

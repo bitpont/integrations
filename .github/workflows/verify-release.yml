@@ -1,0 +1,78 @@
+name: Verify published Partner Kit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-release.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (e.g. v1.1.2)
+        required: true
+        type: string
+        default: v1.1.3
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify the published asset before extraction
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # On a workflow change, recheck the first release with a reviewed digest.
+          TAG: ${{ github.event.release.tag_name || inputs.tag || 'v1.1.2' }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Before tagging, pin the SHA-256 from the reviewed local build here.
+          # Keep previous pins for manual checks of older releases.
+          case "$TAG" in
+            v1.1.2) expected=ccf3e433a0f7317ee4fdcdcbe970f22fb260d5abb04476a0267c41e34def5a67 ;;
+            v1.1.3) expected=b3b098f2c33d74e79671c5068361f1e0ed4887a0bd2de872b8a49d8fb1c10ba8 ;;
+            *) echo "::error::No reviewed Partner Kit digest for this tag"; exit 1 ;;
+          esac
+
+          name="Bitpont-Partner-Kit-${TAG#v}.zip"
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          asset_id=$(jq -er --arg tag "$TAG" --arg rid "$RELEASE_ID" \
+            --arg name "$name" --arg sha "$expected" '
+              select(.tag_name == $tag and .draft == false and .published_at != null)
+              | select($rid == "" or (.id | tostring) == $rid)
+              | select(.body | contains($sha))
+              | [.assets[] | select(.name == $name)]
+              | select(length == 1) | .[0]
+              | select(.state == "uploaded" and .digest == ("sha256:" + $sha))
+              | .id | numbers
+            ' "$RUNNER_TEMP/release.json") || {
+              echo "::error::Release, notes or asset metadata does not match the reviewed kit"
+              exit 1
+            }
+          gh api -H 'Accept: application/octet-stream' "$api/assets/$asset_id" > "$RUNNER_TEMP/kit.zip"
+          cd "$RUNNER_TEMP"
+          printf '%s  kit.zip\n' "$expected" | sha256sum --strict -c -
+          echo "Verified $name (asset $asset_id, SHA-256 $expected)"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test the downloaded Partner Kit offline
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag || 'v1.1.2' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q "$RUNNER_TEMP/kit.zip" -d "$RUNNER_TEMP/partner"
+          cd "$RUNNER_TEMP/partner/Bitpont-Partner-Kit"
+          if [[ "$TAG" != v1.1.2 ]]; then
+            grep -Fq 'Public integration materials license' LICENSE
+          fi
+          node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs
+          python3 -B -m unittest trading.test_trading

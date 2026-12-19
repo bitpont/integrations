@@ -1,5 +1,11 @@
 # Bitpont Integrations releases
 
+## 1.1.3
+
+- Included the existing Bitpont public integration license in the Partner Kit and linked it from the guides. The standalone widget includes the notice.
+- Added a release check for the downloaded ZIP, with a pinned digest and offline Node.js and Python tests.
+- The widget and relay interfaces are unchanged. Keep the notice with substantial copies and identify material changes.
+
 ## 1.1.2
 
 - Corrected Ethereum bridge amounts for bTSLA, bMSTR and bNVDA. Each contract uses 18 decimals. Earlier bridge data treated them as whole units.

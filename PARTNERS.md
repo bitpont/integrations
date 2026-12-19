@@ -1,8 +1,12 @@
-# Bitpont Partner Kit 1.1.2
+# Bitpont Partner Kit 1.1.3
 
 Embed a swap or bridge on your site, or use the same market ID in a bot or AI assistant. Users can request an estimate and open the exact market on [Bitpont](https://www.bitpont.com/). They enter the amount again, review fresh terms and sign in their wallet. The review URL contains the market direction only.
 
 If upgrading from 1.1.1, replace the widget and relay together. Restart any adapters and clear cached copies before requesting new [Ethereum bridge estimates](DATA.md).
+
+## Using the Partner Kit
+
+The [Bitpont public integration license](LICENSE) covers the widget SDK, example quote relay, integration examples and API documentation in this kit. You can adapt them for commercial integrations with the Bitpont API. Keep the notice with substantial copies and identify material modifications. The license excludes the proprietary backend and white-label copies of Bitpont. API access terms and third-party rights still apply.
 
 ## Preview Widget Studio
 

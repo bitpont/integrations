@@ -144,7 +144,7 @@ with sync_playwright() as pw:
     expect(q('#open')).to_have_count(0)
     assert not errors, errors
     p.close()
-    preview=root/'Bitpont-Widget-Studio-1.1.2.html'
+    preview=root/'Bitpont-Widget-Studio-1.1.3.html'
     if preview.exists():
         p=browser.new_page(viewport={'width':320,'height':840})
         p.on('pageerror', lambda e: errors.append(str(e)))

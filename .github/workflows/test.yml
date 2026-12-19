@@ -20,10 +20,12 @@ jobs:
       - run: python3 -B -m unittest trading.test_trading
       - run: node examples/markets.mjs
       - run: sha256sum --strict -c PUBLIC.sha256
-      - name: Test the prebuilt partner download
+      - name: Test the locally built Partner Kit
         run: |
           version=$(node -p "require('./package.json').version")
           unzip -q "Bitpont-Partner-Kit-$version.zip" -d "$RUNNER_TEMP/partner"
+          cmp LICENSE "$RUNNER_TEMP/partner/Bitpont-Partner-Kit/LICENSE"
           cd "$RUNNER_TEMP/partner/Bitpont-Partner-Kit"
+          grep -Fq 'Public integration materials license' dist/bitpont.js
           node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs
           python3 -B -m unittest trading.test_trading
