@@ -4,7 +4,7 @@ Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading 
 
 **Try the flow on Bitpont.com.** Open [XTZ to USDC on Etherlink](https://www.bitpont.com/swap/etherlink/xtz/usdc/), [USDC to EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont to see current availability, fees and minimum output.
 
-For a website or wallet, [choose an integration and discuss capacity](https://www.bitpont.com/business/#partner-start). For a service or agent, start with the [API quickstart](https://www.bitpont.com/developers/quickstart/) or [hosted MCP setup](https://www.bitpont.com/developers/agent-connections/).
+For a website or wallet, [choose an integration and discuss capacity](https://www.bitpont.com/business/#partner-start). For a service or agent, start with the [API quickstart](https://www.bitpont.com/developers/quickstart/) or [hosted MCP setup](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
 
 [Preview Widget Studio](https://www.bitpont.com/developers/widgets/) · [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
@@ -154,4 +154,4 @@ Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/
 
 For maintainers, build and test the ZIP twice from a clean checkout before tagging. Add the reviewed digest to the workflow and release notes. Attach the ZIP before publishing. The workflow checks the published asset and tests its contents. To repeat a check, run **Verify published Partner Kit** from the main branch and select the tag.
 
-For broader Bitpont development, see the [JavaScript SDK](https://github.com/bitpont/sdk-js), [Python SDK](https://github.com/bitpont/sdk-python), [MCP server](https://github.com/bitpont/mcp-server) and [developer documentation](https://www.bitpont.com/developers/).
+[Connect an AI agent to Bitpont](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) using Streamable HTTP at `https://www.bitpont.com/api/v1/mcp`. For API integrations, start with the [developer documentation](https://www.bitpont.com/developers/) or see the [JavaScript SDK](https://github.com/bitpont/sdk-js) and [Python SDK](https://github.com/bitpont/sdk-python).
