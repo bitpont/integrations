@@ -57,6 +57,47 @@ def fixture(name):
     return response
 
 
+ID = "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae"
+USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+WSTETH = "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452"
+MORPHO_API = "https://www.bitpont.com/api/v1/read/morpho.market?network=base&marketId=" + ID
+LINK = "https://www.bitpont.com/earn/base/morpho/" + ID + "/"
+MORPHO = (HERE / "bitpont-morpho.yml").read_text(encoding="utf-8")
+
+
+def morpho_fixture(case):
+    at = int(time.time() * 1000) - (300000 if case == "stale" else 0)
+    market = dict(at=at, id=ID, network="base", chainId=8453, liquidity="25000000000",
+                  state=dict(totalSupplyAssets="100000000000", totalBorrowAssets="75000000000"),
+                  params=dict(loanToken=USDC, collateralToken=WSTETH),
+                  loan=dict(address=USDC, decimals=6), collateral=dict(address=WSTETH, decimals=18))
+    result = dict(state="available", resource="morpho.market", freshness="observed",
+                  observedAt=at, servedAt=at, data=dict(market=market, at=at))
+    if case == "partial":
+        result["partial"] = True
+    if case == "wrong-asset":
+        market["loan"]["address"] = WSTETH
+    if case == "wrong-market":
+        market["id"] = "0x" + "0" * 64
+    if case == "decimals":
+        market["loan"]["decimals"] = 18
+    if case == "mismatch":
+        market["liquidity"] = "2"
+    if case == "zero":
+        market["state"]["totalSupplyAssets"] = "0"
+    if case == "missing":
+        del market["state"]["totalBorrowAssets"]
+    if case == "full":
+        market["liquidity"] = "0"
+        market["state"]["totalBorrowAssets"] = "100000000000"
+    if case == "dust":
+        market["liquidity"] = "1"
+        market["state"]["totalBorrowAssets"] = "99999999999"
+    if case == "paged":
+        result["pagination"] = {"next": "20"}
+    return result
+
+
 class FixtureServer(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -64,17 +105,25 @@ class FixtureServer(BaseHTTPRequestHandler):
     def do_GET(self):
         name = self.path.strip("/")
         COUNTS[name] = COUNTS.get(name, 0) + 1
-        self.send_response(429 if name == "limited" else 200)
+        case = name.removeprefix("morpho-")
+        data = morpho_fixture(case) if name.startswith("morpho-") else fixture(name)
+        self.send_response(429 if case == "limited" else 200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps(fixture(name)).encode())
+        self.wfile.write(json.dumps(data).encode())
 
 
 CASES = ("ok", "reverse", "zero", "duplicate", "missing", "wrong-address", "wrong-chain",
          "unavailable", "partial", "old", "future", "unknown", "invalid", "next", "limited")
 
 
+CASES += tuple("morpho-" + case for case in (
+    "ok", "stale", "partial", "wrong-asset", "wrong-market", "decimals", "mismatch",
+    "zero", "missing", "full", "dust", "paged", "limited"))
+
+
 def run():
+    assert MORPHO.count(MORPHO_API) == 1 and MORPHO.count(LINK) == 2
     with socket.socket() as test:
         test.bind(("127.0.0.1", 0))
         port = test.getsockname()[1]
@@ -86,7 +135,8 @@ def run():
         for name in CASES:
             url = f"http://127.0.0.1:{server.server_port}/{name}"
             config += f"  - name: {name}\n    columns:\n      - size: full\n        widgets:\n"
-            config += textwrap.indent(TEMPLATE.replace(API, url), " "*10) + "\n"
+            template, api = (MORPHO, MORPHO_API) if name.startswith("morpho-") else (TEMPLATE, API)
+            config += textwrap.indent(template.replace(api, url), " "*10) + "\n"
         path.write_text(config)
         app = subprocess.Popen([BINARY, "-config", str(path)])
         get = build_opener(ProxyHandler({})).open
@@ -104,7 +154,16 @@ def run():
                 with get(url, timeout=10) as r:
                     html = r.read().decode()
                 assert "ZgotmplZ" not in html, name
-                if name in ("ok", "reverse"):
+                if name.startswith("morpho-"):
+                    if name in ("morpho-ok", "morpho-full", "morpho-dust"):
+                        assert "USDC AVAILABLE" in html and LINK in html
+                        assert ("75.00%" if name == "morpho-ok" else "100.00%") in html
+                        if name == "morpho-dust":
+                            assert "&lt;1" in html
+                    else:
+                        assert "USDC AVAILABLE" not in html and "UTILIZATION" not in html, name
+                    get(url, timeout=5).close()
+                elif name in ("ok", "reverse"):
                     assert "Long 75.0%" in html and "Short 25.0%" in html and "Long 50.0%" in html, html[:2000]
                     for market in ("btc", "eth"):
                         assert f'https://www.bitpont.com/perps/arbitrum/{market}/' in html

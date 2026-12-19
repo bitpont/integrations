@@ -1,0 +1,66 @@
+- type: custom-api
+  title: Morpho · Base
+  title-url: https://www.bitpont.com/earn/base/morpho/0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae/
+  cache: 5m
+  url: https://www.bitpont.com/api/v1/read/morpho.market?network=base&marketId=0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae
+  headers:
+    Accept: application/json
+  template: |
+    {{ $j := .JSON }}
+    {{ $observed := $j.Int "observedAt" }}
+    {{ $served := $j.Int "servedAt" }}
+    {{ $usdc := "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" }}
+    {{ $wsteth := "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452" }}
+    {{ $valid := and
+      (eq .Response.StatusCode 200)
+      (eq ($j.String "resource") "morpho.market")
+      (eq ($j.String "state") "available")
+      (eq ($j.String "freshness") "observed")
+      (not ($j.Bool "partial")) (not ($j.Bool "data.partial"))
+      (not ($j.Bool "data.isPartial")) (eq ($j.String "pagination") "")
+      (eq ($j.String "data.market.network") "base")
+      (eq ($j.Int "data.market.chainId") 8453)
+      (eq ($j.String "data.market.id") "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae")
+      (eq ($j.String "data.market.loan.address") $usdc)
+      (eq ($j.String "data.market.params.loanToken") $usdc)
+      (eq ($j.Int "data.market.loan.decimals") 6)
+      (eq ($j.String "data.market.collateral.address") $wsteth)
+      (eq ($j.String "data.market.params.collateralToken") $wsteth)
+      (eq ($j.Int "data.market.collateral.decimals") 18)
+      (eq ($j.Int "data.market.at") $observed)
+      (eq ($j.Int "data.at") $observed)
+      (ge $observed (offsetNow "-2m").UnixMilli)
+      (ge $served $observed)
+      (le $served (offsetNow "5s").UnixMilli)
+    }}
+    {{ $amount := "^(0|[1-9][0-9]{0,14})$" }}
+    {{ $supply := $j.Int "data.market.state.totalSupplyAssets" }}
+    {{ $debt := $j.Int "data.market.state.totalBorrowAssets" }}
+    {{ $liquid := $j.Int "data.market.liquidity" }}
+    {{ if and $valid (gt $supply 0)
+      (findMatch $amount ($j.String "data.market.state.totalSupplyAssets"))
+      (findMatch $amount ($j.String "data.market.state.totalBorrowAssets"))
+      (findMatch $amount ($j.String "data.market.liquidity"))
+      (eq (sub $supply $debt) $liquid)
+    }}
+      {{ $used := mul (div (toFloat $debt) $supply) 100 }}
+      {{ $time := parseTime "unix" (printf "%d" (div $observed 1000)) }}
+      <div class="size-h5 color-subdue">wstETH collateral · USDC loan</div>
+      <div class="flex justify-between margin-top-10">
+        <div>
+          <div class="size-h2 color-highlight">{{ if and (gt $liquid 0) (lt $liquid 1000000) }}&lt;1{{ else }}{{ formatNumber (div $liquid 1000000) }}{{ end }}</div>
+          <div class="size-h6">USDC AVAILABLE</div>
+        </div>
+        <div class="text-right">
+          <div class="size-h2 color-primary">{{ printf "%.2f%%" $used }}</div>
+          <div class="size-h6">UTILIZATION</div>
+        </div>
+      </div>
+      <div class="margin-top-10" style="border-radius: 3px; height: 5px; background: var(--color-separator)">
+        <div style="width: {{ printf "%.3f" $used }}%; height: 100%; background: var(--color-primary); border-radius: 3px"></div>
+      </div>
+      <div class="margin-top-10 size-h5">Observed {{ $time.UTC.Format "02 Jan 15:04 UTC" }}</div>
+    {{ else }}
+      <p class="color-subdue">No verified liquidity snapshot.</p>
+    {{ end }}
+    <a class="block margin-top-5 color-primary" href="https://www.bitpont.com/earn/base/morpho/0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae/">View market on Bitpont ↗</a>

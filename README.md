@@ -84,6 +84,10 @@ Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/
 
 Choose 24 hours, three days or a week and run all cells. Two public [Bitpont chart requests](https://www.bitpont.com/developers/markets/) compare BTC and ETH on GMX Arbitrum. Turn on `check_mcp` to verify every completed close against the [hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Missing hours, stale data or a mismatch stop the comparison. No Bitpont key or wallet is needed.
 
+## Record perpetual funding in Google Sheets
+
+[Install the Sheets menu](examples/google-sheets/README.md) to compare BTC, ETH and SOL funding rates and see differences from BTC in basis points. One manual [public request](https://www.bitpont.com/api/v1/read/hyperliquid.markets?kind=perp) adds three timestamped rows with mark prices and links to the markets on Bitpont. No API key, wallet or schedule is needed.
+
 ## Compare SparkLend reserves in DuckDB
 
 [Run the DuckDB comparison](examples/duckdb/README.md) to spot changes in borrowing flags and liquidity across Ethereum blocks. Each live run makes one public request to [Bitpont’s SparkLend API](https://www.bitpont.com/api/v1/read/sparklend.markets). Replay saved snapshots offline and open the matching reserve by contract on Bitpont.
@@ -95,6 +99,8 @@ Choose 24 hours, three days or a week and run all cells. Two public [Bitpont cha
 ## View GMX open interest in Glance
 
 [Preview one snapshot or add the widget](examples/glance/README.md) to see long and short shares for [BTC](https://www.bitpont.com/perps/arbitrum/btc/) and [ETH](https://www.bitpont.com/perps/arbitrum/eth/) on Arbitrum. One [Bitpont API request](https://www.bitpont.com/api/v1/read/gmx.markets) supplies both markets and their UTC update times.
+
+For a lending dashboard, [add the Morpho view](examples/glance/README.md#morpho-liquidity-on-base) to check USDC liquidity and utilization in the [wstETH collateral market on Base](https://www.bitpont.com/earn/base/morpho/0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae/). Each widget can run on its own.
 
 ## Compare GMX open interest in Sim
 
