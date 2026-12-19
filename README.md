@@ -23,6 +23,14 @@ node examples/quote.mjs
 
 The example displays output, minimum received, fee rate and fee amount. An estimate can expire or be unavailable. To price a different pair, pass the market ID copied from Widget Studio and the amount as a decimal string.
 
+## Get a quote in n8n
+
+[Download the n8n workflow JSON](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved file into a new workflow. Select **Execute workflow** to request one [SOL to USDC](https://www.bitpont.com/swap/sol/usdc/) estimate. It uses only built-in nodes and needs no API key or wallet.
+
+The example quotes 0.1 SOL at 50 basis points of slippage tolerance. Open the HTTP result in JSON view. When `state` is `available`, divide `data.quote.outAmount` and `data.quote.minOut` by 1,000,000 to read estimated and minimum USDC. Change the `amount` string in the request body to try another size. Estimates expire. The workflow never submits a trade.
+
+[Read the network quote guide](https://www.bitpont.com/developers/swap-networks/) · [Plan an integration with Bitpont](https://www.bitpont.com/business/#partner-start)
+
 ## Run Widget Studio
 
 **Prebuilt Partner Kit.** Extract the kit, enter the `Bitpont-Partner-Kit` folder, and run `node relay/server.mjs`. Its scripts use the included assets.

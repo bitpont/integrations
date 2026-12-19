@@ -1,0 +1,94 @@
+{
+  "name": "Get a SOL to USDC quote from Bitpont",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d5d490bf-c381-4669-94e4-8e04a1503d37",
+      "name": "Run once"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.bitpont.com/api/v1/agent/swap/network-quote",
+        "authentication": "none",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"network\": \"solana\",\n  \"from\": \"So11111111111111111111111111111111111111112\",\n  \"to\": \"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v\",\n  \"amount\": \"0.1\",\n  \"slippageBps\": 50\n}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "b1249ba7-adab-4109-a176-8886af6cc58a",
+      "name": "Get a Bitpont estimate"
+    },
+    {
+      "parameters": {
+        "content": "## Quote 0.1 SOL in USDC\nChoose **Execute workflow** to request one read-only estimate from Bitpont. No API key, wallet or signing step is needed.\n\nTo try another size, change `amount` in the HTTP Request JSON. Keep it a decimal string in SOL. The example uses a slippage tolerance of 50 basis points (0.50%).",
+        "height": 234,
+        "width": 496,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -280
+      ],
+      "id": "88776464-28d0-4636-9c2a-550499d62218",
+      "name": "Request a quote"
+    },
+    {
+      "parameters": {
+        "content": "## Read the response\nOpen the HTTP result in JSON view. Only use an estimate when `state` is `available` and `data.quote.submitted` is `false`.\n\nUnder `data.quote`, divide `outAmount` and `minOut` by 1,000,000 for estimated and minimum USDC. For example, 1500000 means 1.50 USDC. Check `fee` for the fee asset and amount.\n\nQuotes can expire. [Review fresh terms on Bitpont](https://www.bitpont.com/swap/sol/usdc/) before any trade. This workflow never places an order.\n\n[API guide](https://www.bitpont.com/developers/swap-networks/) · [Discuss an integration](https://www.bitpont.com/business/#partner-start)",
+        "height": 378,
+        "width": 468,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        486,
+        -224
+      ],
+      "id": "253b57a1-7852-408e-96ad-7111c34c18f0",
+      "name": "Read an estimate"
+    }
+  ],
+  "connections": {
+    "Run once": {
+      "main": [
+        [
+          {
+            "node": "Get a Bitpont estimate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
