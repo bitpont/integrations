@@ -19,6 +19,7 @@ For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/ap
 | DegenView | [Chart GMX hourly BTC prices or import completed hours](examples/degenview/README.md) |
 | Homarr | [View BTC and ETH open interest on GMX Arbitrum](examples/homarr/README.md) |
 | Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
+| Quantcept terminal | [Install the hosted MCP plugin or connect manually](quantcept/README.md) |
 | Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
 | Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |

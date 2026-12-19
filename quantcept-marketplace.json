@@ -1,0 +1,22 @@
+{
+  "name": "bitpont",
+  "owner": {
+    "name": "Bitpont"
+  },
+  "plugins": [
+    {
+      "name": "bitpont-mcp-remote",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/bitpont/integrations.git",
+        "path": "quantcept/bitpont-mcp-remote"
+      },
+      "description": "Connect Quantcept to Bitpont’s hosted MCP. Keep approvals enabled. The dispatcher can invoke operations beyond public lookups.",
+      "category": "research",
+      "tags": [
+        "mcp",
+        "markets"
+      ]
+    }
+  ]
+}
