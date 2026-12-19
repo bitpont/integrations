@@ -1,8 +1,7 @@
 {
   "mcpServers": {
-    "bitpont-markets": {
-      "command": "node",
-      "args": ["/absolute/path/Bitpont-Integrations/plugins/mcp.mjs"]
+    "bitpont": {
+      "url": "https://www.bitpont.com/api/v1/mcp"
     }
   }
 }

@@ -1,10 +1,30 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createBitpont,openAITools,mcpTools,claudeTools,geminiTools} from './tools.mjs';
 import {createSession} from './mcp.mjs';
 import {routes} from '../core/routes.mjs';
+
+const hostedUrl='https://www.bitpont.com/api/v1/mcp';
+const readExample=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+
+test('the default MCP example contains only the hosted Bitpont URL',()=>{
+  const example=readExample('./mcp.example.json');
+  const expected={mcpServers:{bitpont:{url:hostedUrl}}};
+  assert.deepEqual(JSON.parse(example),expected);
+  // A second key with the same name can disappear when parsed.
+  assert.equal(example,JSON.stringify(expected,null,2)+'\n');
+});
+
+test('both the source and packaged setup guides point to hosted discovery',()=>{
+  for(const path of ['./README.md','../README.md']){
+    const guide=readExample(path);
+    assert.ok(guide.includes(hostedUrl));
+    assert.ok(guide.includes('bitpont_searchTools'));
+  }
+});
 
 const modern='2026-07-28';
 const _meta={'io.modelcontextprotocol/protocolVersion':modern,'io.modelcontextprotocol/clientCapabilities':{}};

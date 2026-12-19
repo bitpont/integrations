@@ -1,12 +1,30 @@
 # Bitpont Integrations
 
-[Preview a swap or bridge widget](https://www.bitpont.com/developers/widgets/) · [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a public API request](https://www.bitpont.com/help/ai-agents/#agent-try)
+## Connect an AI agent to Bitpont
+
+For new MCP connections, use [Bitpont’s hosted server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
+
+```text
+https://www.bitpont.com/api/v1/mcp
+```
+
+Check for an existing Bitpont entry before adding one. Keep individual tool approvals enabled. Public discovery needs no wallet, API key, local server or widget relay. For clients that accept `mcpServers` with a `url`, see [the hosted configuration](plugins/mcp.example.json).
+
+**Test the connection** with a discovery request.
+
+> Use `bitpont_searchTools` to find `bridgeQuote`, then use `bitpont_getTool` to inspect `bitpont_bridgeQuote`. Show the required inputs and scope, then stop before calling `bitpont_callTool`.
+
+Look for `quotes:read` and the `sourceChain` and `destinationChain` fields. Compare the response with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). Requesting a quote is a separate action. Review the exact tool and arguments before approving it.
+
+Already using the six local tools? [Review the local setup before switching](plugins/README.md#local-adapter). If your client reads the example file directly, save a separate copy of your current settings before updating the checkout.
+
+## Preview a website integration
+
+[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Try a public API request](https://www.bitpont.com/help/ai-agents/#agent-try) · [Review partner options](https://www.bitpont.com/business/#partner-start) · [API quickstart](https://www.bitpont.com/developers/quickstart/)
 
 **Check the customer experience first.** Open [USDC → EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [bridge ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont.com. Compare the minimum output, [fees](https://www.bitpont.com/fees/) and network before approving anything in your wallet. Market links carry the selected pair, so users can review fresh terms themselves.
 
 **Add a direct link to your site.** Choose the pair in the preview and verify its direction. In [Studio built from this checkout](PARTNERS.md#preview-widget-studio), select **Copy Bitpont link** and paste the HTML into your page. Visitors open the pair on Bitpont.com. Your page needs no scripts or relay.
-
-For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp`. No local relay or package is needed for hosted discovery. For a website or wallet, [review partner options](https://www.bitpont.com/business/#partner-start) or start with the [API quickstart](https://www.bitpont.com/developers/quickstart/).
 
 ## Choose an integration
 
@@ -29,12 +47,6 @@ For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/ap
 | Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |
 
-**Test the hosted connection.** Ask your agent to inspect a bridge tool without a wallet or API key. Keep tool approvals enabled.
-
-> Search for `bridgeQuote` with `bitpont_searchTools`, then use `bitpont_getTool` to show the required inputs and scope of `bitpont_bridgeQuote`. Stop before requesting a quote.
-
-Look for `quotes:read` and six required fields, including `sourceChain` and `destinationChain`. Compare the schema with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). The hosted server also supports other actions. Review the arguments before approving any `bitpont_callTool` request.
-
 Route availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
 
 ## Quotes, fees and privacy
@@ -47,7 +59,9 @@ The integrations do not receive private keys, sign transactions or execute trade
 
 [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
-For deployment, use the matching widget and relay from the latest Partner Kit. If an embed still references 1.1.1, update both components and clear caches before requesting Ethereum bridge estimates. See the [precision correction](DATA.md) for bTSLA, bMSTR and bNVDA.
+Keep the widget and relay from the same build. The [published v1.1.3 ZIP](https://github.com/bitpont/integrations/releases/tag/v1.1.3) includes the older local MCP example. The [source checkout](#run-widget-studio) includes the hosted example and newer checks for LI.FI fees, minimum output and stale quotes. Use the release checksum to verify that specific ZIP. A build from `main` can have the same filename and different contents.
+
+If an embed still references 1.1.1, update both components and clear caches before requesting Ethereum bridge estimates. See the [precision correction](DATA.md) for bTSLA, bMSTR and bNVDA.
 
 ![Widget Studio with a USDC to WETH swap on Base and its embed code](docs/studio.png)
 

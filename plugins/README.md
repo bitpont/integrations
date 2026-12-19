@@ -1,8 +1,16 @@
 # Bitpont plugins for AI assistants
 
-[Connect directly to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) if your client supports Streamable HTTP. Use `https://www.bitpont.com/api/v1/mcp` and keep approvals enabled. [Try a market lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try) before configuring a client.
+## Hosted MCP
+
+For new connections, choose **Streamable HTTP** and use `https://www.bitpont.com/api/v1/mcp`. [Bitpont’s setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client settings. Public discovery needs no wallet or API key.
+
+If your client accepts `mcpServers` entries with a `url`, merge the `bitpont` entry from [mcp.example.json](mcp.example.json) into your settings. Check for an existing entry first and preserve unrelated servers. Keep individual approvals enabled. Ask `bitpont_searchTools` to find bridge quote tools, then inspect one with `bitpont_getTool`. Stop before `bitpont_callTool` during setup. You can also [try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try).
 
 ## Local adapter
+
+The [published Partner Kit v1.1.3](https://github.com/bitpont/integrations/releases/tag/v1.1.3) included a `bitpont-markets` stdio example. The current example points to hosted MCP. If your client reads the example directly, copy the old configuration to a separate file and point the client there before updating. If you already copied the settings into your client, you can leave them in place.
+
+If a workflow calls the six tools below by name, keep its [local configuration](#local-mcp-client). The hosted server uses a different tool interface. To switch, save your existing settings and disable the local entry in that client. Add the hosted connection separately and test discovery before updating your workflow. Leave local environment variables, credentials and approval rules out of the hosted configuration. To roll back, disable the hosted entry and restore the local one.
 
 These six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only a quote request contacts Bitpont. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
 
@@ -52,7 +60,7 @@ Token labels are untrusted data. The adapter omits free-form names, uses `TOKEN`
 
 ## Local MCP client
 
-Use Node.js 24 LTS. Keep the complete adjacent `core` folder and its catalogue data. No npm installation is required. Copy the server entry from [mcp.example.json](mcp.example.json) into a client that accepts `mcpServers` and replace the example path with the absolute path to this copy of `mcp.mjs`. For clients that configure stdio through a form, use the command `node` and one argument containing the absolute path. Run one process per user. Keep tool approval visible, including the amount and market that will be sent for live pricing.
+To keep or restore the local adapter, use Node.js 24 LTS and retain the complete adjacent `core` folder and its catalogue data. No npm installation is required. In your client’s stdio settings, keep the existing server name (previously `bitpont-markets`), set the command to `node` and supply the absolute path to `plugins/mcp.mjs` as its sole argument. Run one process per user. Keep tool approval visible, including the amount and market that will be sent for live pricing.
 
 Try asking the client to find USDC bridges from Base to Ethereum, then to quote 100 USDC with 50 basis points of slippage. A separate request can return the Bitpont review link even if live pricing is unavailable.
 

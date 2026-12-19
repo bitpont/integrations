@@ -1,6 +1,18 @@
 # Bitpont Partner Kit 1.1.3
 
-[Try Widget Studio on Bitpont.com](https://www.bitpont.com/developers/widgets/) or [connect an AI assistant to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). For Streamable HTTP, use `https://www.bitpont.com/api/v1/mcp`.
+## Connect an AI assistant
+
+Use [hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) for new connections. Choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp`. Keep tool approvals enabled. Public discovery works without a wallet, API key, local process or quote relay.
+
+For clients that accept a server URL in `mcpServers`, review [the hosted example](plugins/mcp.example.json). Check for an existing entry before copying it. Try a discovery request first.
+
+> Use only `bitpont_searchTools` to find bridge quote tools. List the matches and stop before requesting a quote.
+
+The [published v1.1.3 ZIP](https://github.com/bitpont/integrations/releases/tag/v1.1.3) shipped with a local Node.js example under the same filename. If your client reads the example file directly, save its current settings separately before replacing the kit. See [local compatibility and migration](plugins/README.md#local-adapter) if you use the six local tools.
+
+## Add a widget or market link
+
+[Try Widget Studio on Bitpont.com](https://www.bitpont.com/developers/widgets/). Use the widget and relay from the same build.
 
 **Only need a link?** Open a market such as [USDC to WETH on Base](https://www.bitpont.com/swap/base/usdc/weth/) and copy its address. Visitors enter the amount on Bitpont, review current fees and sign in their wallet if they choose to proceed. No widget or relay is required.
 
@@ -100,10 +112,11 @@ A handoff records a click. It cannot confirm that a visitor completed a swap or 
 | --- | --- |
 | Telegram with Telegraf or grammY, Discord with discord.js | [Register commands and search tokens](bot/README.md) |
 | Python trading strategy | [Compare a minimum output with a target](trading/README.md) |
-| MCP, OpenAI Responses, Claude Messages or Gemini Interactions | [Connect to hosted MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) or [use the local adapter](plugins/README.md) |
+| MCP clients | [Connect to hosted Bitpont MCP](#connect-an-ai-assistant) |
+| Local stdio or direct Node.js functions for OpenAI, Claude and Gemini | [Use the six local tools](plugins/README.md#local-adapter) |
 | Website, wallet or Node.js host | [Mount the quote relay](relay/README.md) |
 
-Keep the adjacent `core/` folder and its catalogue data with every adapter. Installing the static script does not register a bot or an assistant.
+Keep the adjacent `core/` folder and its catalogue data with each local adapter. Installing the static script does not register a bot or an assistant.
 
 ## Offline verification
 
