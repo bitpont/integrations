@@ -1,0 +1,10 @@
+{
+  "plugins": {
+    "bitpont": {
+      "path": "opencli",
+      "version": "1.0.0",
+      "opencli": ">=2.1.0",
+      "description": "Check token contracts, native balances and decimals on one EVM network using the public Bitpont API."
+    }
+  }
+}

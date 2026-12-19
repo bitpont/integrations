@@ -61,6 +61,14 @@ npm start
 
 Open [the local Studio](http://127.0.0.1:8787/) and choose **Swap** or **Bridge**. Select a network and look up a token by address. Copy the embed code for a website or copy the market ID for an adapter. The preview server binds to loopback.
 
+## Look up a token with OpenCLI
+
+[Install the Bitpont plugin for OpenCLI](opencli/README.md) to compare native balances and contracts by network, symbol and decimals. The following command makes one public request to [Bitpont’s bridge token API](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm:5042&q=USDC). It reports incomplete coverage and requires no wallet or API key.
+
+```sh
+opencli bitpont tokens USDC --chain evm:5042 -f json
+```
+
 ## Check token identity across networks
 
 The [network reference](docs/network-reference.md) lists all 60 chain identifiers and the matching swap and bridge slugs. In a checkout of `main`, compare an exact token across both products offline. For example, inspect the six-decimal USDC interface on Arc.
