@@ -20,7 +20,15 @@ jq -r 'select(.type == "RECORD") | .record | [.symbol, .long_minus_short_raw, .m
 
 ## Use in Meltano
 
-In an existing project, add this extractor under `plugins.extractors` in `meltano.yml`. Replace the local path with the absolute path to this checkout’s `singer` directory. Skip this step if the project already defines `tap-bitpont`.
+In an existing Meltano project, choose one installation method. If you already have `tap-bitpont`, skip to discovery.
+
+**Install from Git** with Meltano 4.4.1 and Python 3.11 or newer. Review the [extractor definition](bitpont.yml) first. Its Git dependency pins the tested code to a specific commit.
+
+```sh
+meltano add --plugin-type extractor --from-ref https://raw.githubusercontent.com/bitpont/integrations/main/singer/bitpont.yml --install tap-bitpont
+```
+
+**Install from a local checkout** for development. Add the extractor under `plugins.extractors` in `meltano.yml`, using the absolute path to your copy of the `singer` directory.
 
 ```yaml
 plugins:
@@ -34,6 +42,11 @@ plugins:
 
 ```sh
 meltano install extractor tap-bitpont
+```
+
+**Discover the schema and run once** with either installation method.
+
+```sh
 meltano invoke tap-bitpont --discover
 meltano invoke tap-bitpont > snapshot.jsonl
 ```

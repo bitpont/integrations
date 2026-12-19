@@ -1,0 +1,38 @@
+capabilities:
+- about
+- activate-version
+- batch
+- catalog
+- discover
+- schema-flattening
+- state
+- stream-maps
+- structured-logging
+description: Extract GMX open interest on Arbitrum with exact raw amounts, market update times and shares in basis points.
+domain_url: https://www.bitpont.com/developers/markets/
+executable: tap-bitpont
+keywords:
+- api
+- arbitrum
+- gmx
+- meltano_sdk
+label: Bitpont
+maintenance_status: active
+name: tap-bitpont
+namespace: tap_bitpont
+next_steps: ''
+pip_url: git+https://github.com/bitpont/integrations.git@aa0908c6e409d458e4131733ae9ce794b38690c8#subdirectory=singer
+quality: unknown
+repo: https://github.com/bitpont/integrations
+settings: []
+settings_preamble: ''
+supported_python_versions:
+- '3.11'
+- '3.12'
+- '3.13'
+- '3.14'
+usage: |
+  One manual run reads the [public market snapshot](https://www.bitpont.com/api/v1/read/gmx.markets) without credentials.
+  Keep raw amounts as strings. For a history of snapshots, deduplicate on network, market address and update time.
+  The same dataset can be inspected with a [Bitpont MCP client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
+variant: bitpont
