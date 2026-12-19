@@ -66,3 +66,24 @@ test('unexpected contract, provider state, expiry or mismatched market is refuse
  assert.throws(()=>describeQuote(get(bridge),q,q.expiresAt));
  assert.throws(()=>describeQuote(get('bridge-base-usdc-arbitrum-usdc'),q));
 });
+
+test('shortcut swaps enforce the requested minimum on every route', async () => {
+  await assert.rejects(ask(sol, d => d.minOut = '1'));
+  for (const i of [0, 1]) await assert.rejects(ask(evm, d => d.routes[i].minOut = '1'));
+  // Existing Kyber fixture is one unit below the rounded bound. A second unit fails.
+  await ask(evm);
+  await assert.rejects(ask(evm, d => d.routes[1].minOut = String(BigInt(d.routes[1].minOut) - 1n)));
+});
+
+test('shortcut quotes reject stale envelopes, data and individual providers', async () => {
+  for (const change of [(d,j) => j.stale = true, d => d.freshness = 'stale',
+    d => d.routes[0].stale = true, d => d.routes[1].status = 'expired',
+    d => d.routes[0].submitted = true, d => d.routes[0].available = false,
+    d => d.routes[1].status = 'partial', d => d.isPartial = true,
+    (d,j) => j.partial = true]) await assert.rejects(ask(evm, change));
+});
+
+test('Jupiter output fees must match the net amount within one unit', async () => {
+  for (const fee of ['224116','224117','224118']) await ask(sol, d => d.fee.amount = fee);
+  for (const fee of ['1','224115','224119']) await assert.rejects(ask(sol, d => d.fee.amount = fee));
+});

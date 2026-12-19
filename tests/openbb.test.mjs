@@ -133,3 +133,36 @@ test('a failed live source never falls back to synthetic data or leaks the error
   assert.equal(reply.status, 503);
   assert.doesNotMatch(await reply.text(), /private detail|Example A/);
 });
+
+test('incomplete or stale flags override an available snapshot at any level', () => {
+  for (const id of ['gmx', 'pendle']) {
+    for (const edit of [
+      d => d.stale = true, d => d.partial = true, d => d.data.partial = true,
+      d => d.data.isPartial = true, d => d.data.stale = true,
+      d => d.data.markets[0].stale = true, d => d.data.markets[1].available = false,
+      d => d.data.markets[0].freshness = 'stale', d => d.data.status = 'partial',
+      d => d.data.markets[1].state = 'unavailable', d => d.data.degraded = true,
+      d => d.data.pagination = {next:'2'}, d => d.data.hasMore = true,
+      d => d.pagination = {nextCursor:'2'}, d => d.pagination = {hasMore:true}
+    ]) {
+      const d = sample(id);
+      edit(d);
+      assert.throws(() => parse(d, id));
+    }
+  }
+});
+
+test('both live widget views suppress a flagged partial feed', async t => {
+  const call = await local(t, {load: id => {
+    const d = sample(id);
+    d.observedAt = Date.now();
+    for (const m of d.data.markets) m.updatedAt = d.observedAt;
+    d.data.isPartial = true;
+    return d;
+  }});
+  for (const path of ['/gmx', '/gmx?raw=true']) {
+    const res = await call(path);
+    assert.equal(res.status, 503);
+    assert.doesNotMatch(await res.text(), /Example A/);
+  }
+});

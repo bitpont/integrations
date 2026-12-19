@@ -58,15 +58,30 @@ function unsigned(value) {
 }
 const rounded = n => Number(n.toFixed(2));
 
+function checkFlags(item) {
+  requireValue(item && !item.stale && !item.partial && !item.isPartial &&
+    !item.degraded && item.available !== false &&
+    !['stale', 'partial', 'degraded', 'unavailable', 'expired', 'error'].some(
+      flag => flag === item.freshness || flag === item.state || flag === item.status));
+}
+
+function hasMore(page) {
+  return page?.next || page?.nextCursor || page?.hasMore;
+}
+
 export function readSnapshot(id, doc, now = Date.now()) {
   const {data, observedAt} = doc;
   requireValue(Object.hasOwn(markets, id) && doc.resource === markets[id].resource &&
     doc.state === 'available' && doc.freshness === 'observed' && data?.network === 'arbitrum' &&
-    !doc.pagination?.next && !data.nextCursor && Array.isArray(data.markets) && data.markets.length &&
+    !hasMore(doc.pagination) && !hasMore(data.pagination) && !data.hasMore &&
+    !data.nextCursor && Array.isArray(data.markets) && data.markets.length &&
     (data.total == null || data.total === data.markets.length));
+  checkFlags(doc);
+  checkFlags(data);
   const observedUtc = timestamp(observedAt, now);
   const seen = new Set();
   return data.markets.map(m => {
+    checkFlags(m);
     requireValue(typeof m.address === 'string' && /^0x[a-f0-9]{40}$/i.test(m.address));
     const address = m.address.toLowerCase();
     requireValue(!seen.has(address));

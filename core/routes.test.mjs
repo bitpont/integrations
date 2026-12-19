@@ -84,7 +84,7 @@ test('a bridge quote is an estimate, no workspace or order creation headers are 
 });
 test('Jupiter estimates retain the actual fee mint and reject contradictory fees',async()=>{
   const p=makeQuote(sol,'1',50).body;
-  const data={...p,outAmount:'40000000',minOut:'39800000',feeReady:true,submitted:false,fee:{side:'output',mint:p.outputMint,feeBps:40,bps:40,amount:'160000',account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',collectionAccountState:'ready',recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H'}};
+  const data={...p,outAmount:'39840000',minOut:'39800000',feeReady:true,submitted:false,fee:{side:'output',mint:p.outputMint,feeBps:40,bps:40,amount:'160000',account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',collectionAccountState:'ready',recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H'}};
   assert.equal((await requestQuote(sol,'1',50,null,reply(data))).fee.mint,p.outputMint);
   data.fee.mint=p.inputMint;await assert.rejects(requestQuote(sol,'1',50,null,reply(data)));
 });

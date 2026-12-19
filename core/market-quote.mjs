@@ -110,11 +110,21 @@ export function quoteInput(route,quantity,slippageBps,wallet){
   return {endpoint:origin+'/api/v1/agent/swap/network-quote',body:{...pair,amount:quantity}};
 }
 
-function safeState(d){
+export function safeState(d){
   check(d&&typeof d==='object'&&d.submitted!==true&&d.executable!==true&&
-    d.degraded!==true&&d.stale!==true&&
-    !['degraded','stale','expired','unavailable','error','pending'].some(s=>s===d.freshness||s===d.status)&&
+    d.degraded!==true&&d.stale!==true&&d.partial!==true&&d.isPartial!==true&&d.available!==false&&
+    !['degraded','partial','stale','expired','unavailable','error','pending'].some(s=>s===d.freshness||s===d.status)&&
     (d.state===undefined||d.state==='available'));
+}
+// The fee on gross output can move the rounded minimum by one base unit.
+export function checkSwapMinimum(out,min,slippageBps){
+  const minimum=uint(min),output=uint(out);
+  check(minimum<=output&&minimum+1n>=output*BigInt(10000-slippageBps)/10000n,
+    'The quoted minimum is outside the requested slippage limit.');
+}
+export function checkJupiterFee(f,outAmount,inputFee){
+  const diff=uint(f.amount)-uint(outAmount)*40n/9960n;
+  check(f.side==='input'?f.amount===inputFee:f.side==='output'&&diff>=-1n&&diff<=1n);
 }
 function normalize(route,body,payload,amount,started){
   const a=route.from,b=route.to,rows=[],notes=[],network=a.network,now=Date.now();
@@ -141,11 +151,9 @@ function normalize(route,body,payload,amount,started){
     expiresAt=Math.min(expiresAt,ts);
   }
   function row(name,out,min,feeToken,cost,bps=40){
-    const minimum=uint(min),output=uint(out);
-    check(name&&minimum<=output&&[0,40].includes(bps));
-    // A one-unit tolerance accommodates integer rounding of a fee on gross output.
-    if(route.kind==='swap')check(minimum+1n>=output*BigInt(10000-body.slippageBps)/10000n,
-      'The quoted minimum is below the requested slippage limit.');
+    check(name&&[0,40].includes(bps));
+    if(route.kind==='swap')checkSwapMinimum(out,min,body.slippageBps);
+    else check(uint(min)<=uint(out));
     check(bps?uint(cost)>0n:cost==='0');
     rows.push({name,output:decimal(out,b.decimals),minimum:decimal(min,b.decimals),symbol:b.symbol,
       rate:bps===0?'0%':'0.40%',fee:decimal(cost,feeToken.decimals)+' '+feeToken.symbol});
@@ -220,8 +228,7 @@ function normalize(route,body,payload,amount,started){
     check(f.mint===token.address);
     if(f.mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')
       check(f.account==='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA');
-    const diff=uint(f.amount)-uint(q.outAmount)*40n/9960n;
-    check(f.side==='input'?f.amount===inputFee:diff>=-1n&&diff<=1n);
+    checkJupiterFee(f,q.outAmount,inputFee);
     check((payload.servedAt==null||Number.isSafeInteger(payload.servedAt))&&
       (q.expiresAt==null||Number.isSafeInteger(q.expiresAt)));
     expiry(Math.min(started+20000,(payload.servedAt??started)+20000,q.expiresAt??Infinity));
