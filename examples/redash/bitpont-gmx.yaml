@@ -1,0 +1,15 @@
+url: "https://www.bitpont.com/api/v1/read/gmx.chart?market=btc&interval=1h"
+method: get
+fields:
+  - resource
+  - state
+  - freshness
+  - observedAt
+  - servedAt
+  - data.network
+  - data.market
+  - data.symbol
+  - data.interval
+  - data.at
+  - data.stale
+  - data.candles

@@ -17,6 +17,7 @@ For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/ap
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
 | DegenView | [Chart GMX hourly BTC prices or import completed hours](examples/degenview/README.md) |
+| Redash | [Monitor the last completed BTC hour and 24-hour change on GMX](examples/redash/README.md) |
 | Homarr | [View BTC and ETH open interest on GMX Arbitrum](examples/homarr/README.md) |
 | Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
 | Quantcept terminal | [Install the hosted MCP plugin or connect manually](quantcept/README.md) |
