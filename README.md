@@ -70,6 +70,12 @@ Try this request in a configured Cline session.
 
 Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A480&q=USDC). The [MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client setup and approvals. To remove the connection, run `cline mcp uninstall bitpont`. Installation and removal were checked with Cline CLI 3.0.77.
 
+## Compare BTC and ETH hourly closes in Colab or Jupyter
+
+[Run in Google Colab](https://colab.research.google.com/github/bitpont/integrations/blob/main/examples/bitpont-gmx-history.ipynb) · [View the notebook on GitHub](examples/bitpont-gmx-history.ipynb)
+
+Choose 24 hours, three days or a week and run all cells. Two public [Bitpont chart requests](https://www.bitpont.com/developers/markets/) compare BTC and ETH on GMX Arbitrum. Turn on `check_mcp` to verify every completed close against the [hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Missing hours, stale data or a mismatch stop the comparison. No Bitpont key or wallet is needed.
+
 ## Compare GMX open interest in Sim
 
 [Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.
