@@ -4,6 +4,8 @@
 
 **Check the customer experience first.** Open [USDC → EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [bridge ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont.com. Compare the minimum output, [fees](https://www.bitpont.com/fees/) and network before approving anything in your wallet. Market links carry the selected pair, so users can review fresh terms themselves.
 
+**Add a direct link to your site.** Choose the pair in the preview and verify its direction. In [Studio built from this checkout](PARTNERS.md#preview-widget-studio), select **Copy Bitpont link** and paste the HTML into your page. Visitors open the pair on Bitpont.com. Your page needs no scripts or relay.
+
 For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp`. No local relay or package is needed for hosted discovery. For a website or wallet, [review partner options](https://www.bitpont.com/business/#partner-start) or start with the [API quickstart](https://www.bitpont.com/developers/quickstart/).
 
 ## Choose an integration

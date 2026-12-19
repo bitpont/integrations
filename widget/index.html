@@ -26,7 +26,7 @@
 <main>
   <div class="intro">
     <h1>Widget studio</h1>
-    <p>Pick the tokens and networks in the preview to update your embed code.</p>
+    <p>Choose tokens and networks in the preview, then copy a direct link or embed the widget.</p>
   </div>
   <div class="grid">
     <section class="configure" aria-label="Widget settings">
@@ -43,6 +43,14 @@
         <p id="hint"></p>
       </div>
       <div class="integration">
+        <div class="line"><h2>Direct link</h2>
+          <button type="button" id="copy-link" disabled>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg>
+            <span aria-live="polite">Copy Bitpont link</span>
+          </button>
+        </div>
+        <pre tabindex="0" aria-label="Direct link HTML"><code id="direct-link">Choose a market in the preview.</code></pre>
+        <p class="link-note">Paste this HTML into your page. No script or relay needed.</p>
         <div class="line"><h2>Embed code</h2>
           <button type="button" id="copy" aria-label="Copy embed code">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>

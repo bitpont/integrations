@@ -41,6 +41,8 @@ select:hover{border-color:#86ada5}
 .integration .line{margin:13px 0 7px;min-height:34px}
 .integration button{font-size:13px;color:var(--accent);min-height:34px;gap:6px}
 .integration button svg{width:15px;height:15px}
+.integration button:disabled{color:var(--muted);cursor:default}
+.link-note{font-size:13px;color:var(--muted);margin-top:7px}
 .integration button:hover,.docs:hover,footer a:hover,summary:hover{text-decoration:underline;text-underline-offset:3px}
 pre,#market-id{overflow-wrap:anywhere;white-space:pre-wrap;border:1px solid #dfeae5;background:#f3f7f6;color:#24464a;border-radius:12px;padding:14px 15px}
 code,pre{font:12.5px/1.58 ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-variant-ligatures:none}

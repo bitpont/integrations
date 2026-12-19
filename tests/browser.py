@@ -37,11 +37,20 @@ def fits(page):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     assert page.locator('.card').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
 
+def check_link(page, path):
+    action = 'Swap' if path.startswith('/swap/') else 'Bridge'
+    link = f'<a href="https://www.bitpont.com{path}">{action} on Bitpont</a>'
+    expect(page.locator('#direct-link')).to_have_text(link)
+    page.locator('#copy-link').click()
+    assert page.evaluate('copied.pop()') == link
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--disable-dev-shm-usage','--disable-gpu'])
     p = browser.new_page()
     p.set_default_timeout(4000)
     p.on('pageerror', lambda e: errors.append(str(e)))
+    p.add_init_script("""window.copied=[];
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});""")
     p.route('**/*', handler)
     p.goto(origin)
     q = p.locator
@@ -49,6 +58,7 @@ with sync_playwright() as pw:
     expect(q('#download')).to_be_visible()
     expect(q('#download')).to_have_attribute('download','bitpont.js')
     expect(q('#download')).to_have_attribute('href','./bitpont.js')
+    check_link(p, '/swap/base/usdc/weth/')
     assert not requests
     # No wallet transmitted unless the user enters one and asks for a quote.
     q('#amount').fill('100')
@@ -72,6 +82,7 @@ with sync_playwright() as pw:
     expect(q('#open')).to_be_visible()
     assert requests[-1]['wallet']==public and requests[-1]['slippageBps']==100
     assert public not in q('#snippet').text_content()
+    check_link(p, '/swap/base/usdc/weth/')
     for mode in ('expired','different','wait'):
         state['mode']=mode
         q('#amount').fill('10')
@@ -93,9 +104,11 @@ with sync_playwright() as pw:
     assert 's~solana~' in q('#market-id').text_content()
     assert q('#market-id').text_content() in q('#snippet').text_content()
     assert '/swap/jitosol/usdc/' in q('#open').get_attribute('href')
+    check_link(p, '/swap/jitosol/usdc/')
     assert not q('#wallet').input_value()
     q('#reverse').click()
     expect(q('#to')).to_contain_text('JitoSOL')
+    check_link(p, '/swap/usdc/jitosol/')
     q('#from').click()
     q('#network').select_option('ethereum')
     q('#query').fill('0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')
@@ -121,10 +134,12 @@ with sync_playwright() as pw:
     q('.token').first.click()
     expect(q('#market-id')).to_contain_text('~evm-56~')
     assert '/bridge/base/usdc/evm-56/wbnb/' in q('#open').get_attribute('href')
+    check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
     q('#mode').select_option('link')
     expect(q('#price')).not_to_be_visible()
     expect(q('#open')).to_be_visible()
     assert 'quotes=' not in q('#snippet').text_content()
+    check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
     q('#theme').select_option('light')
     expect(q('bitpont-bridge')).to_have_attribute('theme','light')
     q('#from').click()
@@ -136,6 +151,19 @@ with sync_playwright() as pw:
     for width in (320,350,375,430,700,780,900,1100,1440):
         p.set_viewport_size({'width':width,'height':920})
         fits(p)
+    assert len(requests)==count
+    # A changed host, wrong pair, or added user data must never reach the clipboard.
+    for bad in ('https://www.bitpont.com.example/bridge/base/usdc/evm-56/wbnb/',
+                'https://www.bitpont.com/bridge/base/usdc/ethereum/usdc/',
+                'https://www.bitpont.com/bridge/base/usdc/evm-56/wbnb/?wallet='+public):
+        q('#open').evaluate("(e,url)=>e.href=url", bad)
+        q('#copy-link').click()
+        expect(q('#copy-link')).to_be_disabled()
+        assert p.evaluate('copied.length') == 0
+        q('#mode').select_option('relay')
+        check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
+        q('#mode').select_option('link')
+        check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
     assert len(requests)==count
     # Old embedders retain their aliases. Wrong kinds and malformed IDs are rejected.
     p.evaluate("""()=>{document.body.innerHTML='<bitpont-swap route="swap-sol-usdc"></bitpont-swap>'}""")

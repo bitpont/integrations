@@ -18,7 +18,7 @@ function validId(id){
   return kind==='swap'?/^s~[a-z0-9-]+~[A-Za-z0-9_:]+~[A-Za-z0-9_:]+$/.test(id):
     /^b~[a-z0-9-]+~[A-Za-z0-9_:]+~[a-z0-9-]+~[A-Za-z0-9_:]+$/.test(id);
 }
-function copyAction(button,source){
+function copyAction(button,source,canCopy=()=>true){
   const label=button.querySelector('span'),initial=label.textContent;
   let timeout,revision=0;
   function reset(){
@@ -26,13 +26,14 @@ function copyAction(button,source){
   }
   button.addEventListener('click',async()=>{
     reset();
+    if(!canCopy())return;
     const current=revision;
     try{
       await navigator.clipboard.writeText(source.textContent);
       if(current!==revision)return;
       label.textContent='Copied';
     }catch{
-      if(current!==revision)return;
+      if(current!==revision||!canCopy())return;
       const selection=window.getSelection(),range=document.createRange();
       source.focus();
       range.selectNodeContents(source);selection.removeAllRanges();selection.addRange(range);
@@ -44,6 +45,32 @@ function copyAction(button,source){
 }
 const resetCode=copyAction(find('copy'),find('snippet'));
 const resetID=copyAction(find('copy-id'),find('market-id'));
+const link=find('direct-link'),copyLink=find('copy-link');
+// Use the resolved token pair only. A quote, form field or event cannot supply the URL.
+function directLink(){
+  const widget=mount.firstElementChild,r=widget?.route;
+  if(!r||r.kind!==kind||r.id!==selected[kind]||!validId(r.id))return '';
+  const {from:a,to:b}=r,swap=kind==='swap';
+  const id=swap?['s',a.network,a.address,b.address]:['b',a.network,a.address,b.network,b.address];
+  if(id.join('~')!==r.id||swap!==(a.network===b.network))return '';
+  const parts=swap?[...(a.network==='solana'?[]:[a.network]),a.slug,b.slug]:
+    [a.network,a.slug,b.network,b.slug];
+  if(!parts.every(s=>typeof s==='string'&&/^(?:[a-zA-Z0-9._~:-]|%3A)+$/.test(s)&&s!=='.'&&s!=='..'))return '';
+  const href='https://www.bitpont.com/'+kind+'/'+parts.join('/')+'/';
+  if(href!==r.url||widget.shadowRoot?.getElementById('open')?.getAttribute('href')!==href)return '';
+  return '<a href="'+href+'">'+(swap?'Swap':'Bridge')+' on Bitpont</a>';
+}
+function showLink(html){
+  resetLink();
+  copyLink.disabled=!html;
+  link.textContent=html||'Choose a market in the preview.';
+}
+const resetLink=copyAction(copyLink,link,()=>{
+  const html=directLink();
+  if(html&&link.textContent===html)return true;
+  showLink(html);
+  return false;
+});
 function snippet(){
   const tag='bitpont-'+kind,id=selected[kind];
   const code=find('snippet');
@@ -66,6 +93,7 @@ function snippet(){
   resetCode();
 }
 function render(){
+  showLink('');
   const live=mode.value==='relay';
   const widget=document.createElement('bitpont-'+kind);
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.value===kind));
@@ -78,8 +106,9 @@ function render(){
   widget.addEventListener('bitpont-event',event=>{
     const d=event.detail;
     if(widget!==mount.firstElementChild||d?.phase!=='market'||d.kind!==kind||!validId(d.market))return;
-    if(d.market===selected[kind])return;
+    if(d.market!==widget.route?.id)return;
     selected[kind]=d.market;snippet();
+    showLink(directLink());
   });
   find('relayStep').hidden=!live;
   find('hint').textContent=live?'Live quotes require the Partner Kit relay on your site.':

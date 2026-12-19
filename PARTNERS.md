@@ -1,6 +1,8 @@
 # Bitpont Partner Kit 1.1.3
 
-Embed a swap or bridge on your site, or use the same market ID in a bot or AI assistant. Users can request an estimate and open the exact market on [Bitpont](https://www.bitpont.com/). They enter the amount again, review fresh terms and sign in their wallet. The review URL contains the market direction only.
+[Try Widget Studio on Bitpont.com](https://www.bitpont.com/developers/widgets/) or [connect an AI assistant to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). For Streamable HTTP, use `https://www.bitpont.com/api/v1/mcp`.
+
+**Only need a link?** Open a market such as [USDC to WETH on Base](https://www.bitpont.com/swap/base/usdc/weth/) and copy its address. Visitors enter the amount on Bitpont, review current fees and sign in their wallet if they choose to proceed. No widget or relay is required.
 
 If upgrading from 1.1.1, replace the widget and relay together. Restart any adapters and clear cached copies before requesting new [Ethereum bridge estimates](DATA.md).
 
@@ -21,7 +23,7 @@ Open [the local studio](http://127.0.0.1:8787/) using that exact hostname. The p
 1. Select **Swap** for USDC to WETH on Base, or **Bridge** for USDC from Base to Ethereum.
 2. Choose the networks and tokens. Search by contract or mint when multiple tokens share a symbol. Verify both asset identifiers and the direction.
 3. Choose a theme, then select **Live quotes** or **Market links**. A live quote request sends the selected market, amount, slippage and any supplied public address through the local relay to Bitpont.
-4. Select **Copy code** for the embed or **Copy ID** for bot and API integrations.
+4. In either mode, select **Copy Bitpont link** and paste the HTML into your page for a plain link. It includes the selected market direction only. For an interactive widget, select **Copy code**. Use **Copy ID** for bot and API integrations.
 
 The Studio download provides the widget script. This ZIP also contains the relay, bot and agent adapters and Python tools. Open [the catalogue notes](DATA.md) for snapshot coverage and test data sources.
 
@@ -98,7 +100,7 @@ A handoff records a click. It cannot confirm that a visitor completed a swap or 
 | --- | --- |
 | Telegram with Telegraf or grammY, Discord with discord.js | [Register commands and search tokens](bot/README.md) |
 | Python trading strategy | [Compare a minimum output with a target](trading/README.md) |
-| MCP, OpenAI Responses, Claude Messages or Gemini Interactions | [Configure six read-only tools](plugins/README.md) |
+| MCP, OpenAI Responses, Claude Messages or Gemini Interactions | [Connect to hosted MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) or [use the local adapter](plugins/README.md) |
 | Website, wallet or Node.js host | [Mount the quote relay](relay/README.md) |
 
 Keep the adjacent `core/` folder and its catalogue data with every adapter. Installing the static script does not register a bot or an assistant.

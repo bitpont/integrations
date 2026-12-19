@@ -1,6 +1,8 @@
 # Check USDC bridge coverage with Coinbase AgentKit
 
-A bridge page can exist even when one provider cannot serve the destination. This Python example checks the destination token directory through [Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) before showing the page for a manual quote. It starts on Arbitrum and supports three destinations.
+[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to check destination tokens. This optional Coinbase AgentKit action reads Bitpont’s token directory and returns a Bitpont.com link when the contract matches. You can also open a market below directly, without installing AgentKit.
+
+Show the returned `pageForReview` link as **Check the route on Bitpont**. A matching token does not establish a live route. On Bitpont.com the user can enter an amount, compare the minimum received and [fees](https://www.bitpont.com/fees/), and review any wallet request. If the link is missing, show the lookup status instead of guessing an address.
 
 | Destination | Input | Review on Bitpont |
 | --- | --- | --- |
