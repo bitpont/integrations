@@ -45,6 +45,10 @@ To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID f
 
 Run `sh examples/langflow/inspect.sh 5042 USDC` with curl and jq. The [symbol audit](examples/langflow/README.md) lists distinct identities, flags conflicting decimal counts and reports incomplete coverage. Change the chain and ticker for another lookup. A Langflow preview uses the same query.
 
+## Check a USDC destination in Coinbase AgentKit
+
+[Run the Python action](examples/agentkit/README.md) to check USDC on X Layer, World Chain or Arc before opening the corresponding bridge page from Arbitrum. The action uses [Bitpont’s hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). It verifies the destination contract and reports any deBridge warning separately. A token match alone cannot confirm a quote. No wallet, key or model is required.
+
 ## Check a USDC route in Dify
 
 A support workflow can answer “Which page shows USDC from Arbitrum to World Chain?” with [the matching Bitpont page](https://www.bitpont.com/bridge/arbitrum/usdc/evm-480/usdc/). The tool checks both chain IDs and both token contracts. Show the returned link only when `status` is `listed`. A catalog entry cannot establish current fees or liquidity.
@@ -87,6 +91,10 @@ Choose 24 hours, three days or a week and run all cells. Two public [Bitpont cha
 ## Compare Pendle rates in Grafana
 
 [Import the Grafana dashboard](examples/grafana/README.md) to compare implied and underlying APY, liquidity and maturities on the first page of [Bitpont’s Ethereum Pendle markets](https://www.bitpont.com/earn/pendle/markets/ethereum/). Select a contract to open its market on Bitpont. The Infinity data source makes one public request when the dashboard opens. Automatic refresh starts disabled.
+
+## View GMX open interest in Glance
+
+[Preview one snapshot or add the widget](examples/glance/README.md) to see long and short shares for [BTC](https://www.bitpont.com/perps/arbitrum/btc/) and [ETH](https://www.bitpont.com/perps/arbitrum/eth/) on Arbitrum. One [Bitpont API request](https://www.bitpont.com/api/v1/read/gmx.markets) supplies both markets and their UTC update times.
 
 ## Compare GMX open interest in Sim
 

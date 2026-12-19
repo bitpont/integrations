@@ -1,0 +1,67 @@
+- type: custom-api
+  title: GMX open interest
+  title-url: https://www.bitpont.com/perps/arbitrum/
+  cache: 5m
+  url: https://www.bitpont.com/api/v1/read/gmx.markets
+  headers:
+    Accept: application/json
+    User-Agent: "Bitpont-Glance/1.0 (+https://www.bitpont.com/developers/markets/)"
+  template: |
+    {{ $items := .JSON.Array "data.markets" }}
+    {{ $observed := .JSON.Int "observedAt" }}
+    {{ $oldest := (offsetNow "-5m").UnixMilli }}
+    {{ $latest := (offsetNow "30s").UnixMilli }}
+    {{ $ok := and (eq .Response.StatusCode 200) (eq (.JSON.String "resource") "gmx.markets")
+      (eq (.JSON.String "state") "available") (eq (.JSON.String "freshness") "observed")
+      (eq (.JSON.String "data.network") "arbitrum") (not (.JSON.Bool "data.isPartial"))
+      (eq (.JSON.String "pagination") "") (ge $observed $oldest) (le $observed $latest)
+      (eq (len $items) 2) }}
+    {{ $eth := 0 }}{{ $btc := 0 }}
+    {{ range $items }}
+      {{ $isETH := and (eq (.String "id") "eth") (eq (.String "address") "0x70d95587d40a2caf56bd97485ab3eec10bee6336") }}
+      {{ $isBTC := and (eq (.String "id") "btc") (eq (.String "address") "0x47c031236e19d024b42f8ae6780e44a573170703") }}
+      {{ if $isETH }}{{ $eth = add $eth 1 }}{{ end }}
+      {{ if $isBTC }}{{ $btc = add $btc 1 }}{{ end }}
+      {{ $ok = and $ok (.Bool "available")
+        (ge (.Int "updatedAt") $oldest) (le (.Int "updatedAt") $latest)
+        (ne (findMatch "^[0-9]{1,78}$" (.String "longInterest")) "")
+        (ne (findMatch "^[0-9]{1,78}$" (.String "shortInterest")) "") }}
+    {{ end }}
+    {{ if and $ok (eq $eth 1) (eq $btc 1) }}
+      <div class="flex justify-between size-h5" style="letter-spacing:.08em">
+        <span>ARBITRUM</span><span>SHARE BY SIDE</span>
+      </div>
+      {{ range $items }}
+        {{ $long := .Float "longInterest" }}{{ $total := add $long (.Float "shortInterest") }}
+        {{ $stamp := printf "%d" (div (.Int "updatedAt") 1000) | parseTime "unix" }}
+        <div style="margin-top:1.6rem">
+          <div class="flex justify-between items-center">
+            {{ if eq (.String "id") "eth" }}
+              <a class="size-h3 color-highlight" href="https://www.bitpont.com/perps/arbitrum/eth/">ETH / USD ↗</a>
+            {{ else }}
+              <a class="size-h3 color-highlight" href="https://www.bitpont.com/perps/arbitrum/btc/">BTC / USD ↗</a>
+            {{ end }}
+            <span class="size-h5">{{ $stamp.UTC | formatTime "15:04:05" }} UTC</span>
+          </div>
+          {{ if gt $total 0.0 }}
+            {{ $share := div (mul $long 100.0) $total }}
+            <div style="display:flex;gap:2px;height:.6rem;border-radius:.3rem;overflow:hidden;margin:.7rem 0">
+              <span style="background:var(--color-positive);flex:{{ printf "%.4f" $share }}"></span>
+              <span style="background:var(--color-negative);flex:{{ printf "%.4f" (sub 100.0 $share) }}"></span>
+            </div>
+            <div class="flex justify-between size-h4">
+              <span class="color-positive">Long {{ printf "%.1f" $share }}%</span>
+              <span class="color-negative">Short {{ printf "%.1f" (sub 100.0 $share) }}%</span>
+            </div>
+          {{ else }}
+            <div class="size-h4">No open interest</div>
+          {{ end }}
+        </div>
+      {{ end }}
+      <div class="flex justify-between items-center size-h5" style="margin-top:1.6rem">
+        <a href="https://www.bitpont.com/developers/markets/">Bitpont API ↗</a>
+        <span>{{ $obs := printf "%d" (div $observed 1000) | parseTime "unix" }}{{ $obs.UTC | formatTime "02 Jan 2006" }}</span>
+      </div>
+    {{ else }}
+      <a class="color-highlight" href="https://www.bitpont.com/perps/arbitrum/">Snapshot unavailable. Check Bitpont ↗</a>
+    {{ end }}
