@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tap-bitpont"
+version = "0.1.0"
+description = "Read GMX open interest on Arbitrum from the public Bitpont market API."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["singer-sdk>=0.54.9,<0.55"]
+
+[project.scripts]
+tap-bitpont = "tap_bitpont:TapBitpont.cli"
+
+[project.urls]
+Homepage = "https://www.bitpont.com/developers/markets/"
+Documentation = "https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tap_bitpont"]

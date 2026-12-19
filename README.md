@@ -86,6 +86,10 @@ Choose 24 hours, three days or a week and run all cells. Two public [Bitpont cha
 
 The output uses raw integer strings to preserve precision. No wallet, Bitpont key, model or schedule is needed.
 
+## Load Arbitrum open interest into a warehouse
+
+[Install the Singer tap for Meltano](singer/README.md) to collect one [GMX market snapshot](https://www.bitpont.com/api/v1/read/gmx.markets) per run. It preserves exact long and short amounts as strings, checks the age of each update and includes direct market links for [ETH](https://www.bitpont.com/perps/arbitrum/eth/) and [BTC](https://www.bitpont.com/perps/arbitrum/btc/). The extractor needs no wallet or API key.
+
 ## Check BTC dashboard data in Node-RED
 
 [Download the flow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/node-red/Bitpont-BTC-Freshness.json) and [import it into Node-RED](examples/node-red/README.md). One click checks the identity and age of a [BTC perpetual market snapshot](https://www.bitpont.com/perps/hyperliquid/btc/). A current mark goes to the first output. Stale data, rate limits and connection errors go to the second output without a price. The flow uses only built-in nodes and has no automatic requests.
