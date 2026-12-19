@@ -1,0 +1,18 @@
+identity:
+  author: bitpont
+  name: bitpont
+  label:
+    en_US: Bitpont
+    zh_Hans: Bitpont
+  description:
+    en_US: Read the public Bitpont bridge catalog by exact asset identity.
+    zh_Hans: 根据资产标识查询 Bitpont 公开的跨链路径目录。
+  icon: icon.svg
+  tags:
+    - finance
+    - search
+tools:
+  - tools/usdc_route.yaml
+extra:
+  python:
+    source: provider/bitpont.py

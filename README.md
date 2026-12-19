@@ -41,6 +41,35 @@ To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID f
 
 [Look up tokens with Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Discuss a workflow integration](https://www.bitpont.com/business/#partner-start)
 
+## Check a USDC route in Dify
+
+A support workflow can answer “Which page shows USDC from Arbitrum to World Chain?” with [the matching Bitpont page](https://www.bitpont.com/bridge/arbitrum/usdc/evm-480/usdc/). The tool checks both chain IDs and both token contracts. Show the returned link only when `status` is `listed`. A catalog entry cannot establish current fees or liquidity.
+
+The Dify plugin in `dify/` uses one public API request. It accepts two network selections and needs no wallet or API key. To build from this checkout, use the Dify CLI and a fresh Python 3.12 virtual environment.
+
+```sh
+python -m pip install -r dify/requirements.txt
+python -B dify-tests/test_dify.py
+dify plugin package ./dify -o bitpont-0.1.0.difypkg
+```
+
+See the plugin README in `dify/` for the network choices and response fields. The package is separate from the Partner Kit.
+
+## Connect Cline to Bitpont MCP
+
+First check that the name `bitpont` is unused in your Cline MCP settings. The command below saves the hosted connection without a Bitpont key. It skips the setup wizard. Run model sessions with approvals enabled and inspect each call before accepting it.
+
+```sh
+cline mcp install bitpont --transport http --yes https://www.bitpont.com/api/v1/mcp
+cline --auto-approve false
+```
+
+Try this request in a configured Cline session.
+
+> Inspect `bitpont_read_bridge_tokens` with `bitpont_getTool`. If it is public and read-only, call it through `bitpont_callTool` with `chainId` set to `evm:480` and `q` set to `USDC`. Report the addresses, decimals, coverage and freshness. Stop before requesting a quote.
+
+Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A480&q=USDC). The [MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client setup and approvals. To remove the connection, run `cline mcp uninstall bitpont`. Installation and removal were checked with Cline CLI 3.0.77.
+
 ## Compare GMX open interest in Sim
 
 [Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.

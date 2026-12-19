@@ -1,0 +1,37 @@
+version: 0.1.0
+type: plugin
+author: bitpont
+name: bitpont
+repo: https://github.com/bitpont/integrations/tree/main/dify
+contact: partnerships@bitpont.com
+label:
+  en_US: Bitpont USDC Route Lookup
+  zh_Hans: Bitpont USDC 路径查询
+description:
+  en_US: Look up a USDC pair by network and contract. Return a Bitpont link only for one exact match.
+  zh_Hans: 按网络和合约查询 USDC 路径，仅在结果唯一且匹配时返回 Bitpont 链接。
+icon: icon.svg
+tags:
+  - finance
+  - search
+network:
+  domains:
+    - www.bitpont.com
+resource:
+  memory: 268435456
+  permission: {}
+plugins:
+  tools:
+    - provider/bitpont.yaml
+meta:
+  version: 0.0.1
+  arch:
+    - amd64
+    - arm64
+  runner:
+    language: python
+    version: "3.12"
+    entrypoint: main
+created_at: 2026-12-19T15:24:44Z
+privacy: PRIVACY.md
+verified: false

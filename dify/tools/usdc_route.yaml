@@ -1,0 +1,95 @@
+identity:
+  name: usdc_route
+  author: bitpont
+  label:
+    en_US: Find a USDC route
+    zh_Hans: 查询 USDC 路径
+description:
+  human:
+    en_US: Check a directed pair against two USDC contracts in the Bitpont catalog. No quotes or transfers.
+    zh_Hans: 根据两个 USDC 合约核对 Bitpont 目录中的定向路径。不会请求报价或转账。
+  llm: Find an exact USDC pair in the public Bitpont bridge catalog. Only a listed result contains a route URL. A listing cannot confirm liquidity, fees, price, or execution.
+parameters:
+  - name: source
+    type: select
+    required: true
+    form: form
+    label:
+      en_US: Source network
+      zh_Hans: 来源网络
+    human_description:
+      en_US: Choose the source network for USDC.
+      zh_Hans: 选择 USDC 的来源网络。
+    llm_description: The source chain ID for this USDC pair.
+    options:
+      - value: "evm:42161"
+        label:
+          en_US: Arbitrum
+          zh_Hans: Arbitrum
+      - value: "evm:5042"
+        label:
+          en_US: Arc
+          zh_Hans: Arc
+      - value: "evm:81224"
+        label:
+          en_US: Codex
+          zh_Hans: Codex
+      - value: "evm:999"
+        label:
+          en_US: HyperEVM
+          zh_Hans: HyperEVM
+      - value: "evm:9745"
+        label:
+          en_US: Plasma
+          zh_Hans: Plasma
+      - value: "evm:480"
+        label:
+          en_US: World Chain
+          zh_Hans: World Chain
+      - value: "evm:196"
+        label:
+          en_US: X Layer
+          zh_Hans: X Layer
+  - name: destination
+    type: select
+    required: true
+    form: form
+    label:
+      en_US: Destination network
+      zh_Hans: 目标网络
+    human_description:
+      en_US: Choose the destination network for USDC.
+      zh_Hans: 选择 USDC 的目标网络。
+    llm_description: The destination chain ID for this USDC pair.
+    options:
+      - value: "evm:42161"
+        label:
+          en_US: Arbitrum
+          zh_Hans: Arbitrum
+      - value: "evm:5042"
+        label:
+          en_US: Arc
+          zh_Hans: Arc
+      - value: "evm:81224"
+        label:
+          en_US: Codex
+          zh_Hans: Codex
+      - value: "evm:999"
+        label:
+          en_US: HyperEVM
+          zh_Hans: HyperEVM
+      - value: "evm:9745"
+        label:
+          en_US: Plasma
+          zh_Hans: Plasma
+      - value: "evm:480"
+        label:
+          en_US: World Chain
+          zh_Hans: World Chain
+      - value: "evm:196"
+        label:
+          en_US: X Layer
+          zh_Hans: X Layer
+extra:
+  python:
+    source: tools/usdc_route.py
