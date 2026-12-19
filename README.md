@@ -47,6 +47,10 @@ To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID f
 
 The output uses raw integer strings to preserve precision. No wallet, Bitpont key, model or schedule is needed.
 
+## Check BTC dashboard data in Node-RED
+
+[Download the flow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/node-red/Bitpont-BTC-Freshness.json) and [import it into Node-RED](examples/node-red/README.md). One click checks the identity and age of a [BTC perpetual market snapshot](https://www.bitpont.com/perps/hyperliquid/btc/). A current mark goes to the first output. Stale data, rate limits and connection errors go to the second output without a price. The flow uses only built-in nodes and has no automatic requests.
+
 ## Build a Pendle maturity calendar in Kestra
 
 [Download the ready-to-run Kestra flow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/kestra/pendle-maturity-calendar.yaml) to turn [Ethereum market data](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum) into a UTC calendar. The flow checks every page, distinguishes contracts that share a name and produces an `.ics` file when maturities fall inside your chosen window. The default window is 30 days and the schedule starts disabled.

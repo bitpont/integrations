@@ -1,0 +1,150 @@
+[
+  {
+    "id": "cbe44a1246f88037",
+    "type": "tab",
+    "label": "Bitpont BTC freshness",
+    "disabled": false,
+    "info": "Run manually to check the native BTC perpetual snapshot. Connect the first output to a dashboard and the second to review handling. This flow makes one public read per click."
+  },
+  {
+    "id": "97b0a2d78ee02aa7",
+    "type": "inject",
+    "z": "cbe44a1246f88037",
+    "name": "Check BTC",
+    "props": [
+      {
+        "p": "requestTimeout",
+        "v": "15000",
+        "vt": "num"
+      },
+      {
+        "p": "followRedirects",
+        "v": "false",
+        "vt": "bool"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 120,
+    "y": 120,
+    "wires": [
+      [
+        "5c6b99760b632fe5"
+      ]
+    ]
+  },
+  {
+    "id": "5c6b99760b632fe5",
+    "type": "http request",
+    "z": "cbe44a1246f88037",
+    "name": "Bitpont markets",
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "https://www.bitpont.com/api/v1/read/hyperliquid.markets?kind=perp",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [
+      {
+        "keyType": "other",
+        "keyValue": "Accept",
+        "valueType": "other",
+        "valueValue": "application/json"
+      },
+      {
+        "keyType": "other",
+        "keyValue": "User-Agent",
+        "valueType": "other",
+        "valueValue": "Bitpont-Node-RED/1.0"
+      }
+    ],
+    "x": 340,
+    "y": 120,
+    "wires": [
+      [
+        "f52231c59f1607fb"
+      ]
+    ]
+  },
+  {
+    "id": "5bf19e748e5ab202",
+    "type": "catch",
+    "z": "cbe44a1246f88037",
+    "name": "Request error",
+    "scope": [
+      "5c6b99760b632fe5"
+    ],
+    "uncaught": false,
+    "x": 340,
+    "y": 200,
+    "wires": [
+      [
+        "f52231c59f1607fb"
+      ]
+    ]
+  },
+  {
+    "id": "f52231c59f1607fb",
+    "type": "function",
+    "z": "cbe44a1246f88037",
+    "name": "Check identity and age",
+    "func": "const topic = 'bitpont/hyperliquid/perp:0';\nconst url = 'https://www.bitpont.com/perps/hyperliquid/btc/';\nconst now = Date.now();\nconst maxAgeMs = 120000;\nconst review = (reason, extra = {}) => [null, {\n    topic, payload: { state: 'review', reason, url, ...extra }\n}];\n\nif (msg.error || !Number.isInteger(msg.statusCode)) return review('transport');\nif (msg.statusCode !== 200) {\n    const status = msg.statusCode;\n    if (status !== 429) return review('http', { status });\n    const retry = msg.headers?.['retry-after'];\n    const retryAfterSeconds = /^[0-9]{1,9}$/.test(retry) ? Number(retry) : null;\n    return review('rate_limit', { status, retryAfterSeconds });\n}\nlet page;\ntry { page = JSON.parse(msg.payload); }\ncatch { return review('invalid_json'); }\nif (page?.resource !== 'hyperliquid.markets') return review('wrong_resource');\nif (page.state !== 'available') return review('unavailable');\nconst data = page.data;\nif (page.pagination != null || data?.kind !== 'perp' || data.dex !== '' ||\n    !Array.isArray(data.markets)) return review('unexpected_catalog');\n\nconst rows = data.markets.filter(row => row?.key === 'perp:0');\nif (rows.length !== 1) return review('market_count', { matches: rows.length });\nconst btc = rows[0];\nif (btc.kind !== 'perp' || btc.dex !== '' || btc.coin !== 'BTC' || btc.quote !== 'USD' ||\n    btc.delisted !== false || btc.metrics !== true) return review('market_identity');\n\nif (page.freshness !== 'observed' || data.stale !== false ||\n    btc.stale !== false) return review('stale_flag');\nconst times = [page.observedAt, data.at, btc.at];\nif (times.some(t => !Number.isSafeInteger(t) || t <= 0 || t > now + 5000)) {\n    return review('invalid_time');\n}\nconst ageMs = Math.max(0, now - Math.min(...times));\nif (ageMs > maxAgeMs) return review('too_old', { ageMs });\nif (typeof btc.mark !== 'string' || !/^[0-9]{1,30}(?:\\.[0-9]{1,30})?$/.test(btc.mark) ||\n    !/[1-9]/.test(btc.mark)) return review('invalid_mark');\n\nreturn [{ topic, payload: {\n    state: 'ready', market: btc.key, markUsd: btc.mark, ageMs,\n    observedAt: new Date(btc.at).toISOString(), url\n} }, null];\n",
+    "outputs": 2,
+    "timeout": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "outputLabels": [
+      "Ready for display",
+      "Review required"
+    ],
+    "x": 605,
+    "y": 140,
+    "wires": [
+      [
+        "7d16678b7b3bc122"
+      ],
+      [
+        "6eb89d6363ec4aac"
+      ]
+    ]
+  },
+  {
+    "id": "7d16678b7b3bc122",
+    "type": "debug",
+    "z": "cbe44a1246f88037",
+    "name": "Display snapshot",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 870,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "6eb89d6363ec4aac",
+    "type": "debug",
+    "z": "cbe44a1246f88037",
+    "name": "Review warning",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 870,
+    "y": 180,
+    "wires": []
+  }
+]
