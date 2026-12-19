@@ -124,8 +124,15 @@ Serve `/bitpont.js` on your site and load it once. The example works offline, so
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
-| AI assistants | [Six read-only tools for MCP, OpenAI, Claude and Gemini](plugins/README.md) |
+| Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
+| Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Snapshot coverage and data sources](DATA.md) |
+
+**Test the hosted connection.** Ask your agent to inspect a bridge tool without a wallet or API key. Keep tool approvals enabled.
+
+> Search for `bridgeQuote` with `bitpont_searchTools`, then use `bitpont_getTool` to show the required inputs and scope of `bitpont_bridgeQuote`. Stop before requesting a quote.
+
+Look for `quotes:read` and six required fields, including `sourceChain` and `destinationChain`. Compare the schema with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). The hosted server also supports other actions. Review the arguments before approving any `bitpont_callTool` request.
 
 The catalogue covers 26 swap networks and 54 bridge networks. Availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
 
