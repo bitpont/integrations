@@ -80,6 +80,10 @@ Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/
 
 Choose 24 hours, three days or a week and run all cells. Two public [Bitpont chart requests](https://www.bitpont.com/developers/markets/) compare BTC and ETH on GMX Arbitrum. Turn on `check_mcp` to verify every completed close against the [hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Missing hours, stale data or a mismatch stop the comparison. No Bitpont key or wallet is needed.
 
+## Compare SparkLend reserves in DuckDB
+
+[Run the DuckDB comparison](examples/duckdb/README.md) to spot changes in borrowing flags and liquidity across Ethereum blocks. Each live run makes one public request to [Bitpont’s SparkLend API](https://www.bitpont.com/api/v1/read/sparklend.markets). Replay saved snapshots offline and open the matching reserve by contract on Bitpont.
+
 ## Compare Pendle rates in Grafana
 
 [Import the Grafana dashboard](examples/grafana/README.md) to compare implied and underlying APY, liquidity and maturities on the first page of [Bitpont’s Ethereum Pendle markets](https://www.bitpont.com/earn/pendle/markets/ethereum/). Select a contract to open its market on Bitpont. The Infinity data source makes one public request when the dashboard opens. Automatic refresh starts disabled.
@@ -217,6 +221,7 @@ Serve `/bitpont.js` on your site and load it once. The example works offline, so
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
+| Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
 | Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
 | Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Snapshot coverage and data sources](DATA.md) |
