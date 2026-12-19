@@ -25,6 +25,24 @@ node examples/asset-identity.mjs evm:3343 --address 0x98d2919b9A214E6Fa5384AC81E
 node examples/asset-identity.mjs evm:81224 --address 0xd996633a415985DBd7D6D12f4A4343E31f5037cf
 ```
 
+## Check the units for a bridge amount
+
+On Stable (`evm:988`), [USDT0 pays for gas](https://github.com/stablelabs/dev-docs/blob/f2c78d0f6775069566689a620709027d4f999ab7/docs/pages/en/explanation/usdt-as-gas-token.mdx). The [two interfaces share a balance](https://github.com/stablelabs/dev-docs/blob/f2c78d0f6775069566689a620709027d4f999ab7/docs/pages/en/explanation/usdt0-behavior.mdx) and use different units. The native interface has 18 decimals. The bridge catalogue identifies the six-decimal ERC-20 interface by contract, so its record has `native: false`. Leave some USDT0 for gas.
+
+```sh
+node examples/asset-identity.mjs evm:988 --address 0x779ded0c9e1022225f8e0630b35a9b54be713736
+```
+
+For the same input quantity, the kit's [quote builder](../core/market-quote.mjs) produces these integer strings from the selected source record.
+
+| Source record | Input quantity | Request amount |
+| --- | ---: | --- |
+| Stable USDT0, ERC-20 | 1.25 | `"1250000"` |
+| Arc USDC, ERC-20 | 1.25 | `"1250000"` |
+| Arc USDC, native | 1.25 | `"1250000000000000000"` |
+
+The [offline test](../tests/asset-identity.test.mjs) checks the conversion without sending a request. Look up the destination separately when interpreting output. A matching ticker or a network's gas precision cannot determine a token's units.
+
 ## Read the result
 
 - Match the chain ID exactly. EVM addresses ignore letter case. The lookup does not validate checksums. Other identifiers are case sensitive.

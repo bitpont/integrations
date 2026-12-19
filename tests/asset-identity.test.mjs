@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { networks } from '../core/catalogue.mjs';
+import { networks, resolveMarket } from '../core/catalogue.mjs';
+import { quoteInput } from '../core/market-quote.mjs';
 
 const script = fileURLToPath(new URL('../examples/asset-identity.mjs', import.meta.url));
 const run = (code, ...args) => {
@@ -62,6 +63,28 @@ test('same sentinel has different meanings on Arc and Etherlink', () => {
     assert.equal(listing.native, true);
     assert.equal(listing.product, product);
     assert.equal(listing.symbol, ticker);
+  }
+});
+
+test('bridge amounts use the selected Stable or Arc interface, not the ticker or destination', async () => {
+  const stable = '0x779ded0c9e1022225f8e0630b35a9b54be713736';
+  const record = run(0, 'evm:988', '--address', stable);
+  assert.deepEqual(record.matches[0].listings, [
+    { product: 'bridge', symbol: 'USDT0', decimals: 6, native: false, flagged: false }
+  ]);
+  assert.equal(run(2, 'evm:988', '--address', zero).status, 'absent-from-snapshot');
+
+  // Exercise input conversion only. No provider request or liquidity assumption.
+  for (const [network, address, units] of [
+    ['evm-988', stable, '1250000'],
+    ['evm-5042', arcUsdc, '1250000'],
+    ['evm-5042', zero, '1250000000000000000']
+  ]) {
+    const route = await resolveMarket(`b~${network}~${address}~ethereum~${zero}`);
+    const { body } = quoteInput(route, '1.25', 50);
+    assert.equal(body.from, address);
+    assert.equal(body.amount, units);
+    if (units === '1250000') assert.throws(() => quoteInput(route, '1.2500001', 50), /precision/);
   }
 });
 
