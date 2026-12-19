@@ -1,6 +1,10 @@
 # Bitpont plugins for AI assistants
 
-The same six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only a quote request contacts Bitpont. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
+[Connect directly to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) if your client supports Streamable HTTP. Use `https://www.bitpont.com/api/v1/mcp` and keep approvals enabled. [Try a market lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try) before configuring a client.
+
+## Local adapter
+
+These six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only a quote request contacts Bitpont. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
 
 | Tool | Inputs | Result |
 | --- | --- | --- |

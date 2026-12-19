@@ -1,12 +1,41 @@
 # Bitpont Integrations
 
-Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading dashboard. Select exact token contracts, request an estimate and open the same market on [Bitpont](https://www.bitpont.com/). Users enter the amount again, review fresh terms and sign in their wallets.
+[Preview a swap or bridge widget](https://www.bitpont.com/developers/widgets/) · [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a public API request](https://www.bitpont.com/help/ai-agents/#agent-try)
 
-**Try the flow on Bitpont.com.** Open [XTZ to USDC on Etherlink](https://www.bitpont.com/swap/etherlink/xtz/usdc/), [USDC to EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont to see current availability, fees and minimum output.
+**Check the customer experience first.** Open [USDC → EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [bridge ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont.com. Compare the minimum output, [fees](https://www.bitpont.com/fees/) and network before approving anything in your wallet. Market links carry the selected pair, so users can review fresh terms themselves.
 
-For a website or wallet, [choose an integration and discuss capacity](https://www.bitpont.com/business/#partner-start). For a service or agent, start with the [API quickstart](https://www.bitpont.com/developers/quickstart/) or [hosted MCP setup](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
+For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp`. No local relay or package is needed for hosted discovery. For a website or wallet, [review partner options](https://www.bitpont.com/business/#partner-start) or start with the [API quickstart](https://www.bitpont.com/developers/quickstart/).
 
-[Preview Widget Studio](https://www.bitpont.com/developers/widgets/) · [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
+## Choose an integration
+
+| Use case | Guide |
+| --- | --- |
+| Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
+| Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
+| Trading integrations | [Check minimum output in Python](trading/README.md) |
+| OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
+| Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
+| Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
+| Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
+| Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |
+
+**Test the hosted connection.** Ask your agent to inspect a bridge tool without a wallet or API key. Keep tool approvals enabled.
+
+> Search for `bridgeQuote` with `bitpont_searchTools`, then use `bitpont_getTool` to show the required inputs and scope of `bitpont_bridgeQuote`. Stop before requesting a quote.
+
+Look for `quotes:read` and six required fields, including `sourceChain` and `destinationChain`. Compare the schema with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). The hosted server also supports other actions. Review the arguments before approving any `bitpont_callTool` request.
+
+Route availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
+
+## Quotes, fees and privacy
+
+Use the fees returned with each quote. The 0.40% Bitpont fee on eligible LI.FI EVM swaps is already reflected in the output. Other markets may use different terms. Network costs and provider fees can apply. Review [the fee policy](https://www.bitpont.com/fees/) and the final wallet request.
+
+The integrations do not receive private keys, sign transactions or execute trades. Ask for consent before passing a public address to an estimate service. A review click records interest. Confirm completed transactions and any fee transfers separately.
+
+## Add a widget to your site
+
+[Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
 For deployment, use the matching widget and relay from the latest Partner Kit. If an embed still references 1.1.1, update both components and clear caches before requesting Ethereum bridge estimates. See the [precision correction](DATA.md) for bTSLA, bMSTR and bNVDA.
 
@@ -22,6 +51,9 @@ node examples/quote.mjs
 ```
 
 The example displays output, minimum received, fee rate and fee amount. An estimate can expire or be unavailable. To price a different pair, pass the market ID copied from Widget Studio and the amount as a decimal string.
+
+<details>
+<summary>Workflow integrations for n8n, AgentKit, Dify, Cline and Langflow</summary>
 
 ## Get a quote in n8n
 
@@ -78,6 +110,11 @@ Try this request in a configured Cline session.
 
 Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A480&q=USDC). The [MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client setup and approvals. To remove the connection, run `cline mcp uninstall bitpont`. Installation and removal were checked with Cline CLI 3.0.77.
 
+</details>
+
+<details>
+<summary>Market data examples for notebooks, spreadsheets and dashboards</summary>
+
 ## Compare BTC and ETH hourly closes in Colab or Jupyter
 
 [Run in Google Colab](https://colab.research.google.com/github/bitpont/integrations/blob/main/examples/bitpont-gmx-history.ipynb) · [View the notebook on GitHub](examples/bitpont-gmx-history.ipynb)
@@ -125,6 +162,8 @@ The output uses raw integer strings to preserve precision. No wallet, Bitpont ke
 ## Check an Arbitrum USDC import in OpenConnector
 
 [Run the OpenConnector provider](examples/openconnector/README.md) to compare a contract and its expected decimals with [Bitpont’s Arbitrum catalog](https://www.bitpont.com/bridge/networks/arbitrum/). A single public lookup flags missing or partial results. The address and expected precision stay in your runtime. Use the same action through OpenConnector’s local MCP tools.
+
+</details>
 
 ## Run Widget Studio
 
@@ -226,33 +265,6 @@ The first command lists network IDs and whether each accepts `native`. The secon
 Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit are excluded from this example pending support checks.
 
 **When to use a market link.** The example opens the [Ethereum to Elysium pair](https://www.bitpont.com/bridge/ethereum/eth/evm-99901/hype/) for review. The [bridge quote adapter](core/market-quote.mjs) accepts deBridge estimates. The full bridge page can also return routes from other providers, including Relay. The `quotes="relay"` setting refers to your own HTTP relay. It does not select a bridge provider. Keep the default market link when the route depends on another provider.
-
-## Choose an integration
-
-| Use case | Guide |
-| --- | --- |
-| Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
-| Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
-| Trading integrations | [Check minimum output in Python](trading/README.md) |
-| OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
-| Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
-| Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
-| Local MCP or Node.js functions | [Six read-only tools for local stdio, OpenAI, Claude and Gemini](plugins/README.md) |
-| Market discovery | [Snapshot coverage and data sources](DATA.md) |
-
-**Test the hosted connection.** Ask your agent to inspect a bridge tool without a wallet or API key. Keep tool approvals enabled.
-
-> Search for `bridgeQuote` with `bitpont_searchTools`, then use `bitpont_getTool` to show the required inputs and scope of `bitpont_bridgeQuote`. Stop before requesting a quote.
-
-Look for `quotes:read` and six required fields, including `sourceChain` and `destinationChain`. Compare the schema with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). The hosted server also supports other actions. Review the arguments before approving any `bitpont_callTool` request.
-
-The catalogue covers 26 swap networks and 54 bridge networks. Availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
-
-## Quotes, fees and privacy
-
-Use the fees returned with each quote. The 0.40% Bitpont fee on eligible LI.FI EVM swaps is already reflected in the output. Other markets may use different terms. Network costs and provider fees can apply. Review [the fee policy](https://www.bitpont.com/fees/) and the final wallet request.
-
-The integrations do not receive private keys, sign transactions or execute trades. Ask for consent before passing a public address to an estimate service. A review click records interest. Confirm completed transactions and any fee transfers separately.
 
 ## Using the Partner Kit
 

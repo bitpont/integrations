@@ -1,5 +1,6 @@
 """Read-only, on-demand Bitpont comparisons for Python strategies."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -80,9 +81,16 @@ def _request(payload):
     node = shutil.which("node")
     if not node:
         raise QuoteUnavailable()
+    # Windows needs SystemRoot to start Node. Keep the rest of the parent environment private.
+    env = {}
+    if os.name == "nt":
+        root = os.environ.get("SystemRoot")
+        if not root:
+            raise QuoteUnavailable()
+        env["SystemRoot"] = root
     try:
         proc = subprocess.run([node, str(_WORKER)], input=json.dumps(payload), text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={}, timeout=45)
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=45)
         result = json.loads(proc.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         raise QuoteUnavailable() from None

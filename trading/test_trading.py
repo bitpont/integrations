@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import unittest
 from decimal import Decimal
@@ -18,7 +19,8 @@ class StrategyTests(unittest.TestCase):
     def setUp(self):
         def replay(args, **opts):
             self.assertEqual(args[1:], [str(HERE / "worker.mjs")])
-            self.assertEqual(opts["env"], {})
+            expected = {"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" else {}
+            self.assertEqual(opts["env"], expected)
             self.assertNotIn(WALLET, str(args))
             return run([args[0], "--import", (HERE / "offline.mjs").as_uri(), args[1]], **opts)
         mock = patch("trading.subprocess.run", side_effect=replay)
@@ -39,6 +41,10 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(matching_routes(q, "98.9274")[0]["fee"], "0.4 USDC")
         self.assertIn("0.001 ETH", " ".join(q["notes"]))
         self.assertEqual(get_quote("swap-sol-usdc", "1")["rows"][0]["name"], "Jupiter")
+
+    def test_worker_does_not_inherit_parent_settings(self):
+        with patch.dict(os.environ, {"NODE_OPTIONS": "--invalid-option", "BITPONT_API_KEY": "test"}):
+            self.assertEqual(get_quote("swap-sol-usdc", "1")["rows"][0]["name"], "Jupiter")
 
     def test_no_retry_or_address_fallback(self):
         with self.assertRaises(QuoteUnavailable) as error:
