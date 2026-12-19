@@ -1,0 +1,172 @@
+{
+  "name": "Check a USDC contract with Bitpont and Circle references",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "04a78dd0-8e9f-468d-83ab-154487c24f7a",
+      "name": "Run once"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "848edbd8-9eb3-4b9a-9ad6-cf6d8b71f0dc",
+              "name": "chainId",
+              "value": "evm:5042",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "id": "cf7da0d5-cefa-48cb-a8ef-80de1c4edb1d",
+      "name": "Choose chain"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw Error('Choose exactly one chain for this read.');\nconst chainId = items[0].json.chainId;\n\n// Circle mainnet ERC-20 addresses, reviewed on 2026-12-19.\n// https://developers.circle.com/stablecoins/usdc-contract-addresses\nconst contracts = new Map([\n  ['evm:5042',  ['Arc',         '0x3600000000000000000000000000000000000000']],\n  ['evm:42161', ['Arbitrum',    '0xaf88d065e77c8cc2239327c5edb3a432268e5831']],\n  ['evm:999',   ['HyperEVM',    '0xb88339cb7199b77e23db6e890353e22632ba630f']],\n  ['evm:9745',  ['Plasma',      '0x2d661c89d812261039af9764eceaaee884f5f67f']],\n  ['evm:480',   ['World Chain', '0x79a02482a880bce3f13e09da970dc34db4cd24d1']],\n  ['evm:196',   ['X Layer',     '0xb6ceceab302e2e4948951ee7843fc24e92933061']],\n  ['evm:81224', ['Codex',       '0xd996633a415985dbd7d6d12f4a4343e31f5037cf']],\n]);\nif (!contracts.has(chainId)) throw Error('Use one of the seven chain IDs in the workflow note.');\nconst [network, address] = contracts.get(chainId);\nreturn [{ json: { chainId, network, address } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "36fd15be-7c36-4cf1-b0fc-99d8b1329595",
+      "name": "Validate chain"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/bridge.tokens",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "USDC"
+            },
+            {
+              "name": "chainId",
+              "value": "={{ $json.chainId }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "6cf64cdb-833c-44c0-aa00-859524c2665e",
+      "name": "Read Bitpont tokens"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw Error('Expected one Bitpont response.');\nconst { chainId, network, address } = $('Validate chain').first().json;\nconst result = items[0].json;\nif (result?.resource !== 'bridge.tokens' || !['available', 'partial'].includes(result.state)\n    || !Array.isArray(result.data?.tokens)) {\n  throw Error('Bitpont token data is unavailable.');\n}\n\nconst tokens = result.data.tokens;\nif (tokens.some(t => t?.chainId !== chainId)) throw Error('Unexpected chain in the response.');\n// Count all rows for the reference address before checking any metadata.\n// Arc also has an 18-decimal USDC gas balance with a different address.\nconst matches = tokens.filter(t => typeof t.address === 'string' && t.address.toLowerCase() === address);\nif (matches.length !== 1) throw Error('Expected exactly one row for the Circle USDC contract.');\nconst { symbol, decimals, isNative } = matches[0];\nif (symbol !== 'USDC' || decimals !== 6 || isNative !== false) {\n  throw Error('The contract metadata does not match the six-decimal USDC token.');\n}\n\nconst slug = chainId === 'evm:42161' ? 'arbitrum' : chainId.replace(':', '-');\nreturn [{ json: {\n  network, chainId, symbol, address, decimals, isNative,\n  state: result.state,\n  partial: result.state === 'partial' || result.data.isPartial === true,\n  freshness: result.freshness ?? 'unknown',\n  observedAt: result.observedAt ?? null,\n  servedAt: result.servedAt ?? null,\n  circleSource: 'https://developers.circle.com/stablecoins/usdc-contract-addresses',\n  checkedOn: '2026-12-19',\n  networkUrl: 'https://www.bitpont.com/bridge/networks/' + slug + '/',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "9bed21d0-16fa-4489-b078-8703bb2306ee",
+      "name": "Check USDC"
+    },
+    {
+      "parameters": {
+        "content": "## Check a USDC contract\nChoose **Execute workflow** to read Arc once. For another network, replace `chainId` in **Choose chain** with one value below.\n\nArc `evm:5042` · Arbitrum `evm:42161` · HyperEVM `evm:999` · Plasma `evm:9745`  \nWorld Chain `evm:480` · X Layer `evm:196` · Codex `evm:81224`\n\nOpen **Check USDC** for the six-decimal contract and data freshness. A partial response can omit providers. No wallet or API key needed.\n\n[Circle contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses) · [Arc on Bitpont](https://www.bitpont.com/bridge/networks/evm-5042/) · [Bitpont MCP setup](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)",
+        "height": 302,
+        "width": 935,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        64,
+        -360
+      ],
+      "id": "ad0a447a-d4fa-428c-8bfe-dca71ae6f571",
+      "name": "Choose a USDC network"
+    }
+  ],
+  "connections": {
+    "Run once": {
+      "main": [
+        [
+          {
+            "node": "Choose chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose chain": {
+      "main": [
+        [
+          {
+            "node": "Validate chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate chain": {
+      "main": [
+        [
+          {
+            "node": "Read Bitpont tokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Bitpont tokens": {
+      "main": [
+        [
+          {
+            "node": "Check USDC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -31,6 +31,16 @@ The example quotes 0.1 SOL at 50 basis points of slippage tolerance. Open the HT
 
 [Read the network quote guide](https://www.bitpont.com/developers/swap-networks/) · [Plan an integration with Bitpont](https://www.bitpont.com/business/#partner-start)
 
+## Check a USDC contract in n8n
+
+[Download the USDC workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-USDC.json). In a new n8n workflow, choose **Import from File**, then **Execute workflow**. The built-in nodes make one public request to [Bitpont’s bridge token API](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A5042&q=USDC). No credentials, wallet or schedule are needed.
+
+Open **Check USDC**. On [Arc](https://www.bitpont.com/bridge/networks/evm-5042/), the native balance uses 18 decimals and the [ERC-20 interface](https://docs.arc.io/arc/references/contract-addresses) uses six. The workflow looks for exactly one row matching [Circle’s contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) on the selected network and checks the symbol, decimals and native flag. It stops on missing, conflicting or duplicate matches.
+
+To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID from the workflow note into **Choose chain**. Inspect `partial` and `freshness` before using the result. A match identifies a token in the response. It cannot confirm liquidity or a bridge route.
+
+[Look up tokens with Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Discuss a workflow integration](https://www.bitpont.com/business/#partner-start)
+
 ## Compare GMX open interest in Sim
 
 [Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.
