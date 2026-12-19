@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "format": {
+    "type": "csv",
+    "delimiter": ",",
+    "header": true
+  },
+  "watch": false,
+  "mapping": {
+    "time": "time",
+    "time_format": {
+      "format": "unix_seconds"
+    },
+    "time_zone": "UTC",
+    "time_is_close": false,
+    "values": {
+      "kind": "candles",
+      "open": "open",
+      "high": "high",
+      "low": "low",
+      "close": "close"
+    }
+  },
+  "aliases": {},
+  "series": [
+    {
+      "code": "GMX_BTC_USD_CLOSED",
+      "name": "BTC/USD on GMX · Arbitrum",
+      "description": "Historical GMX hourly prices from a saved Bitpont response. Only complete hours. No trade volume.",
+      "source": "",
+      "kind": "candles",
+      "class": "price",
+      "currency": "USD",
+      "time_zone": "UTC",
+      "calendar": "continuous",
+      "resolution": "Hour",
+      "has_volume": false,
+      "update_every_secs": 3600
+    }
+  ]
+}

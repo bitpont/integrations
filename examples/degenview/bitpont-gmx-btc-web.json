@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "format": {"type": "json", "rows": "/data/candles"},
+  "watch": true,
+  "request": {
+    "url": "https://www.bitpont.com/api/v1/read/gmx.chart?market=btc&interval=1h",
+    "method": "get",
+    "headers": {},
+    "body": "",
+    "auth": {"type": "none"},
+    "pagination": {"type": "none"},
+    "oldest_first": false,
+    "every_secs": 3600,
+    "allow_http": false
+  },
+  "mapping": {
+    "time": "time",
+    "time_format": {"format": "unix_seconds"},
+    "time_zone": "UTC",
+    "time_is_close": false,
+    "values": {"kind": "candles", "open": "open", "high": "high", "low": "low", "close": "close"}
+  },
+  "aliases": {},
+  "series": [{
+    "code": "GMX_BTC_USD_1H",
+    "name": "BTC/USD on GMX · Arbitrum",
+    "description": "Hourly GMX prices from Bitpont. The latest candle may still change. Check source freshness separately. No trade volume.",
+    "source": "",
+    "kind": "candles",
+    "class": "price",
+    "currency": "USD",
+    "time_zone": "UTC",
+    "calendar": "continuous",
+    "resolution": "Hour",
+    "has_volume": false,
+    "update_every_secs": 3600
+  }]
+}
