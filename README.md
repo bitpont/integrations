@@ -2,7 +2,13 @@
 
 Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading dashboard. Select exact token contracts, request an estimate and open the same market on [Bitpont](https://www.bitpont.com/). Users enter the amount again, review fresh terms and sign in their wallets.
 
-[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
+**Try the flow on Bitpont.com.** Open [XTZ to USDC on Etherlink](https://www.bitpont.com/swap/etherlink/xtz/usdc/), [USDC to EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont to see current availability, fees and minimum output.
+
+For a website or wallet, [choose an integration and discuss capacity](https://www.bitpont.com/business/#partner-start). For a service or agent, start with the [API quickstart](https://www.bitpont.com/developers/quickstart/) or [hosted MCP setup](https://www.bitpont.com/developers/agent-connections/).
+
+[Preview Widget Studio](https://www.bitpont.com/developers/widgets/) · [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
+
+For deployment, use the matching widget and relay from the latest Partner Kit. If an embed still references 1.1.1, update both components and clear caches before requesting Ethereum bridge estimates. See the [precision correction](DATA.md) for bTSLA, bMSTR and bNVDA.
 
 ![Widget Studio with a USDC to WETH swap on Base and its embed code](docs/studio.png)
 
