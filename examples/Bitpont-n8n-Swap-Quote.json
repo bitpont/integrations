@@ -14,6 +14,30 @@
     },
     {
       "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dbc48a02-1ac9-4018-891a-c157ff0bf6dd",
+              "name": "startedAt",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        230,
+        0
+      ],
+      "id": "60ac0531-b9fc-4143-9718-486bf2dfeb66",
+      "name": "Record request time"
+    },
+    {
+      "parameters": {
         "method": "POST",
         "url": "https://www.bitpont.com/api/v1/agent/swap/network-quote",
         "authentication": "none",
@@ -33,11 +57,26 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        260,
+        460,
         0
       ],
       "id": "b1249ba7-adab-4109-a176-8886af6cc58a",
       "name": "Get a Bitpont estimate"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Read one response. Only the fixed SOL/USDC page can be opened for review.\nconst items = $input.all();\nconst body = items[0]?.json;\nconst data = body?.data;\nconst q = data?.quote;\nconst fee = q?.fee;\nconst now = Date.now();\nconst sol = 'So11111111111111111111111111111111111111112';\nconst usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';\nconst reviewUrl = 'https://www.bitpont.com/swap/sol/usdc/';\nconst stop = reason => [{ json: { status: 'unavailable', reason } }];\nconst unsafe = x => !x || x.stale || x.degraded || x.partial || x.submitted || x.executable ||\n  (x.state !== undefined && x.state !== 'available') ||\n  ['pending', 'expired', 'partial', 'unavailable', 'stale', 'degraded', 'error']\n    .some(flag => flag === x.status || flag === x.freshness);\n\n// Read the actual fixed JSON body from the previous HTTP Request node.\nlet request;\ntry {\n  request = JSON.parse($input.params.jsonBody);\n} catch {\n  return stop('Check the HTTP request JSON before using this estimate.');\n}\nconst amount = request?.amount;\nif (request?.network !== 'solana' || request.from !== sol || request.to !== usdc ||\n    request.slippageBps !== 50 || typeof amount !== 'string' ||\n    !/^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,9})?$/.test(amount)) {\n  return stop('Use a decimal SOL amount with up to nine fractional digits.');\n}\nconst [whole, fraction = ''] = amount.split('.');\nconst lamports = BigInt(whole + fraction.padEnd(9, '0')).toString();\nif (items.length !== 1 || [body, data, q].some(unsafe) || q.amount !== lamports ||\n    data.network !== 'solana' || data.operation !== 'solQuote' ||\n    (data.steps && data.steps.quote !== 'solQuote') ||\n    !['/swap/sol/usdc/', reviewUrl].includes(data.workspace) ||\n    (q.network !== undefined && q.network !== 'solana') ||\n    q.inputMint !== sol || q.outputMint !== usdc || q.amount !== data.amountBaseUnits ||\n    q.submitted !== false || q.slippageBps !== 50) {\n  return stop('Expected one available, unsubmitted SOL to USDC quote at 0.50% slippage.');\n}\n\n// Never extend a quote beyond 20 seconds from the start of this request.\nconst started = $('Record request time').first().json.startedAt;\nconst served = body.servedAt ?? started;\nconst expiries = [body, data, q].map(x => x.expiresAt).filter(t => t != null);\nconst deadline = Math.min(started, served) + 20000;\nif (!Number.isSafeInteger(started) || started > now ||\n    !Number.isSafeInteger(served) || served > now || now >= deadline ||\n    expiries.some(t => !Number.isSafeInteger(t) || t <= now)) {\n  return stop('The estimate has expired or its time cannot be verified.');\n}\nconst positive = value => typeof value === 'string' && /^[1-9]\\d{0,19}$/.test(value);\nif (![q.amount, q.outAmount, q.minOut, fee?.amount].every(positive) ||\n    BigInt(q.minOut) > BigInt(q.outAmount) ||\n    BigInt(q.minOut) + 1n < BigInt(q.outAmount) * 9950n / 10000n) {\n  return stop('The amounts or minimum received could not be verified.');\n}\n\n// Match the fee side, rate and rounding used in core/market-quote.mjs.\nconst inputFee = fee.side === 'input';\nconst expected = inputFee ? BigInt(q.amount) * 40n / 10000n : BigInt(q.outAmount) * 40n / 9960n;\nconst difference = BigInt(fee.amount) - expected;\nif (q.feeReady !== true || fee.collectionAccountState !== 'ready' ||\n    fee.feeBps !== 40 || fee.bps !== 40 || !['input', 'output'].includes(fee.side) ||\n    fee.mint !== (inputFee ? sol : usdc) ||\n    fee.recipient !== 'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H' ||\n    typeof fee.account !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(fee.account) ||\n    (!inputFee && fee.account !== '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA') ||\n    (inputFee ? difference !== 0n : difference < -1n || difference > 1n)) {\n  return stop('The Bitpont fee could not be verified.');\n}\nfunction decimal(units, places) {\n  const digits = units.padStart(places + 1, '0');\n  return (digits.slice(0, -places) + '.' + digits.slice(-places)).replace(/0+$/, '').replace(/\\.$/, '');\n}\nreturn [{ json: {\n  status: 'estimate',\n  inputSOL: decimal(q.amount, 9),\n  estimatedUSDC: decimal(q.outAmount, 6),\n  minimumUSDC: decimal(q.minOut, 6),\n  quotedBitpontFee: inputFee ? decimal(fee.amount, 9) + ' SOL' : decimal(fee.amount, 6) + ' USDC',\n  quotedBitpontRate: (fee.feeBps / 100).toFixed(2) + '%',\n  reviewByUTC: new Date(Math.min(deadline, ...expiries)).toISOString(),\n  reviewUrl,\n  note: 'Estimate only. No fee collected. Re-enter the amount on Bitpont and review fresh terms, including network costs, before authorizing anything in your wallet.'\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        0
+      ],
+      "id": "18718f62-e62e-404d-95b3-a0e63bb33ec3",
+      "name": "Review SOL to USDC"
     },
     {
       "parameters": {
@@ -57,16 +96,16 @@
     },
     {
       "parameters": {
-        "content": "## Read the response\nOpen the HTTP result in JSON view. Only use an estimate when `state` is `available` and `data.quote.submitted` is `false`.\n\nUnder `data.quote`, divide `outAmount` and `minOut` by 1,000,000 for estimated and minimum USDC. For example, 1500000 means 1.50 USDC. Check `fee` for the fee asset and amount.\n\nQuotes can expire. [Review fresh terms on Bitpont](https://www.bitpont.com/swap/sol/usdc/) before any trade. This workflow never places an order.\n\n[API guide](https://www.bitpont.com/developers/swap-networks/) · [Discuss an integration](https://www.bitpont.com/business/#partner-start)",
-        "height": 378,
-        "width": 468,
+        "content": "## Review SOL to USDC\nOpen the last node for the estimated and minimum USDC, the quoted Bitpont fee and the review deadline in UTC. If the check fails, discard the estimate. Saved results can expire.\n\nUse the review URL to re-enter your amount on Bitpont. Check the current minimum, fees and gas before any wallet approval. This workflow never signs or submits trades.\n\n[API guide](https://www.bitpont.com/developers/swap-networks/) · [Fees](https://www.bitpont.com/fees/)",
+        "height": 304,
+        "width": 500,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        486,
-        -224
+        494,
+        -366
       ],
       "id": "253b57a1-7852-408e-96ad-7111c34c18f0",
       "name": "Read an estimate"
@@ -77,7 +116,29 @@
       "main": [
         [
           {
+            "node": "Record request time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record request time": {
+      "main": [
+        [
+          {
             "node": "Get a Bitpont estimate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a Bitpont estimate": {
+      "main": [
+        [
+          {
+            "node": "Review SOL to USDC",
             "type": "main",
             "index": 0
           }

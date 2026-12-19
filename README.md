@@ -13,6 +13,7 @@ For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/ap
 | Use case | Guide |
 | --- | --- |
 | Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
+| WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
@@ -68,7 +69,9 @@ The example displays output, minimum received, fee rate and fee amount. An estim
 
 [Download the n8n workflow JSON](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved file into a new workflow. Select **Execute workflow** to request one [SOL to USDC](https://www.bitpont.com/swap/sol/usdc/) estimate. It uses only built-in nodes and needs no API key or wallet.
 
-The example quotes 0.1 SOL at 50 basis points of slippage tolerance. Open the HTTP result in JSON view. When `state` is `available`, divide `data.quote.outAmount` and `data.quote.minOut` by 1,000,000 to read estimated and minimum USDC. Change the `amount` string in the request body to try another size. Estimates expire. The workflow never submits a trade.
+Open **Review SOL to USDC**. The example requests 0.1 SOL at 0.50% slippage tolerance. To change the size, edit only the `amount` string in the HTTP request. The final node shows the input SOL, estimated and minimum USDC, quoted Bitpont fee in its own token and a UTC review deadline. It hides amounts if the quote is stale at run time or fails validation.
+
+Saved results do not refresh. Open [SOL to USDC on Bitpont](https://www.bitpont.com/swap/sol/usdc/) and enter your amount again to review fresh terms, including [fees](https://www.bitpont.com/fees/) and gas. No fee is collected for this estimate. The workflow never signs or submits a trade.
 
 [Read the network quote guide](https://www.bitpont.com/developers/swap-networks/) · [Plan an integration with Bitpont](https://www.bitpont.com/business/#partner-start)
 
