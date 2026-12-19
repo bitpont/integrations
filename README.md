@@ -41,6 +41,10 @@ To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID f
 
 [Look up tokens with Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Discuss a workflow integration](https://www.bitpont.com/business/#partner-start)
 
+## Audit duplicate token symbols with jq or Langflow
+
+Run `sh examples/langflow/inspect.sh 5042 USDC` with curl and jq. The [symbol audit](examples/langflow/README.md) lists distinct identities, flags conflicting decimal counts and reports incomplete coverage. Change the chain and ticker for another lookup. A Langflow preview uses the same query.
+
 ## Check a USDC route in Dify
 
 A support workflow can answer “Which page shows USDC from Arbitrum to World Chain?” with [the matching Bitpont page](https://www.bitpont.com/bridge/arbitrum/usdc/evm-480/usdc/). The tool checks both chain IDs and both token contracts. Show the returned link only when `status` is `listed`. A catalog entry cannot establish current fees or liquidity.
