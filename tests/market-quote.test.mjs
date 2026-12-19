@@ -38,11 +38,11 @@ test('disconnected EVM quote uses base units, no credentials or address, optiona
   assert.equal(input.endpoint,url+'/api/v1/agent/swap/network-quote');
   assert.equal(input.body.amount,'0.1');assert.equal(input.body.wallet,owner);
   const q=evm(base,owner);
-  q.routes.unshift({provider:'lifi',feeBps:0,feeRecipient:null,expectedFeeBaseUnits:'0',
+  q.routes.unshift({provider:'zerox',feeBps:0,feeRecipient:null,expectedFeeBaseUnits:'0',
     amountOut:'146349277',minOut:'145617531'});
   const data=wrapped(base,q,'swapQuote',q.amount);
   const result=await quoteMarket(base,'0.1',50,owner,stub(data));
-  assert.deepEqual(result.rows.map(r=>[r.name,r.rate]),[['LI.FI','0%'],['KyberSwap','0.40%']]);
+  assert.deepEqual(result.rows.map(r=>[r.name,r.rate]),[['0x','0%'],['KyberSwap','0.40%']]);
   assert.ok(!JSON.stringify(result).includes(owner));
   data.data.workspace='/swap/elsewhere/';
   await assert.rejects(quoteMarket(base,'0.1',50,owner,stub(data)));
@@ -207,10 +207,20 @@ test('LI.FI 40 bps must match explicit input terms in dynamic and legacy APIs, w
     assert.match(view.notes.join(' '),/Other provider costs/);
   }
   for(const change of [{feeRecipient:owner},{feeToken:base.to.address},{feeBasis:'output'},
+    {feeBps:0,expectedFeeBaseUnits:'0',feeRecipient:null,feeToken:undefined,feeBasis:undefined},
+    {feeBps:undefined},{feeRecipient:undefined},{feeToken:undefined},{expectedFeeBaseUnits:undefined},
     {feeBasis:undefined},{expectedFeeBaseUnits:'399999999999999'},{feeBps:5},{provider:'oneinch'},{provider:'zerox'}]){
     q.routes[0]={...option,...change};
     await assert.rejects(dynamic());await assert.rejects(legacy());
   }
+});
+test('the widget rejects zero, missing and mismatched LI.FI fees from older relays',async()=>{
+  const {checkLifiRow}=await import('../core/market-quote.mjs');
+  const row={name:'LI.FI',rate:'0.40%',fee:'0.0004 WETH'};
+  checkLifiRow(base,'0.100000000000000001',row);
+  for(const change of [{rate:'0%',fee:'0 WETH'},{rate:undefined},{fee:'0.0004 USDC'},{fee:'0 WETH'},{fee:undefined}])
+    assert.throws(()=>checkLifiRow(base,'0.1',{...row,...change}));
+  assert.throws(()=>checkLifiRow(base,'0.000000000000000249',{...row,fee:'0 WETH'}));
 });
 test('unknown precision on either side blocks a live estimate before network I/O',async()=>{
   let sends=0;

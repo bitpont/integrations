@@ -48,6 +48,14 @@ function amountIn(a,quantity){
     'Amount outside token limits.');
   return value.toString();
 }
+// The partner relay sends formatted rows. Check the displayed LI.FI amount
+// independently of the raw input terms verified inside the relay.
+export function checkLifiRow(route,quantity,row){
+  const a=route.from;
+  check(route.kind==='swap'&&evm.test(a.chain)&&row.rate==='0.40%');
+  const units=BigInt(amountIn(a,quantity))*40n/10000n;
+  check(units>0n&&row.fee===decimal(String(units),a.decimals)+' '+a.symbol);
+}
 const eq=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase();
 const same=(a,id)=>evm.test(a.chain)?eq(a.address,id):a.address===id;
 const account=(a,b)=>typeof a==='string'&&typeof b==='string'&&move.test(a)&&move.test(b)&&BigInt(a)===BigInt(b);
@@ -179,7 +187,7 @@ function normalize(route,body,payload,amount,started){
           eq(option.feeToken,native?id:b.address)&&
           (uint(option.amountOut)+uint(fee))*40n/10000n===uint(fee));
         charged=native?{symbol,decimals:b.decimals}:b;
-      }else if(p==='lifi'&&option.feeBps===40){
+      }else if(p==='lifi'){
         check(isLifiInputFee(option,a.address,inputFee));
         notes.push('LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.');
       }else if(p==='kyber'&&!zeroFee.has(a.chain)){

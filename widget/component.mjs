@@ -1,6 +1,6 @@
 import {routes} from '../core/routes.mjs';
 import {networks,tokensFor,resolveMarket,marketId,allowed,searchTokens} from '../core/catalogue.mjs';
-import {acceptsWallet,needsWallet,quoteInput,quoteMarket} from '../core/market-quote.mjs';
+import {acceptsWallet,needsWallet,quoteInput,quoteMarket,checkLifiRow} from '../core/market-quote.mjs';
 import logo from './bitpont.png';
 import css from './widget.css';
 import {icon} from './marks.mjs';
@@ -45,6 +45,7 @@ function safe(view,r,quantity){
      view.expiresAt<=now||view.expiresAt>now+300000||!Array.isArray(view.rows)||!view.rows.length||
      view.rows.length>12||!Array.isArray(view.notes))throw Error();
   for(const row of view.rows){
+    if(row.name==='LI.FI')checkLifiRow(r,quantity,row);
     if(row.symbol!==r.to.symbol||!['0%','0.40%'].includes(row.rate)||typeof row.fee!=='string'||
        typeof row.name!=='string'||![row.minimum,row.output].every(v=>typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v)&&v.length<360&&/[1-9]/.test(v)))throw Error();
   }

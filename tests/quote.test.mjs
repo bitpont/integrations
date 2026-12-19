@@ -47,7 +47,7 @@ test('EVM comparisons omit wallet addresses, external data and untrusted text',a
  const q=await ask(evm,d=>d.routes[0].name='http://untrusted.invalid');
  assert.equal(q.routes.length,2);
  assert.doesNotMatch(JSON.stringify(q),/untrusted|0x11111111/i);
- for(const change of [d=>d.routes[1].feeRecipient=d.wallet,d=>d.routes[1].feeBps=0,d=>d.routes[0].feeBps=40,
+ for(const change of [d=>d.routes[1].feeRecipient=d.wallet,d=>d.routes[1].feeBps=0,d=>d.routes[0].feeBps=0,
     d=>d.routes[0].provider='malformed',d=>d.routes.push(d.routes[0]),d=>d.routes[0].expectedFeeBaseUnits='5'])
    await assert.rejects(ask(evm,change));
 });

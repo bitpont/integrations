@@ -6,8 +6,8 @@ const solSwap='Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H';
 const labels=new Map([['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
 const units=n=>typeof n==='string' && /^[1-9][0-9]{0,77}$/.test(n);
-// The legacy API may still report a zero fee. Never infer the new rate from the
-// provider's name, or deduct it again from the output returned by the provider.
+// Live LI.FI estimates must include explicit input fee terms. Historical views
+// remain separate. The provider has already accounted for fees in its output.
 export function isLifiInputFee(option,source,expected){
   return option.provider==='lifi' && option.feeBps===40 && option.feeBasis==='input' &&
     typeof option.feeRecipient==='string' && option.feeRecipient.toLowerCase()===evmFee &&
@@ -58,12 +58,15 @@ export function describeQuote(route,q,now=Date.now()){
     for(const option of q.routes){
       const label=labels.get(option.provider);
       requireValue(label&&!seen.has(label));seen.add(label);
-      const lifiPaid=isLifiInputFee(option,a.address,expected);
-      const paid=option.provider==='kyber'||lifiPaid;
-      if(lifiPaid)result.notes.push('LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.');
-      requireValue(paid ? option.feeBps===40 && option.feeRecipient?.toLowerCase()===evmFee &&
-          option.expectedFeeBaseUnits===expected && units(expected) :
-          option.feeBps===0 && option.expectedFeeBaseUnits==='0' && option.feeRecipient==null);
+      if(option.provider==='lifi'){
+        requireValue(isLifiInputFee(option,a.address,expected));
+        result.notes.push('LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.');
+      }else if(option.provider==='kyber'){
+        requireValue(option.feeBps===40 && option.feeRecipient?.toLowerCase()===evmFee &&
+          option.expectedFeeBaseUnits===expected && units(expected));
+      }else{
+        requireValue(option.feeBps===0 && option.expectedFeeBaseUnits==='0' && option.feeRecipient==null);
+      }
       result.rows.push(row(label,option.amountOut,option.minOut,b,option.feeBps,option.expectedFeeBaseUnits,a));
       if(option.gasExceedsInput)result.notes.push(label+' gas may exceed the input.');
     }

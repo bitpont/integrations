@@ -23,9 +23,11 @@
           "provider": "lifi",
           "amountOut": "67853024469438215",
           "minOut": "67513759347091024",
-          "feeBps": 0,
-          "expectedFeeBaseUnits": "0",
-          "feeRecipient": null,
+          "feeBps": 40,
+          "feeBasis": "input",
+          "feeToken": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+          "expectedFeeBaseUnits": "400000",
+          "feeRecipient": "0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677",
           "gasExceedsInput": false
         },
         {

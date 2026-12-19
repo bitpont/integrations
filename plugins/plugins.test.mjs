@@ -30,8 +30,8 @@ function evmData(body){
     to:{chainId:'evm:8453',address:body.to,decimals:6},routes:[
       {provider:'kyber',amountOut:'143121497',minOut:'142405888',feeBps:40,expectedFeeBaseUnits:'400000000000000',
         feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677',partnerPreparation:true},
-      {provider:'lifi',amountOut:'143556422',minOut:'142838640',feeBps:0,expectedFeeBaseUnits:'0',
-        feeRecipient:null,partnerPreparation:false}]};
+      {provider:'lifi',amountOut:'143556422',minOut:'142838640',feeBps:40,expectedFeeBaseUnits:'400000000000000',
+        feeBasis:'input',feeToken:body.from,feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677',partnerPreparation:false}]};
 }
 test('tool surfaces agree and forbid unrecognized parameters or action tools',()=>{
   assert.deepEqual(openAITools.map(t=>t.name),['bitpont_markets','bitpont_quote','bitpont_review','bitpont_networks','bitpont_tokens','bitpont_pair']);

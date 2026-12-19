@@ -25,7 +25,8 @@ function fixture(body) {
     from:{chainId:'evm:8453', address:b.from, decimals:18, symbol:'WETH'},
     to:{chainId:'evm:8453', address:b.to, decimals:6, symbol:'USDC'},
     routes:[
-      {provider:'lifi', id:'lifi', name:'LI.FI', feeBps:0, feeRecipient:null, expectedFeeBaseUnits:'0',
+      {provider:'lifi', id:'lifi', name:'LI.FI', feeBps:40, feeBasis:'input', feeToken:b.from,
+        feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677', expectedFeeBaseUnits:'400000000000000',
         partnerPreparation:false, amountOut:'145000000', minOut:'144275000'},
       {provider:'kyber', id:'kyber', name:'KyberSwap', feeBps:40, feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677',
         expectedFeeBaseUnits:'400000000000000', partnerPreparation:true,

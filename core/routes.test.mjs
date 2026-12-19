@@ -89,7 +89,7 @@ test('Jupiter estimates retain the actual fee mint and reject contradictory fees
   data.fee.mint=p.inputMint;await assert.rejects(requestQuote(sol,'1',50,null,reply(data)));
 });
 test('show all returned EVM routes, including zero-fee alternatives',async()=>{
-  const routes=[{provider:'kyber',amountOut:'123',minOut:'122',feeBps:40,expectedFeeBaseUnits:'4000000000000000',feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677'},{provider:'lifi',amountOut:'124',minOut:'123',feeBps:0,expectedFeeBaseUnits:'0',feeRecipient:null}];
+  const routes=[{provider:'kyber',amountOut:'123',minOut:'122',feeBps:40,expectedFeeBaseUnits:'4000000000000000',feeRecipient:'0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677'},{provider:'oneinch',amountOut:'124',minOut:'123',feeBps:0,expectedFeeBaseUnits:'0',feeRecipient:null}];
   const q=makeQuote(evm,'1',50,demoWallet);
   const x={...q.body,id:'i',expiresAt:Date.now()+60000,routes,
     from:{chainId:'evm:8453',address:q.body.from,decimals:18},

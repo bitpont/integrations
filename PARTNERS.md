@@ -77,7 +77,7 @@ Obtain consent before sharing any public address with your service and Bitpont. 
 
 The widget keeps the main view focused on the amounts. Open **Details** for additional information. Recheck the selected route, minimum output, fees, network costs and recipient on Bitpont. Changes to the inputs require a new estimate. If the estimate expires or the provider is unavailable, the market link is still useful for manual review.
 
-The kit reads the returned fee terms. It has no partner setting for fee rates or collection addresses. The live Bitpont fee for eligible LI.FI EVM market swaps is 0.40% of input. Historic samples include the former 0% rate. Other markets may quote different terms. Provider, network and approval costs may also apply. Check [Bitpont's fee schedule](https://www.bitpont.com/fees/) and the current quote. Avoid subtracting fees already included in the output a second time.
+The kit reads the returned fee terms. It has no partner setting for fee rates or collection addresses. The live Bitpont fee for eligible LI.FI EVM market swaps is 0.40% of input. A live LI.FI estimate must identify the input token, rate, amount and collection address. Missing or inconsistent terms make the comparison unavailable. The former 0% rate appears only in historical examples. Other markets may quote different terms. Provider, network and approval costs may also apply. Check [Bitpont's fee schedule](https://www.bitpont.com/fees/) and the current quote. Avoid subtracting fees already included in the output a second time.
 
 ## Measure visits to Bitpont
 

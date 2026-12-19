@@ -2,6 +2,7 @@
 import os
 import time
 import json
+from decimal import Decimal
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -23,6 +24,11 @@ def handler(route):
         body = req.post_data_json
         requests.append(body)
         view = dict(sample['view'], expiresAt=int(time.time()*1000)+26000, quantity=body['quantity'])
+        # Keep the mock input fee in sync when a user changes the quantity.
+        fee = (Decimal(body['quantity']) * Decimal('0.004')).normalize()
+        view['rows'] = [dict(row, fee=f"{fee:f} USDC") for row in view['rows']]
+        if state['mode'] == 'legacy-lifi':
+            view['rows'][1].update(rate='0%', fee='0 USDC')
         if state['mode'] == 'expired':
             view['expiresAt'] = 1
         if state['mode'] == 'different':
@@ -83,7 +89,7 @@ with sync_playwright() as pw:
     assert requests[-1]['wallet']==public and requests[-1]['slippageBps']==100
     assert public not in q('#snippet').text_content()
     check_link(p, '/swap/base/usdc/weth/')
-    for mode in ('expired','different','wait'):
+    for mode in ('expired','different','legacy-lifi','wait'):
         state['mode']=mode
         q('#amount').fill('10')
         q('#price').click()
