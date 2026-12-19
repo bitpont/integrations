@@ -22,7 +22,8 @@ jobs:
       - run: sha256sum --strict -c PUBLIC.sha256
       - name: Test the prebuilt partner download
         run: |
-          unzip -q Bitpont-Partner-Kit-1.1.1.zip -d "$RUNNER_TEMP/partner"
+          version=$(node -p "require('./package.json').version")
+          unzip -q "Bitpont-Partner-Kit-$version.zip" -d "$RUNNER_TEMP/partner"
           cd "$RUNNER_TEMP/partner/Bitpont-Partner-Kit"
           node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs
           python3 -B -m unittest trading.test_trading

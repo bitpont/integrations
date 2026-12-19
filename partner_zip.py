@@ -5,7 +5,7 @@ import zipfile
 
 base = Path(__file__).resolve().parent
 version = json.loads((base / 'package.json').read_text(encoding='utf-8'))['version']
-if version != '1.1.1':
+if version != '1.1.2':
     raise ValueError('Check the partner archive contents before changing the version')
 
 files = {
@@ -30,6 +30,6 @@ for name in paths:
 with zipfile.ZipFile(base / f'Bitpont-Partner-Kit-{version}.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for name in paths:
         target = 'README.md' if name == 'PARTNERS.md' else name
-        entry = zipfile.ZipInfo('Bitpont-Partner-Kit/' + target, (2026, 12, 18, 0, 0, 0))
+        entry = zipfile.ZipInfo('Bitpont-Partner-Kit/' + target, (2026, 12, 19, 0, 0, 0))
         entry.external_attr = 0o100644 << 16
         z.writestr(entry, (base / name).read_bytes(), compress_type=zipfile.ZIP_DEFLATED)

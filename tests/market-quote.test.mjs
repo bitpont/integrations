@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {routes} from '../core/routes.mjs';
+import {resolveMarket} from '../core/catalogue.mjs';
 import {quoteInput,quoteMarket,needsWallet,acceptsWallet} from '../core/market-quote.mjs';
 
 const base=routes.find(r=>r.id==='swap-base-weth-usdc');
@@ -75,6 +76,42 @@ test('DragonSwap output fee is denominated in the receive token',async()=>{
     feeRecipient:'0xf0ecb82c638ca3da3fbdaa8908694adc0b9e16ca',feeToken:r.to.address,expectedFeeBaseUnits:'1199'}];
   assert.equal((await quoteMarket(r,'10',50,'',stub(q))).rows[0].fee,'0.001199 USDC');
   q.routes[0].feeToken=r.from.address;await assert.rejects(quoteMarket(r,'10',50,'',stub(q)));
+});
+const backedEthereum=[
+  '0x14A5f2872396802C3Cc8942A39Ab3E4118EE5038',
+  '0xaC28C9178ACc8BA4A11A29E013a3A2627086e422',
+  '0xA34C5e0AbE843E10461E2C9586Ea03E55Dbcc495'
+];
+test('Ethereum bTSLA, bMSTR and bNVDA use the same exact units for swaps and bridges',async()=>{
+  for(const id of backedEthereum){
+    const swapRoute=await resolveMarket('s~ethereum~'+id+'~'+bridge.to.address);
+    const out=await resolveMarket('b~ethereum~'+id+'~base~'+bridge.from.address);
+    const incoming=await resolveMarket('b~base~'+bridge.from.address+'~ethereum~'+id);
+    for(const route of [swapRoute,out]){
+      assert.equal(route.from.decimals,18);
+      assert.equal(quoteInput(route,'1',50).body.amount,'1000000000000000000');
+      assert.equal(quoteInput(route,'0.5',50).body.amount,'500000000000000000');
+      assert.equal(quoteInput(route,'0.000000000000000001',50).body.amount,'1');
+      assert.throws(()=>quoteInput(route,'0.0000000000000000001',50));
+      const stale={...route,from:{...route.from,address:id,decimals:0}};
+      assert.throws(()=>quoteInput(stale,'1',50),/precision mismatch/);
+    }
+    const stale={...incoming,to:{...incoming.to,decimals:0}};
+    assert.throws(()=>quoteInput(stale,'1',50),/precision mismatch/);
+    const q={provider:'debridge',source:asset(incoming.from),destination:asset(incoming.to),submitted:false,
+      amount:'1000000',outAmount:'500000000000000001',minOut:'500000000000000000',expiresAt:future(),
+      fee:{bps:40,recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9',chainId:incoming.from.chain,
+        referralCode:33127,state:'quoted',expectedBaseUnits:'4000',sourceAsset:incoming.from.address,
+        basis:'source-input',settlementVerified:false}};
+    const read=()=>quoteMarket(incoming,'1',50,null,stub({data:q}));
+    const view=await read();
+    assert.equal(view.rows[0].output,'0.500000000000000001');
+    assert.equal(view.rows[0].minimum,'0.5');
+    for(const decimals of [0,undefined]){
+      q.destination.decimals=decimals;
+      await assert.rejects(read(),/Quote terms/);
+    }
+  }
 });
 test('deBridge preserves the source fee, additional network fee, canonical market and warning privacy',async()=>{
   const q={provider:'debridge',source:asset(bridge.from),destination:asset(bridge.to),submitted:false,

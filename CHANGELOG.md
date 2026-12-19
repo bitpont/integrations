@@ -1,5 +1,11 @@
 # Bitpont Integrations releases
 
+## 1.1.2
+
+- Corrected Ethereum bridge amounts for bTSLA, bMSTR and bNVDA. Each contract uses 18 decimals. Earlier bridge data treated them as whole units.
+- Blocked quotes with stale precision for either side of these markets. Added tests for fractional inputs, exact output display and missing or inconsistent provider metadata.
+- Upgrade the widget and quote relay together, restart any running adapters and clear cached copies. Request a fresh quote before reviewing a transfer.
+
 ## 1.1.1
 
 - Widget Studio downloads the browser script directly. The Partner Kit includes the quote relay and bot, trading and AI adapters.

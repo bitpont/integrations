@@ -1,6 +1,6 @@
 {
   "name":"bitpont-integrations",
-  "version":"1.1.1",
+  "version":"1.1.2",
   "description":"Bitpont widgets, bot adapters and read-only quote tools",
   "private":true,
   "type":"module",

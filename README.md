@@ -2,7 +2,7 @@
 
 Add a swap or bridge to a website, wallet, Telegram bot, Discord bot or trading dashboard. Select exact token contracts, request an estimate and open the same market on [Bitpont](https://www.bitpont.com/). Users enter the amount again, review fresh terms and sign in their wallets.
 
-[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download widget JavaScript v1.1.1](https://www.bitpont.com/assets/js/bitpont-widgets-1.1.1.js) · [Partner Kit v1.1.1](https://github.com/bitpont/integrations/releases/tag/v1.1.1)
+[Open Widget Studio](https://www.bitpont.com/developers/widgets/) · [Download Partner Kit v1.1.2](https://github.com/bitpont/integrations/releases/tag/v1.1.2) · [Upgrade notes](CHANGELOG.md)
 
 ![Widget Studio with a USDC to WETH swap on Base and its embed code](docs/studio.png)
 
@@ -39,7 +39,7 @@ The [network reference](docs/network-reference.md) lists all 60 chain identifier
 node examples/asset-identity.mjs evm:5042 --address 0x3600000000000000000000000000000000000000
 ```
 
-Run `node examples/asset-identity.mjs --audit` to find conflicting decimals or native asset flags. The bundled snapshot contains three precision conflicts, so the audit exits with code `2` for review. Check current onchain metadata before calculating amounts.
+Run `node examples/asset-identity.mjs --audit` to find conflicting decimals or native asset flags. The corrected snapshot has no precision or native asset conflicts. Two flagged Solana assets still cause the audit to exit with code `2` for review. Check current onchain metadata before calculating amounts.
 
 ## Inspect a network in Postman or Bruno
 
@@ -106,7 +106,7 @@ The first command lists network IDs and whether each accepts `native`. The secon
 
 Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit are excluded from this example pending support checks.
 
-**When to use a market link.** The example opens the [Ethereum to Elysium pair](https://www.bitpont.com/bridge/ethereum/eth/evm-99901/hype/) for review. In v1.1.1, the [bridge quote adapter](core/market-quote.mjs) accepts deBridge estimates. The full bridge page can also return routes from other providers, including Relay. The `quotes="relay"` setting refers to your own HTTP relay. It does not select a bridge provider. Keep the default market link when the route depends on another provider.
+**When to use a market link.** The example opens the [Ethereum to Elysium pair](https://www.bitpont.com/bridge/ethereum/eth/evm-99901/hype/) for review. The [bridge quote adapter](core/market-quote.mjs) accepts deBridge estimates. The full bridge page can also return routes from other providers, including Relay. The `quotes="relay"` setting refers to your own HTTP relay. It does not select a bridge provider. Keep the default market link when the route depends on another provider.
 
 ## Choose an integration
 

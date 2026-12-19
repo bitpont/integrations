@@ -51,9 +51,17 @@ function amountIn(a,quantity){
 const eq=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase();
 const same=(a,id)=>evm.test(a.chain)?eq(a.address,id):a.address===id;
 const account=(a,b)=>typeof a==='string'&&typeof b==='string'&&move.test(a)&&move.test(b)&&BigInt(a)===BigInt(b);
+// Older bridge snapshots used zero decimals for these Ethereum contracts.
+// Check both sides before converting an amount, including cached routes.
+const ethereum18=new Set([
+  '0x14a5f2872396802c3cc8942a39ab3e4118ee5038', // bTSLA
+  '0xac28c9178acc8ba4a11a29e013a3a2627086e422', // bMSTR
+  '0xa34c5e0abe843e10461e2c9586ea03e55dbcc495'  // bNVDA
+]);
+const requires18=a=>a.chain==='evm:1'&&ethereum18.has(a.address.toLowerCase());
 function identity(a,t,optional=false){
   check(t&&t.chainId===a.chain&&same(a,t.address)&&
-    (t.decimals===a.decimals||(optional&&t.decimals===undefined)));
+    (t.decimals===a.decimals||(optional&&t.decimals===undefined&&!requires18(a))));
 }
 export const needsWallet=route=>route.kind==='swap'&&route.from.network==='aptos';
 export const acceptsWallet=route=>needsWallet(route)||(route.kind==='swap'&&evm.test(route.from.chain));
@@ -67,6 +75,8 @@ export function quoteInput(route,quantity,slippageBps,wallet){
       'Token precision unavailable. Review this pair on Bitpont.');
     check(typeof asset.address==='string'&&asset.address.length>0&&asset.address.length<=300&&
       (!evm.test(asset.chain)||addr.test(asset.address)));
+    check(!requires18(asset)||asset.decimals===18,
+      'Token precision mismatch. Update the market catalogue before requesting a quote.');
   }
   const amount=amountIn(a,quantity);
   if(kind==='bridge'){

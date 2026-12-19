@@ -1,6 +1,8 @@
-# Bitpont Partner Kit 1.1.1
+# Bitpont Partner Kit 1.1.2
 
 Embed a swap or bridge on your site, or use the same market ID in a bot or AI assistant. Users can request an estimate and open the exact market on [Bitpont](https://www.bitpont.com/). They enter the amount again, review fresh terms and sign in their wallet. The review URL contains the market direction only.
+
+If upgrading from 1.1.1, replace the widget and relay together. Restart any adapters and clear cached copies before requesting new [Ethereum bridge estimates](DATA.md).
 
 ## Preview Widget Studio
 

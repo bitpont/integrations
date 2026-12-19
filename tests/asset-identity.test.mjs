@@ -81,19 +81,11 @@ test('Solana mints are case sensitive and flagged tokens require review', () => 
   assert.ok(flag.matches[0].warnings.includes('flagged'));
 });
 
-test('audit reconciles all records and reports precision differences on exact lookup', () => {
+test('audit reconciles all records with no precision or native flag conflicts', () => {
   const r = run(2, '--audit');
   assert.deepEqual([r.listings, r.identities, r.shared, r.flagged], [70421, 59002, 11419, 2]);
   assert.equal(r.listings, r.identities + r.shared);
-  assert.equal(r.conflicts.length, 3);
-  for (const t of r.conflicts) {
-    assert.ok(t.warnings.includes('precision-conflict'));
-    assert.equal(t.chain, 'evm:1');
-    assert.deepEqual(t.listings.map(l => l.decimals), [18, 0]);
-    const one = run(2, t.chain, '--address', t.address);
-    assert.equal(one.status, 'review-required');
-    assert.deepEqual(one.matches[0].listings, t.listings);
-  }
+  assert.deepEqual(r.conflicts, []);
 });
 
 test('paused networks stay paused even for exact identifiers', () => {

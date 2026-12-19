@@ -9,6 +9,8 @@ The token catalogue in this release is a snapshot from December 18, 2026. A list
 
 The compact per-network lists in [market-data.mjs](core/market-data.mjs) come from the Bitpont market catalogues. Checks compare listings and valid directions with [swap coverage](https://www.bitpont.com/api/v1/agent/discovery/swap-coverage), [network discovery](https://www.bitpont.com/api/v1/agent/networks) and [bridge discovery](https://www.bitpont.com/api/bridge/catalogue). The browser inflates only the networks it needs. Updated token data requires a new release. Use exact addresses across network boundaries. Symbols and free-form names may be duplicated, misleading or supplied by third parties.
 
+Version 1.1.2 corrects the Ethereum bridge precision for [bTSLA](https://etherscan.io/token/0x14A5f2872396802C3Cc8942A39Ab3E4118EE5038), [bMSTR](https://etherscan.io/token/0xaC28C9178ACc8BA4A11A29E013a3A2627086e422) and [bNVDA](https://etherscan.io/token/0xA34C5e0AbE843E10461E2C9586Ea03E55Dbcc495). These Ethereum contracts use 18 decimals. The previous bridge snapshot recorded zero. Quotes for these contracts require matching precision in the catalogue and provider response.
+
 Fourteen Solana token precisions were checked directly against finalized mint accounts at slot 483057111. The [mint records](tests/mint-precision.json) contain the identifiers, token programs and decimals. A listed market can lack liquidity, have minimum size requirements or be temporarily unavailable.
 
 ## Test fixtures

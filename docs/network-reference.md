@@ -39,7 +39,7 @@ node examples/asset-identity.mjs --audit
 node examples/asset-identity.mjs --networks
 ```
 
-The audit groups 70,421 listings by chain and identifier, giving 59,002 distinct pairs. Of these, 11,419 appear in both products. Three Ethereum identifiers have conflicting decimals and two Solana entries carry catalogue flags. The audit returns code `2` for this snapshot. It reports both sets of decimals without choosing a value. Recheck live metadata before using an amount.
+The audit groups 70,421 listings by chain and identifier, giving 59,002 distinct pairs. Of these, 11,419 appear in both products. Version 1.1.2 [corrects three Ethereum bridge entries](../DATA.md). The audit reports zero precision or native asset conflicts. Two Solana entries still carry catalogue flags, so the audit returns code `2`. Recheck live metadata before using an amount.
 
 ## Network identifiers
 
