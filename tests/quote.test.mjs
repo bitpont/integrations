@@ -87,3 +87,12 @@ test('Jupiter output fees must match the net amount within one unit', async () =
   for (const fee of ['224116','224117','224118']) await ask(sol, d => d.fee.amount = fee);
   for (const fee of ['1','224115','224119']) await assert.rejects(ask(sol, d => d.fee.amount = fee));
 });
+
+test('Jupiter shortcuts reject malformed times and honor a shorter provider deadline',async()=>{
+  for(const patch of [(d,j)=>j.servedAt=String(Date.now()-120000),
+    (d,j)=>j.servedAt=Date.now()-1.5,d=>d.expiresAt=String(Date.now()+60000)]){
+    await assert.rejects(ask(sol,patch));
+  }
+  const deadline=Date.now()+10000;
+  assert.equal((await ask(sol,d=>d.expiresAt=deadline)).expiresAt,deadline);
+});

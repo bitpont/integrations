@@ -12,7 +12,7 @@ The [published Partner Kit v1.1.3](https://github.com/bitpont/integrations/relea
 
 If a workflow calls the six tools below by name, keep its [local configuration](#local-mcp-client). The hosted server uses a different tool interface. To switch, save your existing settings and disable the local entry in that client. Add the hosted connection separately and test discovery before updating your workflow. Leave local environment variables, credentials and approval rules out of the hosted configuration. To roll back, disable the hosted entry and restore the local one.
 
-These six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only a quote request contacts Bitpont. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
+These six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only `bitpont_quote` contacts Bitpont. It sends a POST with the market, amount, slippage and any authorized public address. Keep approvals enabled for each request. Clients restricted to read-only tools can use `bitpont_review` to open the market manually. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
 
 | Tool | Inputs | Result |
 | --- | --- | --- |

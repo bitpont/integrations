@@ -1,6 +1,6 @@
 import {makeQuote,routes} from './routes.mjs';
 import {describeQuote} from './display.mjs';
-import {safeState,checkSwapMinimum,checkJupiterFee} from './market-quote.mjs';
+import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry} from './market-quote.mjs';
 
 function agrees(asset, token,strict=true){
   return asset.chain===token?.chainId && typeof token.address==='string' &&
@@ -43,8 +43,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
       d.feeReady===true && d.submitted===false);
     checkSwapMinimum(d.outAmount,d.minOut,slippageBps);
     checkJupiterFee(d.fee,d.outAmount,String(BigInt(d.amount)*40n/10000n));
-    // Jupiter reports no expiry. Cap display lifetime at 20s and retain any earlier provider expiry.
-    const expiry=Math.min(started+20000,(servedAt??started)+20000,d.expiresAt??Infinity);
+    const expiry=jupiterExpiry(started,servedAt,d.expiresAt);
     Object.assign(quote,{provider:'jupiter',expiresAt:expiry,outAmount:d.outAmount,minOut:d.minOut,
        fee:pick(d.fee,'feeBps bps account collectionAccountState recipient amount side mint')});
   }else{

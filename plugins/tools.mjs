@@ -18,7 +18,7 @@ const definitions = [
     schema({kind:filter(['swap','bridge']),
       fromNetwork:filter(routes.map(r=>r.from.network)), fromToken:filter(routes.map(r=>r.from.symbol)),
       toNetwork:filter(routes.map(r=>r.to.network)), toToken:filter(routes.map(r=>r.to.symbol))})],
-  [names[1], 'Get one indicative Bitpont quote when requested by the user. EVM quotes can use an optional public address supplied with consent by the host. Review Aptos on Bitpont. Never request wallet secrets. Users recheck and authorize on Bitpont.',
+  [names[1], 'Send a live quote request to Bitpont only after user approval. EVM quotes can use an optional public address supplied with consent by the host. Review Aptos on Bitpont. Never request wallet secrets. Users recheck and authorize on Bitpont.',
     schema({market, amount:text('Positive decimal quantity of the source token, e.g. 0.1. No exponent or rounding.',96),
       slippageBps:{type:'integer',minimum:1,maximum:300,description:'User-selected slippage in basis points. 50 means 0.5%.'}})],
   [names[2], 'Return the official Bitpont pair URL and exact token identities for manual review. A user must enter the amount and check a fresh quote. No network request.',
@@ -31,10 +31,12 @@ const definitions = [
   [names[5], 'Resolve two exact catalogue assets into a market ID and official review link. Use one network for a swap, two different networks for a bridge. Never guess from a symbol.',
     schema({kind,fromNetwork:network,fromAssetId:asset,toNetwork:network,toAssetId:asset})]
 ];
-export const mcpTools = definitions.map(([name,description,inputSchema])=>({
-  name,description,inputSchema:structuredClone(inputSchema),
-  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:name===names[1]}
-}));
+export const mcpTools = definitions.map(([name,description,inputSchema])=>{
+  // The quote POST sends the user's inputs to Bitpont and consumes a request slot.
+  const live=name==='bitpont_quote';
+  return {name,description,inputSchema:structuredClone(inputSchema),
+    annotations:{readOnlyHint:!live,destructiveHint:false,idempotentHint:!live,openWorldHint:live}};
+});
 export const openAITools = definitions.map(([name,description,parameters])=>({
   type:'function', name,description,parameters:structuredClone(parameters),strict:true
 }));

@@ -59,7 +59,10 @@ test('tool surfaces agree and forbid unrecognized parameters or action tools',()
     assert.equal(t.strict,true);assert.equal(t.parameters.additionalProperties,false);
     assert.deepEqual(t.parameters.required,Object.keys(t.parameters.properties));
     assert.deepEqual(t.parameters,mcpTools[index].inputSchema);
-    assert.equal(mcpTools[index].annotations.readOnlyHint,true);
+    const live=t.name==='bitpont_quote';
+    assert.deepEqual(mcpTools[index].annotations,{
+      readOnlyHint:!live,destructiveHint:false,idempotentHint:!live,openWorldHint:live
+    });
     assert.deepEqual(t.parameters,claudeTools[index].input_schema);
     assert.deepEqual(t.parameters.properties,geminiTools[index].parameters.properties);
   }
@@ -176,6 +179,24 @@ test('MCP modern discovery, tools and error distinctions are stateless',async()=
   const version=await handle(rpc(7,'tools/list',{_meta:{..._meta,'io.modelcontextprotocol/protocolVersion':'2099-12-31'}}));
   assert.equal(version.error.code,-32022);
   assert.equal((await handle(rpc(8,'tools/list',{_meta:{}}))).error.code,-32602);
+});
+test('only the live quote needs network access and a separate approval in MCP listings',async()=>{
+  for(const revision of [modern,'2025-11-25','2025-06-18','2025-03-26','2024-11-05']){
+    const {handle}=createSession();
+    if(revision!==modern){
+      await handle(legacyInit(revision));
+      await handle(notify);
+    }
+    const list=await handle(revision===modern?rpc(2,'tools/list'):{jsonrpc:'2.0',id:2,method:'tools/list'});
+    const tools=list.result.tools;
+    assert.equal(tools.length,6);
+    if(revision==='2024-11-05'){
+      assert.ok(tools.every(t=>!Object.hasOwn(t,'annotations')));
+      continue;
+    }
+    assert.deepEqual(tools.filter(t=>!t.annotations.readOnlyHint).map(t=>t.name),['bitpont_quote']);
+    assert.deepEqual(tools.filter(t=>t.annotations.openWorldHint).map(t=>t.name),['bitpont_quote']);
+  }
 });
 test('MCP legacy handshake negotiates supported revisions and rejects calls before initialized',async()=>{
   for(const revision of ['2025-11-25','2025-06-18','2025-03-26','2024-11-05','unknown']){

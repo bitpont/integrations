@@ -122,6 +122,12 @@ export function checkSwapMinimum(out,min,slippageBps){
   check(minimum<=output&&minimum+1n>=output*BigInt(10000-slippageBps)/10000n,
     'The quoted minimum is outside the requested slippage limit.');
 }
+const jupiterWindow=20000;
+export function jupiterExpiry(started,servedAt,expiresAt){
+  check((servedAt==null||Number.isSafeInteger(servedAt))&&
+    (expiresAt==null||Number.isSafeInteger(expiresAt)));
+  return Math.min(started+jupiterWindow,(servedAt??started)+jupiterWindow,expiresAt??Infinity);
+}
 export function checkJupiterFee(f,outAmount,inputFee){
   const diff=uint(f.amount)-uint(outAmount)*40n/9960n;
   check(f.side==='input'?f.amount===inputFee:f.side==='output'&&diff>=-1n&&diff<=1n);
@@ -191,8 +197,9 @@ export function checkMarketView(view,route,quantity,slippageBps){
   safeState(view);
   check(Number.isInteger(slippageBps)&&slippageBps>=1&&slippageBps<=300);
   const now=Date.now(),amount=amountIn(route.from,quantity);
+  const maxAge=route.kind==='swap'&&route.from.network==='solana'?jupiterWindow:300000;
   check(view.market===route.url&&view.quantity===decimal(amount,route.from.decimals)&&
-    Number.isSafeInteger(view.expiresAt)&&view.expiresAt>now&&view.expiresAt<=now+300000&&
+    Number.isSafeInteger(view.expiresAt)&&view.expiresAt>now&&view.expiresAt<=now+maxAge&&
     Array.isArray(view.rows)&&view.rows.length>0&&view.rows.length<=12&&
     Array.isArray(view.notes)&&view.notes.every(note=>typeof note==='string'));
   const inputFee=String(BigInt(amount)*40n/10000n),names=new Set();
@@ -209,7 +216,7 @@ export function checkMarketView(view,route,quantity,slippageBps){
   return view;
 }
 
-function normalize(route,body,payload,amount,started){
+async function normalize(route,body,payload,amount,started){
   const a=route.from,b=route.to,rows=[],notes=[],network=a.network,now=Date.now();
   const disconnected=body.wallet==='';
   const path=new URL(route.url);
@@ -255,6 +262,13 @@ function normalize(route,body,payload,amount,started){
     if(q.additionalSourceFee!=null){
       const x=q.additionalSourceFee;
       check(typeof x.symbol==='string'&&/^[a-zA-Z0-9._-]{1,20}$/.test(x.symbol)&&x.decimals<=36);
+      // A bridge's native gas token can share a ticker with a different ERC-20.
+      // Compare only with explicit native records, never with the token being bridged.
+      const {tokensFor}=await import('./catalogue.mjs');
+      const gas=(await tokensFor('bridge',a.bridgeSlug??a.network)).filter(t=>t.native);
+      check(gas.length===1&&gas[0].chain===a.chain&&
+        gas[0].symbol===x.symbol&&gas[0].decimals===x.decimals,
+        'Source fee currency or precision unavailable. Verify this route on Bitpont.');
       notes.push('Additional source fee '+decimal(x.amount,x.decimals)+' '+x.symbol+'.');
     }
     if(q.warning)notes.push('This route has a provider warning. Review it on Bitpont.');
@@ -312,9 +326,7 @@ function normalize(route,body,payload,amount,started){
     if(f.mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')
       check(f.account==='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA');
     checkJupiterFee(f,q.outAmount,inputFee);
-    check((payload.servedAt==null||Number.isSafeInteger(payload.servedAt))&&
-      (q.expiresAt==null||Number.isSafeInteger(q.expiresAt)));
-    expiry(Math.min(started+20000,(payload.servedAt??started)+20000,q.expiresAt??Infinity));
+    expiry(jupiterExpiry(started,payload.servedAt,q.expiresAt));
     row('Jupiter',q.outAmount,q.minOut,token,f.amount);
     notes.push('Refresh this estimate on Bitpont.');
   }else{

@@ -138,6 +138,33 @@ test('deBridge preserves the source fee, additional network fee, canonical marke
   assert.match(view.notes.join(' '),/0.001 ETH/);assert.doesNotMatch(view.notes.join(' '),/untrusted/);
   q.destination.chainId=q.source.chainId;await assert.rejects(quoteMarket(bridge,'100',50,null,stub({data:q})));
 });
+test('deBridge extra costs use the source network’s native symbol and precision',async()=>{
+  for(const [route,symbol,decimals,unverified=false] of [
+    [bridge,'ETH',18],
+    [routes.find(r=>r.kind==='bridge'&&r.from.network==='bnb'),'BNB',18],
+    [routes.find(r=>r.kind==='bridge'&&r.from.network==='solana'),'SOL',9],
+    [await resolveMarket('b~evm-5042~0x3600000000000000000000000000000000000000~base~'+bridge.from.address),'USDC',18],
+    [await resolveMarket('b~evm-81224~0xd996633a415985dbd7d6d12f4a4343e31f5037cf~base~'+bridge.from.address),'GAS',18,true]
+  ]){
+    const a=route.from,amount=10n**BigInt(a.decimals);
+    const q={provider:'debridge',source:asset(a),destination:asset(route.to),submitted:false,
+      amount:String(amount),outAmount:'990000',minOut:'980000',expiresAt:future(),
+      fee:{bps:40,recipient:a.network==='solana'?'CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A':
+        '0x780f073c511C72fd49ead763F75e89a68B3075D9',chainId:a.chain,
+        referralCode:33127,state:'quoted',expectedBaseUnits:String(amount*40n/10000n),sourceAsset:a.address,
+        basis:'source-input',settlementVerified:false}};
+    const extra={amount:String(10n**BigInt(decimals-3)),symbol,decimals};
+    const read=change=>quoteMarket(route,'1',50,null,stub({data:{...q,additionalSourceFee:{...extra,...change}}}));
+    if(unverified){
+      await assert.rejects(read({}),/Verify this route on Bitpont/);
+      continue;
+    }
+    const {notes}=await read({});
+    assert.ok(notes.includes('Additional source fee 0.001 '+symbol+'.'));
+    await assert.rejects(read({symbol:symbol==='ETH'?'USDC':'ETH'}));
+    await assert.rejects(read({decimals:6}));
+  }
+});
 test('Jupiter validates a mint-specific collector and enforces a short refresh window',async()=>{
   const q={inputMint:solana.from.address,outputMint:solana.to.address,amount:'1000000000',outAmount:'39840000',
     minOut:'39640800',slippageBps:50,feeReady:true,submitted:false,fee:{bps:40,feeBps:40,side:'output',
@@ -148,6 +175,17 @@ test('Jupiter validates a mint-specific collector and enforces a short refresh w
   checkMarketView(response,solana,'1',50);
   assert.equal(response.rows[0].fee,'0.16 USDC');assert.ok(response.expiresAt<=Date.now()+20000);
   q.feeReady=false;await assert.rejects(quoteMarket(solana,'1',50,null,stub(data)));
+});
+test('a relay cannot extend a Jupiter swap to the general five-minute window',()=>{
+  const view={market:solana.url,quantity:'1',expiresAt:Date.now()+20000,notes:[],
+    rows:[{name:'Jupiter',output:'39.84',minimum:'39.6408',symbol:'USDC',rate:'0.40%',fee:'0.16 USDC'}]};
+  assert.equal(checkMarketView(view,solana,'1',50),view);
+  assert.throws(()=>checkMarketView({...view,expiresAt:Date.now()+240000},solana,'1',50));
+  const solBridge=routes.find(r=>r.kind==='bridge'&&r.from.network==='solana');
+  const bridgeView={...view,market:solBridge.url,expiresAt:Date.now()+240000,
+    rows:[{name:'deBridge',output:'0.98',minimum:'0.96',symbol:solBridge.to.symbol,
+      rate:'0.40%',fee:'0.004 '+solBridge.from.symbol}]};
+  assert.equal(checkMarketView(bridgeView,solBridge,'1',50),bridgeView);
 });
 test('Cetus validates each route without exposing external labels',async()=>{
   const r=swap('sui','sui:mainnet',['SUI','0x2::sui::SUI',9],['USDC','0xa::usdc::USDC',6]);
