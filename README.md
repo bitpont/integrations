@@ -47,6 +47,16 @@ To check Arbitrum, Codex, HyperEVM, Plasma, World Chain or X Layer, copy an ID f
 
 The output uses raw integer strings to preserve precision. No wallet, Bitpont key, model or schedule is needed.
 
+## Build a Pendle maturity calendar in Kestra
+
+[Download the ready-to-run Kestra flow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/kestra/pendle-maturity-calendar.yaml) to turn [Ethereum market data](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum) into a UTC calendar. The flow checks every page, distinguishes contracts that share a name and produces an `.ics` file when maturities fall inside your chosen window. The default window is 30 days and the schedule starts disabled.
+
+[Setup, outputs and offline checks](examples/kestra/README.md) · [Plan a data integration with Bitpont](https://www.bitpont.com/business/#partner-start)
+
+## Check an Arbitrum USDC import in OpenConnector
+
+[Run the OpenConnector provider](examples/openconnector/README.md) to compare a contract and its expected decimals with [Bitpont’s Arbitrum catalog](https://www.bitpont.com/bridge/networks/arbitrum/). A single public lookup flags missing or partial results. The address and expected precision stay in your runtime. Use the same action through OpenConnector’s local MCP tools.
+
 ## Run Widget Studio
 
 **Prebuilt Partner Kit.** Extract the kit, enter the `Bitpont-Partner-Kit` folder, and run `node relay/server.mjs`. Its scripts use the included assets.

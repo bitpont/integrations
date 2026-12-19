@@ -1,0 +1,13 @@
+{
+  "name": "bitpont-openconnector-example",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.23.4 || ^24.22.1 || >=26.12.1" },
+  "dependencies": {
+    "@oomol-lab/open-connector": "1.12.1"
+  },
+  "scripts": {
+    "test": "node --test provider.test.mjs",
+    "demo": "node demo.mjs"
+  }
+}
