@@ -126,6 +126,89 @@ export function checkJupiterFee(f,outAmount,inputFee){
   const diff=uint(f.amount)-uint(outAmount)*40n/9960n;
   check(f.side==='input'?f.amount===inputFee:f.side==='output'&&diff>=-1n&&diff<=1n);
 }
+// A partner relay returns formatted strings. Verify them before displaying a live estimate.
+function displayUnits(value,decimals){
+  check(typeof value==='string'&&value.length<360&&/^\d+(?:\.\d+)?$/.test(value));
+  const [whole,fraction='']=value.split('.');
+  check(Number.isInteger(decimals)&&decimals>=fraction.length&&decimals<=255);
+  const units=BigInt(whole+fraction.padEnd(decimals,'0')).toString();
+  check(decimal(units,decimals)===value);
+  return uint(units);
+}
+function checkDisplayFee(route,quantity,row,output,inputFee,index,count){
+  const {from:a,to:b}=route,{name,rate,fee}=row;
+  check(typeof fee==='string'&&typeof name==='string');
+  const fromInput=()=>check(rate==='0.40%'&&inputFee!=='0'&&fee===decimal(inputFee,a.decimals)+' '+a.symbol);
+  const fromOutput=symbol=>{
+    check(rate==='0.40%'&&fee.endsWith(' '+symbol));
+    const cost=displayUnits(fee.slice(0,-symbol.length-1),b.decimals);
+    check((output+cost)*40n/10000n===cost);
+  };
+  if(route.kind==='bridge'){
+    check(count===1&&name==='deBridge');
+    return fromInput();
+  }
+  if(evm.test(a.chain)){
+    check(count<=4);
+    if(Object.hasOwn(wrapped,a.chain)){
+      check(count===1&&name===(a.chain==='evm:1329'?'DragonSwap':'Elk Finance'));
+      return fromOutput(/^0x(?:0{40}|e{40})$/i.test(b.address)?wrapped[a.chain][0]:b.symbol);
+    }
+    if(name==='LI.FI')return checkLifiRow(route,quantity,row);
+    if(name==='KyberSwap'&&!zeroFee.has(a.chain))return fromInput();
+    check(['0x','1inch','KyberSwap'].includes(name)&&rate==='0%'&&fee==='0 '+a.symbol);
+    return;
+  }
+  check(rate==='0.40%');
+  if(a.network==='sui'){
+    check(name===(count===1?'Cetus':'Cetus '+(index+1)));
+    return fromInput();
+  }
+  check(count===1);
+  if(a.network==='sonic-svm'||a.network==='eclipse'){
+    check(name===(a.network==='eclipse'?'Orca':'SEGA'));
+    return fromInput();
+  }
+  if(a.network==='tron'){
+    check(name==='SunSwap V3');
+    return fromOutput(b.address==='T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'?'WTRX':b.symbol);
+  }
+  const split=fee.indexOf(' '),cost=fee.slice(0,split),symbol=fee.slice(split+1);
+  check(split>0);
+  if(a.network==='solana'){
+    check(name==='Jupiter');
+    if(symbol===a.symbol&&inputFee!=='0'&&cost===decimal(inputFee,a.decimals))return;
+    check(symbol===b.symbol);
+    return checkJupiterFee({side:'output',amount:String(displayUnits(cost,b.decimals))},String(output),inputFee);
+  }
+  // Panora reports a gross fee in either asset. The relay verifies the token address.
+  check(a.network==='aptos'&&name==='Panora');
+  const tokens=[a,b].filter(t=>t.symbol===symbol);
+  check(tokens.length>0);
+  displayUnits(cost,Math.max(...tokens.map(t=>t.decimals)));
+}
+export function checkMarketView(view,route,quantity,slippageBps){
+  safeState(view);
+  check(Number.isInteger(slippageBps)&&slippageBps>=1&&slippageBps<=300);
+  const now=Date.now(),amount=amountIn(route.from,quantity);
+  check(view.market===route.url&&view.quantity===decimal(amount,route.from.decimals)&&
+    Number.isSafeInteger(view.expiresAt)&&view.expiresAt>now&&view.expiresAt<=now+300000&&
+    Array.isArray(view.rows)&&view.rows.length>0&&view.rows.length<=12&&
+    Array.isArray(view.notes)&&view.notes.every(note=>typeof note==='string'));
+  const inputFee=String(BigInt(amount)*40n/10000n),names=new Set();
+  for(const [index,row] of view.rows.entries()){
+    safeState(row);
+    check(row.symbol===route.to.symbol&&!names.has(row.name));
+    names.add(row.name);
+    const output=displayUnits(row.output,route.to.decimals);
+    const minimum=displayUnits(row.minimum,route.to.decimals);
+    if(route.kind==='swap')checkSwapMinimum(String(output),String(minimum),slippageBps);
+    else check(route.kind==='bridge'&&minimum<=output);
+    checkDisplayFee(route,quantity,row,output,inputFee,index,view.rows.length);
+  }
+  return view;
+}
+
 function normalize(route,body,payload,amount,started){
   const a=route.from,b=route.to,rows=[],notes=[],network=a.network,now=Date.now();
   const disconnected=body.wallet==='';

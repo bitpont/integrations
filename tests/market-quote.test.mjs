@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {routes} from '../core/routes.mjs';
 import {resolveMarket} from '../core/catalogue.mjs';
-import {quoteInput,quoteMarket,needsWallet,acceptsWallet} from '../core/market-quote.mjs';
+import {quoteInput,quoteMarket,checkMarketView,needsWallet,acceptsWallet} from '../core/market-quote.mjs';
 
 const base=routes.find(r=>r.id==='swap-base-weth-usdc');
 const bridge=routes.find(r=>r.id==='bridge-base-usdc-ethereum-usdc');
@@ -42,6 +42,7 @@ test('disconnected EVM quote uses base units, no credentials or address, optiona
     amountOut:'146349277',minOut:'145617531'});
   const data=wrapped(base,q,'swapQuote',q.amount);
   const result=await quoteMarket(base,'0.1',50,owner,stub(data));
+  checkMarketView(result,base,'0.1',50);
   assert.deepEqual(result.rows.map(r=>[r.name,r.rate]),[['0x','0%'],['KyberSwap','0.40%']]);
   assert.ok(!JSON.stringify(result).includes(owner));
   data.data.workspace='/swap/elsewhere/';
@@ -66,7 +67,11 @@ test('Kyber exemptions retain a confirmed zero interface fee',async()=>{
     const r=swap(network,chain,['A',base.from.address,18],['B',base.to.address,6]);
     const q=evm(r);
     Object.assign(q.routes[0],{feeBps:0,feeRecipient:null,expectedFeeBaseUnits:'0'});
-    assert.equal((await quoteMarket(r,'0.1',50,'',stub(q))).rows[0].rate,'0%');
+    const view=await quoteMarket(r,'0.1',50,'',stub(q));
+    checkMarketView(view,r,'0.1',50);
+    assert.equal(view.rows[0].rate,'0%');
+    view.rows[0].rate='0.40%';
+    assert.throws(()=>checkMarketView(view,r,'0.1',50));
   }
 });
 test('DragonSwap output fee is denominated in the receive token',async()=>{
@@ -74,7 +79,11 @@ test('DragonSwap output fee is denominated in the receive token',async()=>{
   const q=evm(r);q.amount='10000000000000000000';
   q.routes=[{provider:'dragonswap',amountOut:'298622',minOut:'297128',feeBps:40,feeBasis:'output',
     feeRecipient:'0xf0ecb82c638ca3da3fbdaa8908694adc0b9e16ca',feeToken:r.to.address,expectedFeeBaseUnits:'1199'}];
-  assert.equal((await quoteMarket(r,'10',50,'',stub(q))).rows[0].fee,'0.001199 USDC');
+  const view=await quoteMarket(r,'10',50,'',stub(q));
+  checkMarketView(view,r,'10',50);
+  assert.equal(view.rows[0].fee,'0.001199 USDC');
+  view.rows[0].fee='0.0012 USDC';
+  assert.throws(()=>checkMarketView(view,r,'10',50));
   q.routes[0].feeToken=r.from.address;await assert.rejects(quoteMarket(r,'10',50,'',stub(q)));
 });
 const backedEthereum=[
@@ -105,6 +114,7 @@ test('Ethereum bTSLA, bMSTR and bNVDA use the same exact units for swaps and bri
         basis:'source-input',settlementVerified:false}};
     const read=()=>quoteMarket(incoming,'1',50,null,stub({data:q}));
     const view=await read();
+    checkMarketView(view,incoming,'1',50);
     assert.equal(view.rows[0].output,'0.500000000000000001');
     assert.equal(view.rows[0].minimum,'0.5');
     for(const decimals of [0,undefined]){
@@ -123,6 +133,7 @@ test('deBridge preserves the source fee, additional network fee, canonical marke
   const input=quoteInput(bridge,'100',50,owner);
   assert.equal(input.body.amount,q.amount);assert.equal('wallet' in input.body,false);
   const view=await quoteMarket(bridge,'100',50,null,stub({data:q}));
+  checkMarketView(view,bridge,'100',50);
   assert.equal(view.rows[0].fee,'0.4 USDC');
   assert.match(view.notes.join(' '),/0.001 ETH/);assert.doesNotMatch(view.notes.join(' '),/untrusted/);
   q.destination.chainId=q.source.chainId;await assert.rejects(quoteMarket(bridge,'100',50,null,stub({data:q})));
@@ -134,6 +145,7 @@ test('Jupiter validates a mint-specific collector and enforces a short refresh w
     collectionAccountState:'ready',amount:'160000',mint:solana.to.address}};
   const data=wrapped(solana,q,'solQuote',q.amount);
   const response=await quoteMarket(solana,'1',50,null,stub(data));
+  checkMarketView(response,solana,'1',50);
   assert.equal(response.rows[0].fee,'0.16 USDC');assert.ok(response.expiresAt<=Date.now()+20000);
   q.feeReady=false;await assert.rejects(quoteMarket(solana,'1',50,null,stub(data)));
 });
@@ -144,6 +156,7 @@ test('Cetus validates each route without exposing external labels',async()=>{
     feeRecipient:'0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419',label:'unsafe'};
   const data=wrapped(r,{routes:[row],failures:2},'suiQuote',row.amount);
   const result=await quoteMarket(r,'10',50,null,stub(data));
+  checkMarketView(result,r,'10',50);
   assert.equal(result.rows[0].fee,'0.04 SUI');assert.doesNotMatch(JSON.stringify(result),/unsafe/);
 });
 test('TRON fees are deducted from gross proceeds',async()=>{
@@ -152,7 +165,9 @@ test('TRON fees are deducted from gross proceeds',async()=>{
     amountOut:'28019815',minimumOut:'27879716',quoteId:'t',slippageBps:50,route:{version:'v3'},
     fee:{bps:40,expectedBaseUnits:'112529',token:r.to.address,recipient:'TTHn31VoqZKjyCDQJnR1NmBn1pdCZFjF7h',side:'output'},expiresAt:future()};
   const data=wrapped(r,q,'tronQuote',q.amountIn);
-  assert.equal((await quoteMarket(r,'100',50,null,stub(data))).rows[0].fee,'0.112529 USDT');
+  const view=await quoteMarket(r,'100',50,null,stub(data));
+  checkMarketView(view,r,'100',50);
+  assert.equal(view.rows[0].fee,'0.112529 USDT');
   q.grossAmountOut='1';await assert.rejects(quoteMarket(r,'100',50,null,stub(data)));
 });
 test('Eclipse and Sonic SVM enforce chain and net input',async()=>{
@@ -163,7 +178,9 @@ test('Eclipse and Sonic SVM enforce chain and net input',async()=>{
       amountOut:'1955000',minimumOut:'1945225',slippageBps:50,quoteId:'svm',expiresAt:future(),
       fee:{bps:40,basis:'input',token:r.from.address,recipient:'AX36bWw5gAT4T2EZ2C4woe2X4e3sk7BVyjRYddzUAi3N',expectedBaseUnits:'4000000'}};
     const data=wrapped(r,q,operation,q.amountIn);
-    assert.equal((await quoteMarket(r,'1',50,null,stub(data))).rows[0].fee,'0.004 A');
+    const view=await quoteMarket(r,'1',50,null,stub(data));
+    checkMarketView(view,r,'1',50);
+    assert.equal(view.rows[0].fee,'0.004 A');
     q.chainId='solana:mainnet';await assert.rejects(quoteMarket(r,'1',50,null,stub(data)));
   }
 });
@@ -175,7 +192,9 @@ test('Aptos binds the owner and labels Panora gross fees',async()=>{
     recipient:'0xd87a1cdc968859c85dfc92f0c0fad00cdaf2dd6a0c86185e9b1977c9fd145301',providerFeeToken:r.to.address,
     providerFeeBaseUnits:'200000',receivedBaseUnits:null}};
   const data=wrapped(r,q,'aptosQuote',q.amountIn);
-  assert.match((await quoteMarket(r,'10',50,'0x1',stub(data))).notes[0],/gross/);
+  const view=await quoteMarket(r,'10',50,'0x1',stub(data));
+  checkMarketView(view,r,'10',50);
+  assert.match(view.notes[0],/gross/);
   await assert.rejects(quoteMarket(r,'10',50,'0x2',stub(data)));
 });
 test('HTTP refusal carries Retry-After with no retries',async()=>{
@@ -199,7 +218,9 @@ test('LI.FI 40 bps must match explicit input terms in dynamic and legacy APIs, w
     return describeQuote(base,await requestQuote(base.id,'0.1',50,owner,stub({data:q})));
   }
   q.routes.unshift(option);
-  for(const view of [await dynamic(),await legacy()]){
+  const live=await dynamic();
+  checkMarketView(live,base,'0.1',50);
+  for(const view of [live,await legacy()]){
     const first=view.rows[0];
     assert.equal(first.name,'LI.FI');assert.equal(first.output,'145.76388');
     assert.equal(first.minimum,'145.035061');assert.equal(first.rate,'0.40%');
@@ -222,6 +243,50 @@ test('the widget rejects zero, missing and mismatched LI.FI fees from older rela
     assert.throws(()=>checkLifiRow(base,'0.1',{...row,...change}));
   assert.throws(()=>checkLifiRow(base,'0.000000000000000249',{...row,fee:'0 WETH'}));
 });
+test('the widget checks every swap row and uses the selected slippage even with an older relay',async()=>{
+  const view=await quoteMarket(base,'0.1',50,'',stub(evm()));
+  const row=view.rows[0];
+  const verify=(value,bps=50)=>checkMarketView(value,base,'0.1000',bps);
+  assert.equal(verify(view),view);
+  assert.throws(()=>verify(view,10));
+  for(const delta of [{market:bridge.url},{expiresAt:Date.now()},{quantity:'1'},{partial:true},
+    {rows:[]},{notes:[{}]},{rows:[row,row]}]){
+    assert.throws(()=>verify({...view,...delta}));
+  }
+  for(const delta of [{minimum:'146.116224'},{minimum:'145'},{minimum:'145.3856401'},
+    {output:'1e2'},{output:'0'},{output:'146.1162230'},{symbol:'WETH'},{stale:true},
+    {name:'other'},{rate:'0%',fee:'0 WETH'},{fee:'0.0004 USDC'},{fee:'0.000400000000000001 WETH'}]){
+    assert.throws(()=>verify({...view,rows:[{...row,...delta}]}));
+  }
+  for(const name of ['0x','1inch']){
+    const free={...row,name,rate:'0%',fee:'0 WETH'};
+    verify({...view,rows:[free,row]});
+    assert.throws(()=>verify({...view,rows:[free,{...row,fee:'0 WETH'}]}));
+    assert.throws(()=>verify({...view,rows:[{...row,name}]}));
+  }
+});
+
+test('the widget keeps bridge costs separate from swap slippage and checks the source fee',()=>{
+  const row={name:'deBridge',output:'98.1',minimum:'96',rate:'0.40%',fee:'0.4 USDC',symbol:'USDC'};
+  const verify=change=>checkMarketView({market:bridge.url,quantity:'100',expiresAt:future(),
+    rows:[{...row,...change}],notes:[]},bridge,'100',50);
+  verify({});
+  for(const change of [{name:'KyberSwap'},{minimum:'98.100001'},{rate:'0%',fee:'0 USDC'},
+    {fee:'0.4 ETH'},{fee:'0.399999 USDC'}])assert.throws(()=>verify(change));
+});
+
+test('the widget preserves one-unit rounding and refuses impossible minima above 2^53',()=>{
+  const route=swap('base','evm:8453',['A',base.from.address,6],['B',base.to.address,18]);
+  const out=1000000000000000001n,limit=out*9950n/10000n;
+  const format=n=>'0.'+String(n).padStart(18,'0');
+  const verify=minimum=>checkMarketView({market:route.url,quantity:'1',expiresAt:future(),notes:[],
+    rows:[{name:'KyberSwap',output:'1.000000000000000001',minimum,symbol:'B',fee:'0.004 A',rate:'0.40%'}]},
+    route,'1',50);
+  verify(format(limit-1n));
+  assert.throws(()=>verify(format(limit-2n)));
+  assert.throws(()=>verify('1.000000000000000002'));
+});
+
 test('unknown precision on either side blocks a live estimate before network I/O',async()=>{
   let sends=0;
   for(const side of ['from','to']){

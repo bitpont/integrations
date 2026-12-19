@@ -1,6 +1,6 @@
 import {routes} from '../core/routes.mjs';
 import {networks,tokensFor,resolveMarket,marketId,allowed,searchTokens} from '../core/catalogue.mjs';
-import {acceptsWallet,needsWallet,quoteInput,quoteMarket,checkLifiRow} from '../core/market-quote.mjs';
+import {acceptsWallet,needsWallet,quoteInput,quoteMarket,checkMarketView} from '../core/market-quote.mjs';
 import logo from './bitpont.png';
 import css from './widget.css';
 import {icon} from './marks.mjs';
@@ -38,18 +38,6 @@ async function request(r,quantity,slippageBps,wallet,signal){
   const data=await res.json();
   if(data.id!==r.id||data.quantity!==quantity||data.slippageBps!==slippageBps)throw Error();
   return data.view;
-}
-function safe(view,r,quantity){
-  const now=Date.now();
-  if(view?.market!==r.url||view.quantity!==num(quantity)||!Number.isSafeInteger(view.expiresAt)||
-     view.expiresAt<=now||view.expiresAt>now+300000||!Array.isArray(view.rows)||!view.rows.length||
-     view.rows.length>12||!Array.isArray(view.notes))throw Error();
-  for(const row of view.rows){
-    if(row.name==='LI.FI')checkLifiRow(r,quantity,row);
-    if(row.symbol!==r.to.symbol||!['0%','0.40%'].includes(row.rate)||typeof row.fee!=='string'||
-       typeof row.name!=='string'||![row.minimum,row.output].every(v=>typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v)&&v.length<360&&/[1-9]/.test(v)))throw Error();
-  }
-  return view;
 }
 const coin='<span class="badge"></span><span class="asset"></span>'+caret;
 const arrow=svg('M6 4v15m-4-4 4 4 4-4M18 20V5m-4 4 4-4 4 4');
@@ -225,7 +213,7 @@ export class BitpontWidget extends HTMLElement {
     try{
       const view=await request(r,quantity,slippage,wallet,ctrl.signal);
       if(seq!==this.seq||!this.isConnected)return;
-      this.show(safe(view,r,quantity),false);
+      this.show(checkMarketView(view,r,quantity,slippage),false);
     }catch(e){
       if(seq!==this.seq||!this.isConnected)return;
       this.blocked=period(e.retryAfter)||(e.status===429?Date.now()+30000:0);
