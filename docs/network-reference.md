@@ -59,6 +59,31 @@ node examples/asset-identity.mjs --networks
 
 The audit groups 70,421 listings by chain and identifier, giving 59,002 distinct pairs. Of these, 11,419 appear in both products. Version 1.1.2 [corrects three Ethereum bridge entries](../DATA.md). The audit reports zero precision or native asset conflicts. Two Solana entries still carry catalogue flags, so the audit returns code `2`. Recheck live metadata before using an amount.
 
+## Compare native currencies with a local chain registry
+
+The [offline checker](../examples/chain-metadata.mjs) compares the kit with an [ethereum-lists/chains](https://github.com/ethereum-lists/chains#aggregation) snapshot. Save [chains.json](https://chainid.network/chains.json) locally or use an existing copy. The script reads only local files and never calls registry RPCs, imports endpoints or changes the catalogue.
+
+```sh
+node examples/chain-metadata.mjs ./chains.json evm:988
+node examples/chain-metadata.mjs ./chains.json evm:999 evm:81224 evm:42018
+node examples/chain-metadata.mjs ./chains.json
+```
+
+With no IDs the script checks all 54 distinct EVM IDs in the kit. The other six networks use different identifier systems. To test a single chain, a local file can contain just one registry entry.
+
+```json
+[{"name":"Stable Mainnet","chainId":988,"nativeCurrency":{"name":"USDT0","symbol":"USDT0","decimals":18}}]
+```
+
+The [December 18 registry snapshot](https://github.com/ethereum-lists/chains/blob/e33306e07d85e74dd69e0cb9856626113043762c/chains.json) illustrates four cases.
+
+- **Stable, 988.** The checker uses the network's documented USDT0 gas units described above. A legacy gUSDT label or six gas decimals needs review. The bridge contract keeps its six decimals.
+- **HyperEVM, 999.** [HyperEVM mainnet](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm) uses HYPE. The [registry record for 999](https://github.com/ethereum-lists/chains/blob/9208aeeacc41ec990b8f156434000c4f1ddd95e6/_data/chains/eip155-999.json) names Wanchain Testnet and WAN. Never select an RPC by this number alone.
+- **Codex, 81224.** The kit lists a USDC contract without a native entry. The checker reports `native-unknown` and leaves the reference empty. Outside Stable, only explicitly native kit records supply reference units.
+- **Mythos, 42018.** The registry lacks this ID. The checker reports `missing-id` without guessing from a similar name.
+
+Exit code `0` means the selected currency fields agree. Code `2` means review the findings, including missing or duplicate IDs, malformed metadata, registry warnings and paused networks. Code `1` indicates an input or runtime error. Use a JSON array up to 8 MiB with positive, safe integer chain IDs. Verify network identity and route availability independently.
+
 ## Network identifiers
 
 The table shows the slugs to use with the bundled catalogue. A dash means that product has no entry in this snapshot. Abstract and Zircuit remain available for historical inspection only. For current discovery on the other networks, [import one network in Postman or Bruno](../README.md#inspect-a-network-in-postman-or-bruno) or check the [swap network guide](https://www.bitpont.com/developers/swap-networks/).

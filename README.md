@@ -41,6 +41,8 @@ node examples/asset-identity.mjs evm:5042 --address 0x36000000000000000000000000
 
 Run `node examples/asset-identity.mjs --audit` to find conflicting decimals or native asset flags. The corrected snapshot has no precision or native asset conflicts. Two flagged Solana assets still cause the audit to exit with code `2` for review. Check current onchain metadata before calculating amounts.
 
+Before using external chain metadata, [compare native gas symbols and decimals offline](docs/network-reference.md#compare-native-currencies-with-a-local-chain-registry). The example covers Stable’s two USDT0 interfaces and the conflicting entries for chain ID 999.
+
 ## Inspect a network in Postman or Bruno
 
 [Download the collection](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont.postman_collection.json) or [review the JSON](examples/Bitpont.postman_collection.json) before importing. In Postman or Bruno, choose **Import** and select the downloaded file. No API key, wallet or environment is required.
