@@ -1,0 +1,137 @@
+{
+  "metadata": {
+    "name": "Bitpont GMX interest on Arbitrum",
+    "description": "Compare raw long and short interest for each available GMX market on Arbitrum with one public read."
+  },
+  "blocks": {
+    "a0adfe5d-d92f-409d-891a-4c7d1bfe03b4": {
+      "id": "a0adfe5d-d92f-409d-891a-4c7d1bfe03b4",
+      "type": "start_trigger",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "subBlocks": {
+        "inputFormat": {
+          "id": "inputFormat",
+          "type": "input-format",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "triggerMode": true
+    },
+    "714ea4c4-eb97-49d6-9e93-7c5d35213664": {
+      "id": "714ea4c4-eb97-49d6-9e93-7c5d35213664",
+      "type": "api",
+      "name": "bitpont",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "subBlocks": {
+        "url": {
+          "id": "url",
+          "type": "short-input",
+          "value": "https://www.bitpont.com/api/v1/read/gmx.markets"
+        },
+        "method": {
+          "id": "method",
+          "type": "dropdown",
+          "value": "GET"
+        },
+        "params": {
+          "id": "params",
+          "type": "table",
+          "value": []
+        },
+        "headers": {
+          "id": "headers",
+          "type": "table",
+          "value": []
+        },
+        "timeout": {
+          "id": "timeout",
+          "type": "short-input",
+          "value": "15000"
+        },
+        "retries": {
+          "id": "retries",
+          "type": "short-input",
+          "value": "0"
+        },
+        "redirectPolicyVersion": {
+          "id": "redirectPolicyVersion",
+          "type": "short-input",
+          "value": "standard-v1"
+        },
+        "sendCredentialsOnCrossOriginRedirect": {
+          "id": "sendCredentialsOnCrossOriginRedirect",
+          "type": "switch",
+          "value": false
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "advancedMode": true
+    },
+    "0511ca6d-7d72-4bd4-a274-84daaf5ee57a": {
+      "id": "0511ca6d-7d72-4bd4-a274-84daaf5ee57a",
+      "type": "function",
+      "name": "Compare",
+      "position": {
+        "x": 960,
+        "y": 0
+      },
+      "subBlocks": {
+        "language": {
+          "id": "language",
+          "type": "dropdown",
+          "value": "javascript"
+        },
+        "code": {
+          "id": "code",
+          "type": "code",
+          "value": "const status = <bitpont.status>\nif (status !== 200) throw new Error('Bitpont request failed')\nconst snapshot = <bitpont.data>\nif (snapshot?.resource !== 'gmx.markets' || snapshot.state !== 'available' ||\n    snapshot.data?.network !== 'arbitrum' || !Array.isArray(snapshot.data.markets) ||\n    !Number.isSafeInteger(snapshot.observedAt) || !(snapshot.observedAt > 0) ||\n    snapshot.observedAt > 8640000000000000) {\n  throw new Error('Invalid or unavailable GMX snapshot')\n}\n\nconst network = snapshot.data.network\nconst markets = []\nconst seen = new Set()\nlet unavailable = 0\n\nfor (const row of snapshot.data.markets) {\n  if (row?.available === false) {\n    unavailable++\n    continue\n  }\n  if (row?.available !== true || typeof row.address !== 'string' ||\n      !/^0x[0-9a-f]{40}$/i.test(row.address) ||\n      typeof row.symbol !== 'string' || !row.symbol.trim()) {\n    throw new Error('Invalid GMX market')\n  }\n  const address = row.address.toLowerCase()\n  if (seen.has(address)) throw new Error('Duplicate GMX market address')\n  seen.add(address)\n  const { longInterest, shortInterest } = row\n  for (const raw of [longInterest, shortInterest]) {\n    if (typeof raw !== 'string' || !/^[0-9]{1,78}$/.test(raw)) {\n      throw new Error('Expected raw interest as a decimal integer string')\n    }\n  }\n  markets.push({\n    network,\n    address,\n    symbol: row.symbol,\n    longInterest,\n    shortInterest,\n    longMinusShort: (BigInt(longInterest) - BigInt(shortInterest)).toString()\n  })\n}\nif (!markets.length) throw new Error('No available GMX markets')\n\nreturn {\n  observedAt: new Date(snapshot.observedAt).toISOString(),\n  freshness: typeof snapshot.freshness === 'string' ? snapshot.freshness : 'unknown',\n  unit: 'raw',\n  unavailable,\n  markets\n}\n"
+        },
+        "secretScope": {
+          "id": "secretScope",
+          "type": "dropdown",
+          "value": "selected"
+        },
+        "mountedSecrets": {
+          "id": "mountedSecrets",
+          "type": "dropdown",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true
+    }
+  },
+  "edges": [
+    {
+      "id": "4e32af69-0b77-4008-b8f4-7008b1b63be7",
+      "source": "a0adfe5d-d92f-409d-891a-4c7d1bfe03b4",
+      "target": "714ea4c4-eb97-49d6-9e93-7c5d35213664",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "9bc1d4ce-8aa6-4a97-a7fb-6c61df2b3f53",
+      "source": "714ea4c4-eb97-49d6-9e93-7c5d35213664",
+      "target": "0511ca6d-7d72-4bd4-a274-84daaf5ee57a",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    }
+  ],
+  "loops": {},
+  "parallels": {},
+  "variables": {},
+  "isDeployed": false
+}

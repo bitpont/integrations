@@ -31,6 +31,12 @@ The example quotes 0.1 SOL at 50 basis points of slippage tolerance. Open the HT
 
 [Read the network quote guide](https://www.bitpont.com/developers/swap-networks/) · [Plan an integration with Bitpont](https://www.bitpont.com/business/#partner-start)
 
+## Compare GMX open interest in Sim
+
+[Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.
+
+The output uses raw integer strings to preserve precision. No wallet, Bitpont key, model or schedule is needed.
+
 ## Run Widget Studio
 
 **Prebuilt Partner Kit.** Extract the kit, enter the `Bitpont-Partner-Kit` folder, and run `node relay/server.mjs`. Its scripts use the included assets.
