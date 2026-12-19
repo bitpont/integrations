@@ -16,6 +16,7 @@ For hosted MCP, choose **Streamable HTTP** and enter `https://www.bitpont.com/ap
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
+| Excel and Power BI | [Check Ethereum USDC reserve liquidity and status in Power Query](examples/power-query/README.md) |
 | DegenView | [Chart GMX hourly BTC prices or import completed hours](examples/degenview/README.md) |
 | Hurl | [Check Base and Solana network selectors against the public API and hosted MCP](examples/hurl/README.md) |
 | Redash | [Monitor the last completed BTC hour and 24-hour change on GMX](examples/redash/README.md) |
