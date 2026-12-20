@@ -41,12 +41,15 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Hurl | [Check Base and Solana network selectors against the public API and hosted MCP](examples/hurl/README.md) |
 | Redash | [Monitor the last completed BTC hour and 24-hour change on GMX](examples/redash/README.md) |
 | Homarr | [View BTC and ETH open interest on GMX Arbitrum](examples/homarr/README.md) |
+| Earn dashboard | [Explore Earn markets](https://www.bitpont.com/earn/explore/) · [Inspect five Base results](https://www.bitpont.com/api/v1/read/earn.opportunities?network=base&limit=5) · [Compare yield after costs](https://www.bitpont.com/help/ai-agents/compare-earn-yield-and-costs/) |
 | Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
 | Quantcept terminal | [Install the hosted MCP plugin or connect manually](quantcept/README.md) |
 | Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
 | Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |
 
 Route availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
+
+For a yield dashboard, match the network, protocol and token addresses in `data.rows`. Use the [market data API](https://www.bitpont.com/developers/markets/) or inspect `bitpont_read_earn_opportunities` with `bitpont_getTool` on hosted MCP. Show when the data was observed and leave out stale or incomplete results.
 
 ## Quotes, fees and privacy
 
