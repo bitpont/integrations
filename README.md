@@ -2,6 +2,8 @@
 
 ## Connect an AI agent to Bitpont
 
+[Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
+
 For new MCP connections, use [Bitpont’s hosted server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
 
 ```text

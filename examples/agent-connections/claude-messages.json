@@ -1,0 +1,26 @@
+{
+  "mcp_servers": [
+    {
+      "type": "url",
+      "url": "https://www.bitpont.com/api/v1/mcp",
+      "name": "bitpont"
+    }
+  ],
+  "tools": [
+    {
+      "type": "mcp_toolset",
+      "mcp_server_name": "bitpont",
+      "default_config": {
+        "enabled": false
+      },
+      "configs": {
+        "bitpont_searchTools": {
+          "enabled": true
+        },
+        "bitpont_getTool": {
+          "enabled": true
+        }
+      }
+    }
+  ]
+}

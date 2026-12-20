@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bitpont": {
+      "type": "http",
+      "url": "https://www.bitpont.com/api/v1/mcp",
+      "tools": [
+        "bitpont_searchTools",
+        "bitpont_getTool"
+      ]
+    }
+  }
+}
