@@ -1,6 +1,5 @@
 """Offline Studio and embedded-widget checks using Playwright + Chromium."""
 import os
-import time
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -8,6 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 sample = json.loads((root / 'tests/preview-40bps.json').read_text())
+bridge = json.loads((root / 'tests/recorded.json').read_text())['bridge-base-usdc-ethereum-usdc']
 origin = 'https://wallet.example/'
 requests, errors = [], []
 state = {'mode': 'pass'}
@@ -23,7 +23,12 @@ def handler(route):
     if path == 'bitpont/quote':
         body = req.post_data_json
         requests.append(body)
-        view = dict(sample['view'], expiresAt=int(time.time()*1000)+26000, quantity=body['quantity'])
+        expires = req.frame.evaluate('Date.now()')+26000
+        if body['id'].startswith('b~'):
+            view = dict(bridge['view'], expiresAt=expires,
+                        market='https://www.bitpont.com/bridge/base/usdc/ethereum/usdc/')
+            return route.fulfill(json={**body, 'view':view})
+        view = dict(sample['view'], expiresAt=expires, quantity=body['quantity'])
         # Keep the mock input fee in sync when a user changes the quantity.
         fee = (Decimal(body['quantity']) * Decimal('0.004')).normalize()
         view['rows'] = [dict(row, fee=f"{fee:f} USDC") for row in view['rows']]
@@ -35,6 +40,11 @@ def handler(route):
             view['market'] = 'https://www.bitpont.com/swap/ethereum/usdc/weth/'
         if state['mode'] == 'wait':
             return route.fulfill(status=429,headers={'Retry-After':'1'})
+        if state['mode'] == 'partial':
+            return route.fulfill(status=206,json={**body, 'view':view})
+        if state['mode'] == 'pending':
+            state['pending'] = (route, {**body, 'view':view})
+            return
         return route.fulfill(json={**body, 'view':view})
     errors.append(req.url)
     route.abort()
@@ -50,9 +60,24 @@ def check_link(page, path):
     page.locator('#copy-link').click()
     assert page.evaluate('copied.pop()') == link
 
+def check_expiry(page, path):
+    q=page.locator
+    expect(q('#cost')).to_contain_text('0.40%')
+    count=len(requests)
+    page.clock.fast_forward(27000)
+    expect(q('#cost')).to_contain_text('Quote expired')
+    expect(q('#price')).to_have_text('Refresh quote')
+    expect(q('#out')).to_have_text('—')
+    expect(q('#timer')).to_have_text('')
+    expect(q('#breakdown')).to_have_text('')
+    expect(q('#open')).to_be_visible()
+    expect(q('#open')).to_have_attribute('href','https://www.bitpont.com'+path)
+    assert len(requests)==count
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--disable-dev-shm-usage','--disable-gpu'])
     p = browser.new_page()
+    p.clock.install()
     p.set_default_timeout(4000)
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.add_init_script("""window.copied=[];
@@ -77,6 +102,7 @@ with sync_playwright() as pw:
     assert 'LI.FI' in q('.card').inner_text()
     assert sample['view']['rows'][0]['output'] in q('.card').inner_text()
     q('#amount').fill('99')
+    p.clock.fast_forward(27000)
     expect(q('#open')).not_to_be_visible()
     expect(q('#out')).to_have_text('—')
     expect(q('#breakdown')).to_have_text('')
@@ -89,7 +115,10 @@ with sync_playwright() as pw:
     assert requests[-1]['wallet']==public and requests[-1]['slippageBps']==100
     assert public not in q('#snippet').text_content()
     check_link(p, '/swap/base/usdc/weth/')
-    for mode in ('expired','different','legacy-lifi','wait'):
+    check_expiry(p, '/swap/base/usdc/weth/')
+    q('#price').click()
+    expect(q('#cost')).to_contain_text('0.40%')
+    for mode in ('partial','expired','different','legacy-lifi','wait'):
         state['mode']=mode
         q('#amount').fill('10')
         q('#price').click()
@@ -98,6 +127,11 @@ with sync_playwright() as pw:
         if mode=='wait':
             expect(q('#price')).to_be_disabled()
             expect(q('#price')).to_be_enabled(timeout=2200)
+    # A reply for Base must not restore its quote or handoff after changing networks.
+    state['mode']='pending'
+    q('#amount').fill('100')
+    with p.expect_request(origin+'bitpont/quote'):
+        q('#price').click()
     count=len(requests)
     q('#from').click()
     assert q('#network option').count()==26
@@ -106,6 +140,12 @@ with sync_playwright() as pw:
     expect(q('.token').first).to_contain_text('JitoSOL')
     q('.token').first.click()
     expect(q('#from')).to_contain_text('JitoSOL')
+    pending,reply=state.pop('pending')
+    pending.fulfill(json=reply)
+    state['mode']='pass'
+    p.clock.fast_forward(27000)
+    expect(q('#open')).not_to_be_visible()
+    expect(q('#out')).to_have_text('—')
     expect(q('#to')).to_contain_text('USDC')
     assert 's~solana~' in q('#market-id').text_content()
     assert q('#market-id').text_content() in q('#snippet').text_content()
@@ -131,6 +171,10 @@ with sync_playwright() as pw:
     expect(q('#cost')).to_contain_text('Aptos address')
     assert len(requests)==count
     q('.tabs [value=bridge]').click()
+    q('#amount').fill('100')
+    q('#price').click()
+    check_expiry(p, '/bridge/base/usdc/ethereum/usdc/')
+    count=len(requests)
     q('#to').click()
     assert q('#network option').count()==54
     assert q('#network option[value=base]').is_disabled()

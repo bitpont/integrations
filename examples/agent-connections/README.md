@@ -1,8 +1,10 @@
 # Bitpont agent connections
 
-[Download all nine settings files](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try) · [Bitpont AI](https://www.bitpont.com/ai/) · [API reference](https://www.bitpont.com/developers/api-reference/)
+[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try) · [Download all nine settings files](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Bitpont AI](https://www.bitpont.com/ai/) · [API reference](https://www.bitpont.com/developers/api-reference/)
 
 Start with one question. **Which input identifies the network in a bridge token lookup?** You can check the answer through hosted MCP or in the [REST request builder](https://www.bitpont.com/developers/api-reference/?resource=bridge.tokens#api-explorer). Neither requires a wallet.
+
+To review a quote without granting an agent any more permissions, open [SOL to USDC on Solana](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) or [SOL to USDC on Base](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket). The second route crosses networks. Confirm the receiving network and [fees](https://www.bitpont.com/fees/) before signing.
 
 ## Choose a client
 

@@ -1,10 +1,14 @@
 # Bitpont Integrations
 
+[Swap SOL to USDC on Solana](https://www.bitpont.com/swap/sol/usdc/?utm_source=github&utm_medium=repository&utm_campaign=swap&utm_content=integrations#swap-workspace) · [Bridge SOL to USDC on Base](https://www.bitpont.com/bridge/solana/sol/base/usdc/?utm_source=github&utm_medium=repository&utm_campaign=sol_to_base&utm_content=integrations#bridgeTicket) · [Bridge USDC from Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/?utm_source=github&utm_medium=repository&utm_campaign=usdc_to_base&utm_content=integrations#bridgeTicket)
+
+Choose where the customer needs the funds. These links open the selected market on Bitpont.com. The customer enters an amount and reviews the minimum received and [route fees](https://www.bitpont.com/fees/).
+
 ## Connect an AI agent to Bitpont
 
-[Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
+[Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
 
-For new MCP connections, use [Bitpont’s hosted server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/). Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
+Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
 
 ```text
 https://www.bitpont.com/api/v1/mcp
@@ -266,11 +270,11 @@ Use the [swap example](examples/swap.mjs) from a checkout of `main` with Node.js
 
 ```sh
 node examples/swap.mjs --networks
-node examples/swap.mjs --find etherlink USDC
-node examples/swap.mjs etherlink native 0x796ea11fa2dd751ed01b53c372ffdb4aaa8f00f9 > swap.html
+node examples/swap.mjs --find base USDC
+node examples/swap.mjs base native 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 > swap.html
 ```
 
-The last command writes an HTML fragment for [XTZ to USDC on Etherlink](https://www.bitpont.com/swap/etherlink/xtz/usdc/). Check the market ID and review URL printed in your terminal, then paste the fragment into the page that serves `/bitpont.js`. Include the script tag just once per page.
+The last command writes an HTML fragment for [ETH to USDC on Base](https://www.bitpont.com/swap/base/eth/usdc/?utm_source=github&utm_medium=repository&utm_campaign=eth_to_usdc&utm_content=integration_example#swap-workspace). Check the market ID and review URL printed in your terminal, then paste the fragment into the page that serves `/bitpont.js`. Include the script tag just once per page.
 
 Use `--find` to see every matching identifier and its review status. For example, `node examples/swap.mjs --find ethereum USDC` shows two contracts. Verify the full identifier with the issuer before using it. The example refuses flagged tokens and unsupported directions. It warns when a selected token is unreviewed.
 
@@ -281,6 +285,17 @@ node examples/swap.mjs arc 0x3600000000000000000000000000000000000000 0xbef5f6d5
 ```
 
 Both examples use the offline [catalogue](DATA.md). Check the pair on Bitpont for current availability and pricing.
+
+### Help visitors get USDC on Base
+
+Choose the command that matches the source asset. Both examples open the same Base USDC contract. The source networks use different token identifiers.
+
+```sh
+node examples/bridge.mjs solana native base 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 > sol-to-base.html
+node examples/bridge.mjs ethereum 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48 base 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 > usdc-to-base.html
+```
+
+Check the printed market against [SOL from Solana](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) or [USDC from Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket). For a plain link, use the market URL directly. Keep amounts, addresses and referral settings out of the link. Bitpont shows the current routes and fees when the customer requests a quote.
 
 ### Select a bridge asset when symbols collide
 
