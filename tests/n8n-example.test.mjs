@@ -147,3 +147,22 @@ test('unsafe submissions, mint, fee, slippage and amount discrepancies never yie
     rejects(response(q));
   }
 });
+
+test('unverified fee sources, error envelopes and out-of-range Solana output stay hidden', () => {
+  for (const layer of ['body', 'data', 'quote']) {
+    const body = response();
+    ({ body, data: body.data, quote: body.data.quote })[layer].error = 'untrusted';
+    rejects(body);
+  }
+  for (const source of [undefined, 'input-estimate']) {
+    const q = quote();
+    q.fee.amountSource = source;
+    rejects(response(q));
+  }
+  const q = quote();
+  q.fee.amountSource = 'output-estimate';
+  assert.equal(format(response(q)).status, 'estimate');
+  q.outAmount = q.minOut = String(1n << 64n);
+  q.fee.amount = String((1n << 64n) * 40n / 9960n);
+  rejects(response(q));
+});

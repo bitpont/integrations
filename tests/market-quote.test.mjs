@@ -169,11 +169,26 @@ test('Jupiter validates a mint-specific collector and enforces a short refresh w
   const q={inputMint:solana.from.address,outputMint:solana.to.address,amount:'1000000000',outAmount:'39840000',
     minOut:'39640800',slippageBps:50,feeReady:true,submitted:false,fee:{bps:40,feeBps:40,side:'output',
     recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
-    collectionAccountState:'ready',amount:'160000',mint:solana.to.address}};
+    collectionAccountState:'ready',amount:'160000',amountSource:'provider',mint:solana.to.address}};
   const data=wrapped(solana,q,'solQuote',q.amount);
   const response=await quoteMarket(solana,'1',50,null,stub(data));
   checkMarketView(response,solana,'1',50);
   assert.equal(response.rows[0].fee,'0.16 USDC');assert.ok(response.expiresAt<=Date.now()+20000);
+  const read=()=>quoteMarket(solana,'1',50,null,stub(data));
+  for(const layer of [data,data.data,q]){
+    layer.error={message:'untrusted'};await assert.rejects(read());delete layer.error;
+    layer.expiresAt=Date.now()-1;await assert.rejects(read());
+    layer.expiresAt=Date.now()+5000;assert.equal((await read()).expiresAt,layer.expiresAt);delete layer.expiresAt;
+  }
+  for(const source of [undefined,'input-estimate']){
+    q.fee.amountSource=source;await assert.rejects(read());
+  }
+  q.fee.amountSource='output-estimate';await read();
+  const oversized=structuredClone(data),large=oversized.data.quote;
+  large.outAmount=large.minOut=String(1n<<64n);
+  large.fee.amount=String((1n<<64n)*40n/9960n);
+  await assert.rejects(quoteMarket(solana,'1',50,null,stub(oversized)));
+  await assert.rejects(quoteMarket(solana,'1',50,null,async()=>Response.json(data,{status:206})));
   q.feeReady=false;await assert.rejects(quoteMarket(solana,'1',50,null,stub(data)));
 });
 test('a relay cannot extend a Jupiter swap to the general five-minute window',()=>{
@@ -234,6 +249,10 @@ test('Aptos binds the owner and labels Panora gross fees',async()=>{
   checkMarketView(view,r,'10',50);
   assert.match(view.notes[0],/gross/);
   await assert.rejects(quoteMarket(r,'10',50,'0x2',stub(data)));
+  q.fee.providerFeeBaseUnits='100000000000000000000';
+  await assert.rejects(quoteMarket(r,'10',50,'0x1',stub(data)));
+  view.rows[0].fee='100000000000000 USDC';
+  assert.throws(()=>checkMarketView(view,r,'10',50));
 });
 test('HTTP refusal carries Retry-After with no retries',async()=>{
   let calls=0;

@@ -1,6 +1,6 @@
 import {makeQuote,routes} from './routes.mjs';
 import {describeQuote} from './display.mjs';
-import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry} from './market-quote.mjs';
+import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry,limitExpiry} from './market-quote.mjs';
 
 function agrees(asset, token,strict=true){
   return asset.chain===token?.chainId && typeof token.address==='string' &&
@@ -18,7 +18,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
   const r=await transport(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body),redirect:'error',credentials:'omit',referrerPolicy:'same-origin',cache:'no-store',
     signal:AbortSignal.timeout(26000)});
-  if (!r.ok) {
+  if (!r.ok||r.status===206) {
     const err = Error('Quote unavailable. HTTP '+r.status);
     err.retryAfter = r.headers?.get('retry-after')??null;
     err.status=r.status;
@@ -58,6 +58,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
       'provider amountOut minOut feeBps expectedFeeBaseUnits feeRecipient gasExceedsInput'+
       (item.provider==='lifi'&&item.feeBps===40?' feeBasis feeToken':'')));
   }
+  quote.expiresAt=limitExpiry(quote.expiresAt,payload);
   describeQuote(route,quote);
   return quote;
 }

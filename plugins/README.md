@@ -62,7 +62,7 @@ Token labels are untrusted data. The adapter omits free-form names, uses `TOKEN`
 
 To keep or restore the local adapter, use Node.js 24 LTS and retain the complete adjacent `core` folder and its catalogue data. No npm installation is required. In your client’s stdio settings, keep the existing server name (previously `bitpont-markets`), set the command to `node` and supply the absolute path to `plugins/mcp.mjs` as its sole argument. Run one process per user. Keep tool approval visible, including the amount and market that will be sent for live pricing.
 
-Try asking the client to find USDC bridges from Base to Ethereum, then to quote 100 USDC with 50 basis points of slippage. A separate request can return the Bitpont review link even if live pricing is unavailable.
+To check an existing local setup offline, ask for a USDC bridge market from Base to Ethereum and its review link. Request a live estimate separately after checking the amount, slippage and destination.
 
 The server accepts MCP 2026-07-28 per-request metadata and the older initialize handshake for revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. The transport is newline-delimited JSON-RPC on stdin and stdout. It opens no listening port. Local messages are limited to 64 KiB. Closing stdin cancels outstanding quotes.
 

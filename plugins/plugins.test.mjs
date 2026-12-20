@@ -259,7 +259,7 @@ test('Jupiter quotes expose a short refresh limit and withhold non-ready fees',a
     return response({workspace:'/swap/sol/usdc/',operation:'solQuote',network:'solana',
       amountBaseUnits:'1000000000',quote:{inputMint:ask.from,outputMint:ask.to,amount:'1000000000',
       slippageBps:ask.slippageBps,submitted:false,feeReady:ready,outAmount:'39840000',minOut:'39800000',
-      fee:{side:'output',mint:ask.to,feeBps:40,bps:40,amount:'160000',
+      fee:{side:'output',mint:ask.to,feeBps:40,bps:40,amount:'160000',amountSource:'provider',
         account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',collectionAccountState:'ready',
         recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H'}}});
   }});

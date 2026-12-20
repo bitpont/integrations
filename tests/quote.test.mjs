@@ -95,4 +95,7 @@ test('Jupiter shortcuts reject malformed times and honor a shorter provider dead
   }
   const deadline=Date.now()+10000;
   assert.equal((await ask(sol,d=>d.expiresAt=deadline)).expiresAt,deadline);
+  for(const change of [(d,j)=>j.error='unavailable',(d,j)=>j.expiresAt=Date.now()-1,
+    d=>d.fee.amountSource='input-estimate',d=>delete d.fee.amountSource]) await assert.rejects(ask(sol,change));
+  assert.equal((await ask(sol,(d,j)=>j.expiresAt=deadline)).expiresAt,deadline);
 });

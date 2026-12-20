@@ -113,7 +113,6 @@ A handoff records a click. It cannot confirm that a visitor completed a swap or 
 | Telegram with Telegraf or grammY, Discord with discord.js | [Register commands and search tokens](bot/README.md) |
 | Python trading strategy | [Compare a minimum output with a target](trading/README.md) |
 | MCP clients | [Connect to hosted Bitpont MCP](#connect-an-ai-assistant) |
-| Local stdio or direct Node.js functions for OpenAI, Claude and Gemini | [Use the six local tools](plugins/README.md#local-adapter) |
 | Website, wallet or Node.js host | [Mount the quote relay](relay/README.md) |
 
 Keep the adjacent `core/` folder and its catalogue data with each local adapter. Installing the static script does not register a bot or an assistant.

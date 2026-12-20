@@ -165,20 +165,21 @@ export class BitpontWidget extends HTMLElement {
   }
   show(view,recorded){
     const f=this.find,top=view.rows[0];
+    const feeLabel=row=>row.name==='Panora'?'Gross integration fee':'Bitpont fee';
     const out=f('out');out.title=top.output;
     const [whole,fraction='']=top.output.split('.');
     const places=whole==='0'?fraction.search(/[1-9]/)+6:Math.max(0,7-whole.length);
     const compact=fraction.length>places?num(whole+'.'+fraction.slice(0,places)):top.output;
     out.textContent=compact!==top.output?'≈'+compact:top.output;
     out.className=out.textContent.length>8?'long':'';
-    f('cost').textContent='Bitpont fee  '+top.rate;
+    f('cost').textContent=feeLabel(top)+'  '+top.rate;
     if(view.notes.some(n=>/warning|exceed/i.test(n))){ f('warning').hidden=false;f('warning').textContent='Review the warnings in Details before continuing.';f('details').open=true; }
     const details=f('breakdown');
     details.replaceChildren();
     for(const row of view.rows){
       const item=el('div','','quote');
       item.append(el('b',row.name),el('span',row.output+' '+clean(row.symbol)),
-        el('small','Minimum '+row.minimum+' '+clean(row.symbol)),el('small','Bitpont fee '+row.fee+' ('+row.rate+')'));
+        el('small','Minimum '+row.minimum+' '+clean(row.symbol)),el('small',feeLabel(row)+' '+row.fee+' ('+row.rate+')'));
       details.append(item);
     }
     for(const note of view.notes)details.append(el('small',note));

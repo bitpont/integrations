@@ -111,7 +111,7 @@ export function quoteInput(route,quantity,slippageBps,wallet){
 }
 
 export function safeState(d){
-  check(d&&typeof d==='object'&&d.submitted!==true&&d.executable!==true&&
+  check(d&&typeof d==='object'&&d.submitted!==true&&d.executable!==true&&d.error==null&&d.expired!==true&&
     d.degraded!==true&&d.stale!==true&&d.partial!==true&&d.isPartial!==true&&d.available!==false&&
     !['degraded','partial','stale','expired','unavailable','error','pending'].some(s=>s===d.freshness||s===d.status)&&
     (d.state===undefined||d.state==='available'));
@@ -122,15 +122,32 @@ export function checkSwapMinimum(out,min,slippageBps){
   check(minimum<=output&&minimum+1n>=output*BigInt(10000-slippageBps)/10000n,
     'The quoted minimum is outside the requested slippage limit.');
 }
+// A wrapper may shorten a quote, but it cannot supply a missing venue deadline.
+export function limitExpiry(expiresAt,...layers){
+  check(Number.isSafeInteger(expiresAt));
+  for(const layer of layers){
+    if(layer.expiresAt==null)continue;
+    check(Number.isSafeInteger(layer.expiresAt));
+    expiresAt=Math.min(expiresAt,layer.expiresAt);
+  }
+  return expiresAt;
+}
 const jupiterWindow=20000;
 export function jupiterExpiry(started,servedAt,expiresAt){
   check((servedAt==null||Number.isSafeInteger(servedAt))&&
     (expiresAt==null||Number.isSafeInteger(expiresAt)));
   return Math.min(started+jupiterWindow,(servedAt??started)+jupiterWindow,expiresAt??Infinity);
 }
+function checkJupiterOutput(cost,output){
+  const diff=cost-output*40n/9960n;
+  check(diff>=-1n&&diff<=1n);
+}
 export function checkJupiterFee(f,outAmount,inputFee){
-  const diff=uint(f.amount)-uint(outAmount)*40n/9960n;
-  check(f.side==='input'?f.amount===inputFee:f.side==='output'&&diff>=-1n&&diff<=1n);
+  const output=uint(outAmount);
+  check(output<(1n<<64n)&&['input','output'].includes(f.side)&&
+    (f.amountSource==='provider'||f.amountSource===f.side+'-estimate'));
+  if(f.side==='input')check(f.amount===inputFee);
+  else checkJupiterOutput(uint(f.amount),output);
 }
 // A partner relay returns formatted strings. Verify them before displaying a live estimate.
 function displayUnits(value,decimals){
@@ -182,16 +199,16 @@ function checkDisplayFee(route,quantity,row,output,inputFee,index,count){
   const split=fee.indexOf(' '),cost=fee.slice(0,split),symbol=fee.slice(split+1);
   check(split>0);
   if(a.network==='solana'){
-    check(name==='Jupiter');
+    check(name==='Jupiter'&&output<(1n<<64n));
     if(symbol===a.symbol&&inputFee!=='0'&&cost===decimal(inputFee,a.decimals))return;
     check(symbol===b.symbol);
-    return checkJupiterFee({side:'output',amount:String(displayUnits(cost,b.decimals))},String(output),inputFee);
+    return checkJupiterOutput(displayUnits(cost,b.decimals),output);
   }
   // Panora reports a gross fee in either asset. The relay verifies the token address.
   check(a.network==='aptos'&&name==='Panora');
   const tokens=[a,b].filter(t=>t.symbol===symbol);
   check(tokens.length>0);
-  displayUnits(cost,Math.max(...tokens.map(t=>t.decimals)));
+  check(output<(1n<<64n)&&displayUnits(cost,Math.max(...tokens.map(t=>t.decimals)))<(1n<<64n));
 }
 export function checkMarketView(view,route,quantity,slippageBps){
   safeState(view);
@@ -338,7 +355,7 @@ async function normalize(route,body,payload,amount,started){
         (q.chainId===undefined||q.chainId===1)&&f.state==='requested'&&f.receivedBaseUnits===null&&
         account(f.recipient,'0xd87a1cdc968859c85dfc92f0c0fad00cdaf2dd6a0c86185e9b1977c9fd145301'));
       const token=[a,b].find(t=>account(t.address,f.providerFeeToken));
-      check(token);
+      check(token&&uint(q.amountOut)<(1n<<64n)&&uint(f.providerFeeBaseUnits)<(1n<<64n));
       row('Panora',q.amountOut,q.minimumOut,token,f.providerFeeBaseUnits);
       notes.push('Panora shares this gross integration fee with Bitpont.');
     }else if(network==='tron'){
@@ -357,6 +374,7 @@ async function normalize(route,body,payload,amount,started){
       row(network==='eclipse'?'Orca':'SEGA',q.amountOut,q.minimumOut,a,inputFee);
     }
   }
+  expiresAt=limitExpiry(expiresAt,payload,d);
   check(rows.length&&expiresAt>Date.now());
   notes.push('Network and approval costs may be extra.');
   return {market:route.url,quantity:decimal(amount,a.decimals),expiresAt,rows,notes};
@@ -368,7 +386,7 @@ export async function quoteMarket(route,quantity,slippageBps,wallet,transport=fe
   const response=await transport(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',
     referrerPolicy:'same-origin',signal:AbortSignal.timeout(26000)});
-  if(!response.ok){
+  if(!response.ok||response.status===206){
     const err=Error('Quote unavailable. HTTP '+response.status);
     err.status=response.status;err.retryAfter=response.headers?.get('retry-after')??null;
     throw err;

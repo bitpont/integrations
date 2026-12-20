@@ -44,7 +44,6 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
 | Quantcept terminal | [Install the hosted MCP plugin or connect manually](quantcept/README.md) |
 | Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
-| Local MCP or Node.js functions | [Five offline tools and one live quote tool for stdio, OpenAI, Claude and Gemini](plugins/README.md) |
 | Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |
 
 Route availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
