@@ -14,7 +14,7 @@ Check for an existing Bitpont entry before adding one. Keep individual tool appr
 
 > Use `bitpont_searchTools` to find `bridgeQuote`, then use `bitpont_getTool` to inspect `bitpont_bridgeQuote`. Show the required inputs and scope, then stop before calling `bitpont_callTool`.
 
-Look for `quotes:read` and the `sourceChain` and `destinationChain` fields. Compare the response with the [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example). Requesting a quote is a separate action. Review the exact tool and arguments before approving it.
+Check that `scope` is `quotes:read` and that `inputSchema.required` includes `sourceChain` and `destinationChain`. The [browser example](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example) searches for up to five bridge tools. To inspect the exact schema, use [these two MCP requests](https://github.com/bitpont/bitpont/blob/main/docs/DEVELOPERS.md#inspect-bridge-tools-with-mcp). Requesting a quote is a separate action. Review the tool and arguments before approving it.
 
 Already using the six local tools? [Review the local setup before switching](plugins/README.md#local-adapter). If your client reads the example file directly, save a separate copy of your current settings before updating the checkout.
 
@@ -25,6 +25,8 @@ Already using the six local tools? [Review the local setup before switching](plu
 **Check the customer experience first.** Open [USDC → EURC on Arc](https://www.bitpont.com/swap/arc/usdc/eurc/) or [bridge ETH from Ethereum to BOB](https://www.bitpont.com/bridge/ethereum/eth/evm-60808/eth/). Enter the amount on Bitpont.com. Compare the minimum output, [fees](https://www.bitpont.com/fees/) and network before approving anything in your wallet. Market links carry the selected pair, so users can review fresh terms themselves.
 
 **Add a direct link to your site.** Choose the pair in the preview and verify its direction. In [Studio built from this checkout](PARTNERS.md#preview-widget-studio), select **Copy Bitpont link** and paste the HTML into your page. Visitors open the pair on Bitpont.com. Your page needs no scripts or relay.
+
+**Show Earn opportunities on your site.** [Configure the yield widget](https://www.bitpont.com/business/websites/) by choosing a network, theme and number of results. Select **Load live preview** to check the list, then **Copy embed code**. The widget shows public data. It cannot connect a wallet, accept a deposit or execute a trade.
 
 ## Choose an integration
 
