@@ -14,7 +14,9 @@ The [published v1.1.3 ZIP](https://github.com/bitpont/integrations/releases/tag/
 
 [Try Widget Studio on Bitpont.com](https://www.bitpont.com/developers/widgets/). Use the widget and relay from the same build.
 
-**Only need a link?** Open a market such as [USDC to WETH on Base](https://www.bitpont.com/swap/base/usdc/weth/) and copy its address. Visitors enter the amount on Bitpont, review current fees and sign in their wallet if they choose to proceed. No widget or relay is required.
+**Only need a link?** Open a market such as [USDC to WETH on Base](https://www.bitpont.com/swap/base/usdc/weth/) or [SOL on Solana to USDC on Base](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) and copy its address. Visitors enter the amount on Bitpont, review current fees and sign in their wallet if they choose to proceed. No widget or relay is required.
+
+When a live estimate expires in this build, the widget clears the amounts it quoted. Visitors can refresh the quote or open the same market on Bitpont. The link leaves out the amount and wallet address.
 
 If upgrading from 1.1.1, replace the widget and relay together. Restart any adapters and clear cached copies before requesting new [Ethereum bridge estimates](DATA.md).
 

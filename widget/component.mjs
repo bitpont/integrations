@@ -34,7 +34,7 @@ async function request(r,quantity,slippageBps,wallet,signal){
   const body={id:r.id,quantity,slippageBps,...(wallet?{wallet}:{})};
   const res=await transport(location.origin+'/bitpont/quote',{method:'POST',credentials:'omit',
     redirect:'error',referrerPolicy:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!res.ok)throw Object.assign(Error(),{retryAfter:res.headers.get('Retry-After'),status:res.status});
+  if(res.status!==200)throw Object.assign(Error(),{retryAfter:res.headers.get('Retry-After'),status:res.status});
   const data=await res.json();
   if(data.id!==r.id||data.quantity!==quantity||data.slippageBps!==slippageBps)throw Error();
   return data.view;
@@ -187,14 +187,24 @@ export class BitpontWidget extends HTMLElement {
       f('timer').textContent='Expired example';
       details.append(el('small','Recorded '+this.sample.stamp+'.'));
     }else{
+      const seq=this.seq;
       const tick=()=>{
+        if(seq!==this.seq||!this.isConnected)return;
         const left=Math.ceil((view.expiresAt-Date.now())/1000);
-        if(left<=0){this.reset();f('price').textContent='Refresh quote';f('cost').textContent='Quote expired';return;}
+        if(left<=0){
+          this.reset();
+          // Keep the catalogue pair available without carrying over the expired terms.
+          f('open').hidden=false;
+          f('price').textContent='Refresh quote';
+          f('cost').textContent='Quote expired. Review fresh terms on Bitpont.';
+          return;
+        }
         f('timer').textContent=left+'s';
       };
       f('price').hidden=true;f('open').hidden=false;
       details.append(el('small','Enter the amount again on Bitpont and check fresh terms before signing.'));
-      this.clock=setInterval(tick,500);tick();this.event('quote');
+      this.clock=setInterval(tick,500);tick();
+      if(seq===this.seq)this.event('quote');
     }
   }
   cooldown(){
