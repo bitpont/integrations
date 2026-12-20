@@ -1,0 +1,146 @@
+pageInfo:
+  title: Bitpont
+  description: Onchain markets and developer tools
+  footer: Bitpont  •  Built with Dashy
+  navLinks:
+  - title: Bitpont.com
+    path: https://www.bitpont.com/
+  - title: Service status
+    path: https://www.bitpont.com/status/
+  - title: Help
+    path: https://www.bitpont.com/help/
+appConfig:
+  theme: minimal-dark
+  iconSize: large
+  contentMaxWidth: 1280px
+  colCount: 3
+  webSearch:
+    disableWebSearch: true
+  disableUpdateChecks: true
+  disableSmartSort: true
+  enableServiceWorker: false
+  enableErrorReporting: false
+  enableFontAwesome: false
+  enableMaterialDesignIcons: false
+  customCss: |-
+    #dashy.view-home{--surface:#141f2b;--canvas:#0d1620;--accent:#88e4c6;background:var(--canvas);color:#eaf1f6}
+    #dashy.view-home :is(header,.home,footer) *{font-family:Inter,"Segoe UI",Arial,sans-serif}
+    #dashy.view-home header{position:relative;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;padding:46px max(5%,calc((100% - 1240px)/2)) 68px;min-height:188px;background:linear-gradient(90deg,#112a32 36%,transparent 68%),url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20830%20198%22%20fill%3D%22none%22%20stroke%3D%22%2388efce%22%20stroke-opacity%3D%22.23%22%20stroke-width%3D%22.92%22%3E%3Cpath%20d%3D%22M0%20240%20C150%20255%20260%20-55%20440%20102%20S750%20110%20830%20-100%22/%3E%3Cpath%20d%3D%22M0%20237%20C150%20247%20260%20-52%20440%20105%20S750%20104%20830%20-91%22/%3E%3Cpath%20d%3D%22M0%20234%20C150%20239%20260%20-49%20440%20108%20S750%2098%20830%20-82%22/%3E%3Cpath%20d%3D%22M0%20231%20C150%20231%20260%20-46%20440%20111%20S750%2092%20830%20-73%22/%3E%3Cpath%20d%3D%22M0%20228%20C150%20223%20260%20-43%20440%20114%20S750%2086%20830%20-64%22/%3E%3Cpath%20d%3D%22M0%20225%20C150%20215%20260%20-40%20440%20117%20S750%2080%20830%20-55%22/%3E%3Cpath%20d%3D%22M0%20222%20C150%20207%20260%20-37%20440%20120%20S750%2074%20830%20-46%22/%3E%3Cpath%20d%3D%22M0%20219%20C150%20199%20260%20-34%20440%20123%20S750%2068%20830%20-37%22/%3E%3Cpath%20d%3D%22M0%20216%20C150%20191%20260%20-31%20440%20126%20S750%2062%20830%20-28%22/%3E%3Cpath%20d%3D%22M0%20213%20C150%20183%20260%20-28%20440%20129%20S750%2056%20830%20-19%22/%3E%3Cpath%20d%3D%22M0%20210%20C150%20175%20260%20-25%20440%20132%20S750%2050%20830%20-10%22/%3E%3Cpath%20d%3D%22M0%20207%20C150%20167%20260%20-22%20440%20135%20S750%2044%20830%20-1%22/%3E%3Cpath%20d%3D%22M0%20204%20C150%20159%20260%20-19%20440%20138%20S750%2038%20830%208%22/%3E%3Cpath%20d%3D%22M0%20201%20C150%20151%20260%20-16%20440%20141%20S750%2032%20830%2017%22/%3E%3Cpath%20d%3D%22M0%20198%20C150%20143%20260%20-13%20440%20144%20S750%2026%20830%2026%22/%3E%3Cpath%20d%3D%22M0%20195%20C150%20135%20260%20-10%20440%20147%20S750%2020%20830%2035%22/%3E%3Cpath%20d%3D%22M0%20192%20C150%20127%20260%20-7%20440%20150%20S750%2014%20830%2044%22/%3E%3Cpath%20d%3D%22M0%20189%20C150%20119%20260%20-4%20440%20153%20S750%208%20830%2053%22/%3E%3Cpath%20d%3D%22M0%20186%20C150%20111%20260%20-1%20440%20156%20S750%202%20830%2062%22/%3E%3Cpath%20d%3D%22M0%20183%20C150%20103%20260%202%20440%20159%20S750%20-4%20830%2071%22/%3E%3Cpath%20d%3D%22M0%20180%20C150%2095%20260%205%20440%20162%20S750%20-10%20830%2080%22/%3E%3Cpath%20d%3D%22M0%20177%20C150%2087%20260%208%20440%20165%20S750%20-16%20830%2089%22/%3E%3Cpath%20d%3D%22M0%20174%20C150%2079%20260%2011%20440%20168%20S750%20-22%20830%2098%22/%3E%3Cpath%20d%3D%22M0%20171%20C150%2071%20260%2014%20440%20171%20S750%20-28%20830%20107%22/%3E%3Cpath%20d%3D%22M0%20168%20C150%2063%20260%2017%20440%20174%20S750%20-34%20830%20116%22/%3E%3C/svg%3E") center right/auto 100% no-repeat,linear-gradient(115deg,#112a32,#123c42);border-bottom:1px solid #26424a}
+    #dashy header a.page-titles{padding:0;margin:0;gap:21px;align-items:center}
+    #dashy header a.page-titles:before{content:'';flex-shrink:0;display:block;width:60px;height:60px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2213%22%20fill%3D%22%2380e5c3%22/%3E%3Cpath%20d%3D%22M13%2010v28h13c8%200%2012-10%205-15%204-5%200-13-7-13h-3v7h3a3%203%200%200%201%200%206h-4v-6h-7m7%2012h6a2%202%200%200%201%200%204h-6z%22%20fill%3D%22%23102a30%22/%3E%3C/svg%3E") center/contain no-repeat}
+    #dashy header .page-titles h1{font-size:38px;font-weight:720;letter-spacing:-1.6px;line-height:1.04;color:#edf8f7;text-shadow:none}
+    #dashy header .page-titles .subtitle{display:block;font-size:15px;line-height:22px;letter-spacing:.1px;font-style:normal;color:#a8c4cc;margin-top:6px;opacity:1}
+    #dashy header #nav{display:flex;align-items:center;gap:8px;background:transparent}
+    #dashy header #nav a.nav-item{padding:10px 15px;border-radius:20px;letter-spacing:0;font-size:14px;font-weight:540;line-height:18px;color:#dcf6ef;background:#102d35;border:1px solid #426067;margin:0}
+    #dashy header #nav a.nav-item:first-child{color:#0d302a;background:#88e4c6;border-color:#88e4c6;font-weight:650}
+    #dashy header #nav a.nav-item:hover{background:#e2fff7;color:#0f3234}
+    #dashy .home{width:90%;max-width:1240px;margin:0 auto}
+    #dashy.view-home .settings-outer{position:relative;box-sizing:border-box;background:#192934;border:1px solid #39515c;border-radius:16px;margin:-28px 0 34px;padding:5px 12px 5px 20px;min-height:57px;z-index:4;box-shadow:0 6px 21px #08161e36;align-items:center}
+    #dashy .settings-outer form{margin:0;display:flex;align-items:center;padding:0;gap:0;flex:1}
+    #dashy .settings-outer form label{display:flex;align-items:center;font-size:15px;gap:12px;color:#e3eef1;padding:0 17px 0 0;border-right:1px solid #3e525d;line-height:19px;font-weight:600}
+    #dashy .settings-outer form label:before{content:'';width:19px;height:19px;display:block;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%239eb6c5%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%203a7%207%200%201%201%200%2014a7%207%200%201%201%200-14M15%2015l6%206%22/%3E%3C/svg%3E") center/contain no-repeat}
+    #dashy .settings-outer .search-wrap{width:100%;margin:0;padding:0}
+    #dashy .settings-outer input#filter-tiles{background:none;border:0;outline-color:#80e5c3;font-size:15px;line-height:1.4;padding:8px 16px;color:#edf5f9;width:100%;box-sizing:border-box;box-shadow:none}
+    #dashy .settings-outer input#filter-tiles::placeholder{color:#98afbd;opacity:1}
+    #dashy .settings-outer .options-trigger{background:#233947;border:none;color:#b1c7d2;border-radius:10px;padding:7px;width:34px;height:34px}
+    #dashy .item-group-container.orientation-auto{box-sizing:border-box;width:100%;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding:0;align-items:start}
+    #dashy .collapsable{margin:0;padding:0;box-shadow:none;border:0;background:transparent;overflow:visible}
+    #dashy .section-header{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 2px 15px;margin:0;background:none;color:var(--accent)}
+    #dashy .section-header h3{line-height:1.3;font-size:22px;font-weight:630;letter-spacing:-.55px;color:var(--accent);margin:0;padding:0}
+    #dashy .section-header .header-action{color:#9bb4c1;opacity:.72}
+    #dashy .content-inner{margin:0;padding:0}
+    #dashy .item-group-grid{display:grid;gap:13px;width:100%;margin:0;padding:0;box-sizing:border-box}
+    #dashy .item-wrapper.wrap-size-large{box-sizing:border-box;padding:0;margin:0;width:100%;height:auto;max-width:none;min-width:0}
+    #dashy .item-wrapper a.item.size-large{display:flex;box-sizing:border-box;align-items:center;justify-content:flex-start;gap:15px;padding:18px;min-height:99px;width:100%;height:auto;margin:0;max-width:none;border-radius:17px;border:1px solid #253643;background:var(--surface);transition:background .18s ease,border-color .18s ease;box-shadow:none;text-decoration:none}
+    #dashy .item-wrapper a.item.size-large:hover,#dashy .item-wrapper a.item.size-large:focus-visible{background:#20323f;border-color:var(--accent);transform:none}
+    #dashy .item-wrapper a.item.size-large:before{content:'';display:block;position:static;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background-color:color-mix(in srgb,var(--accent) 10%,var(--surface));background-position:center;background-repeat:no-repeat;background-size:25px;opacity:1}
+    #dashy .item-wrapper a.item .tile-title{margin:0;padding:0;text-align:left;overflow:visible;display:flex;flex-direction:column;justify-content:center;gap:6px;flex:1;min-width:0}
+    #dashy .item-wrapper a.item .tile-title .text{padding:0;margin:0;line-height:22px;font-size:17px;font-weight:650;letter-spacing:-.3px;color:#edf5f9;white-space:normal}
+    #dashy .item-wrapper a.item p.description{padding:0;margin:0;font-size:14px;letter-spacing:0;line-height:19px;color:#a0b6c4;font-weight:430;white-space:normal;overflow:visible;opacity:1}
+    #dashy .item-wrapper a.item .opening-method-icon,#dashy .item-wrapper a.item .item-url{display:none}
+    #dashy .item-wrapper a.item.size-large:after{content:'↗';position:static;display:block;margin-left:auto;line-height:20px;font-size:18px;color:#718d9e;opacity:1}
+    #dashy footer{background:none;color:#89a5b2;letter-spacing:.2px;font:14px Inter,"Segoe UI",Arial,sans-serif;margin:24px auto 16px}
+    @media(max-width:1100px){#dashy .item-group-container.orientation-auto{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){#dashy .item-group-container.orientation-auto{grid-template-columns:1fr}#dashy.view-home header{align-items:flex-start;flex-direction:column;gap:24px;padding-top:30px;padding-bottom:50px}#dashy header .page-titles h1{font-size:30px}#dashy header .page-titles .subtitle{font-size:13px;line-height:1.3}#dashy header a.page-titles:before{width:46px;height:46px}#dashy header #nav a.nav-item{padding:8px 11px;font-size:13px}#dashy .item-wrapper a.item.size-large{padding:16px;gap:13px}}
+    #dashy.view-home .home{background:transparent;min-height:auto}
+    #dashy.view-home{min-height:100vh;display:flex;flex-direction:column}
+    #dashy.view-home .settings-outer form,#dashy.view-home .settings-outer .search-wrap,#dashy.view-home .settings-outer .options-outer{background:none;box-shadow:none}
+    #dashy.view-home .settings-outer form{max-width:none;width:auto}
+    #dashy.view-home .settings-outer .options-outer{flex:0 0 auto}
+    #dashy.view-home .item-wrapper a.item.size-large{flex-direction:row}
+    #dashy.view-home .item-wrapper a.item.size-large .tile-title{min-height:auto;height:auto}
+    #dashy.view-home footer{margin-top:auto;padding:28px 0}
+    @media(max-width:760px){#dashy.view-home header a.page-titles{flex-direction:row;align-items:center;text-align:left;gap:14px;width:auto;max-width:85%}#dashy.view-home header .page-titles .text{text-align:left}#dashy.view-home .settings-outer{flex-direction:row;flex-wrap:nowrap;align-items:center;padding:6px 10px 6px 13px}#dashy.view-home .settings-outer form{min-width:0}#dashy.view-home .settings-outer form label{font-size:0;gap:0;padding:0 10px 0 0}#dashy.view-home .settings-outer .search-wrap{min-width:0;flex:1}#dashy.view-home .settings-outer input#filter-tiles{padding-left:12px;width:100%;min-width:0}#dashy.view-home .item-wrapper a.item.size-large .tile-title{overflow:visible;white-space:normal}}
+
+    #section-outer-home-swap---bridge{ --accent:#88e4c6; }
+    #section-outer-home-earn-markets{ --accent:#fac98e; }
+    #section-outer-home-agent-tools{ --accent:#b9acff; }
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/swap/sol/usdc/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2388e4c6%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%207h17l-4-4M21%2017H4l4%204M20%207l-4%204M4%2017l4-4%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/swap/markets/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2388e4c6%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2017V9M4%205V3M4%2021v-2M3%209h2v8H3ZM11%2015v6M11%202v3M9%205h4v10H9ZM20%2016v5M20%205v4M18%209h4v7h-4Z%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/bridge/routes/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2388e4c6%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012h20M6%204v16M18%204v16M2%209l4-4q6%208%2012%200l4%204M6%2018q6-10%2012%200%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2388e4c6%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202a10%2010%200%201%200%200%2020a10%2010%200%201%200%200-20M15%209q-.6-1.6-3-1.6q-3%20.1-3%202.4q0%201.8%203%202.2q3%20.5%203%202.4q0%202.2-3%202.2q-2.5%200-3.1-1.6M12%205.5V7M12%2017v1.5%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/earn/explore/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23fac98e%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2018l7-7%204%204%207-9M14%206h7v7%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/earn/base/aave/usdc/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23fac98e%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012a10%2010%200%201%201%200%20.1M2%2012h12%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/earn/ethereum/aave/usdc/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23fac98e%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202l7%2010-7%204-7-4ZM12%202v14M5%2015l7%207%207-7%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/earn/ethereum/borrow/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23fac98e%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%209l10-6%2010%206H2ZM5%2012v6M12%2012v6M19%2012v6M3%2021h18%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23b9acff%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%205L4%2010l5%205M15%209l5%205-5%205M3%2016l2%202M19%206l2%202M10%2020l5-16%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/developers/api-reference/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23b9acff%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%204H5v5q0%203-3%203q3%200%203%203v5h2M17%204h2v5q0%203%203%203q-3%200-3%203v5h-2M10%2010l4%204M10%2014l4-4%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/developers/free-access/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23b9acff%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2018a10%2010%200%201%201%2018%200ZM12%2014l5-5M10%2014a2%202%200%201%200%204%200a2%202%200%201%200-4%200M5%2013h1M12%206v1M18%2013h1%22/%3E%3C/svg%3E");}
+    #dashy .item-wrapper a.item[href="https://www.bitpont.com/help/ai-agents/validate-agent-workflows/"]:before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23b9acff%22%20stroke-width%3D%221.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202l8%203v6q0%207-8%2011q-8-4-8-11V5ZM8%2012l3%203%205-6%22/%3E%3C/svg%3E");}
+  hideComponents:
+    hideSettings: true
+sections:
+- name: Swap & bridge
+  displayData:
+    sectionLayout: grid
+    itemCountX: 1
+    itemSize: large
+  items:
+  - title: SOL → USDC
+    description: Check the Solana pair
+    url: https://www.bitpont.com/swap/sol/usdc/
+  - title: Spot markets
+    description: Browse Solana trading pairs
+    url: https://www.bitpont.com/swap/markets/
+  - title: Bridge routes
+    description: Find a token by address
+    url: https://www.bitpont.com/bridge/routes/
+  - title: USDC → Base
+    description: Bridge from Ethereum
+    url: https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/
+- name: Earn markets
+  displayData:
+    sectionLayout: grid
+    itemCountX: 1
+    itemSize: large
+  items:
+  - title: Yield explorer
+    description: Separate base rates and rewards
+    url: https://www.bitpont.com/earn/explore/
+  - title: USDC on Base
+    description: Check the Aave reserve
+    url: https://www.bitpont.com/earn/base/aave/usdc/
+  - title: USDC on Ethereum
+    description: Compare the same asset on Aave
+    url: https://www.bitpont.com/earn/ethereum/aave/usdc/
+  - title: Borrowing
+    description: View Ethereum collateral markets
+    url: https://www.bitpont.com/earn/ethereum/borrow/
+- name: Agent tools
+  displayData:
+    sectionLayout: grid
+    itemCountX: 1
+    itemSize: large
+  items:
+  - title: Hosted MCP
+    description: Connect and discover tools
+    url: https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/
+  - title: REST API
+    description: Look up inputs and responses
+    url: https://www.bitpont.com/developers/api-reference/
+  - title: Access limits
+    description: Review keyless request limits
+    url: https://www.bitpont.com/developers/free-access/
+  - title: Workflow checks
+    description: Validate steps before execution
+    url: https://www.bitpont.com/help/ai-agents/validate-agent-workflows/
