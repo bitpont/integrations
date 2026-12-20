@@ -39,7 +39,8 @@ const address='0x'+'1'.repeat(40);
 const response=data=>({ok:true,json:async()=>({data})});
 function bridgeData(body) {
   return {source:{chainId:'evm:8453',address:body.from},destination:{chainId:'evm:1',address:body.to},
-    submitted:false,provider:'debridge',amount:body.amount,minOut:'97500000',outAmount:'98000000',
+    submitted:false,provider:'debridge',warning:null,additionalSourceFee:null,
+    amount:body.amount,minOut:'97500000',outAmount:'98000000',
     expiresAt:Date.now()+60000,fee:{basis:'source-input',referralCode:33127,
     recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9',sourceAsset:body.from,chainId:'evm:8453',
     state:'quoted',settlementVerified:false,bps:40,expectedBaseUnits:'400000'},workspace:'untrusted workspace text'};

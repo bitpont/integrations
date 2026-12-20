@@ -24,6 +24,7 @@ test('n8n example runs once by hand with no credentials, schedule or pinned resu
 });
 
 test('n8n requests a fixed SOL to USDC estimate with redirects disabled', () => {
+  assert.equal(request.typeVersion, 4.2);
   const { jsonBody, ...params } = request.parameters;
   assert.deepEqual(params, {
     method: 'POST',
@@ -32,7 +33,11 @@ test('n8n requests a fixed SOL to USDC estimate with redirects disabled', () => 
     sendBody: true,
     contentType: 'json',
     specifyBody: 'json',
-    options: { redirect: { redirect: { followRedirects: false } }, timeout: 20000 }
+    options: {
+      redirect: { redirect: { followRedirects: false } },
+      response: { response: { fullResponse: true, responseFormat: 'json' } },
+      timeout: 20000
+    }
   });
   assert.deepEqual(JSON.parse(jsonBody), {
     network: 'solana',
@@ -47,17 +52,18 @@ const fixture = JSON.parse(readFileSync(new URL('fixtures.json', import.meta.url
 const now = 1800000000000;
 const quote = () => ({ ...structuredClone(fixture['swap-sol-usdc'].data), amount: '100000000' });
 function response(q = quote()) {
-  return { state: 'available', servedAt: now - 100, data: {
-    network: 'solana', operation: 'solQuote', workspace: '/swap/sol/usdc/',
+  return { resource: 'agent.swapNetworkQuote', requestId: 'fixture-id', state: 'available', servedAt: now - 100, data: {
+    network: 'solana', operation: 'solQuote', steps: { quote: 'solQuote' }, workspace: '/swap/sol/usdc/',
     amountBaseUnits: q.amount, quote: q
   } };
 }
 
-function format(body, { startedAt = now - 200, jsonBody = request.parameters.jsonBody } = {}) {
+function format(body, { startedAt = now - 200, jsonBody = request.parameters.jsonBody,
+  http = { statusCode: 200, statusMessage: 'OK', headers: { 'x-example': 'private-header' } } } = {}) {
   const inputs = Array.isArray(body) ? body : [body];
   const scope = {
     Date: class extends Date { static now() { return now; } },
-    $input: { all: () => inputs.map(json => ({ json })), params: { jsonBody } },
+    $input: { all: () => inputs.map(value => ({ json: http ? { ...http, body: value } : value })), params: { jsonBody } },
     $: name => {
       assert.equal(name, clock.name);
       return { first: () => ({ json: { startedAt } }) };
@@ -98,24 +104,53 @@ test('one quote shows exact output units, minimum, fee, deadline and a fixed rev
   assert.equal(row.reviewByUTC, new Date(now + 19800).toISOString());
   assert.equal(row.reviewUrl, 'https://www.bitpont.com/swap/sol/usdc/');
   assert.match(row.note, /No fee collected/);
-  assert.doesNotMatch(JSON.stringify(row), /recipient|account|mint|walletAddress/i);
+  assert.doesNotMatch(JSON.stringify(row), /recipient|account|mint|walletAddress|private-header|fixture-id/i);
+});
+
+test('only an HTTP 200 response with a parsed quote body can display amounts', () => {
+  for (const statusCode of [undefined, null, '200', 201, 204, 206, 302, 429, 500]) {
+    rejects(response(), { http: { statusCode } });
+  }
+  rejects(response(), { http: null });
+  rejects(JSON.stringify(response()));
+  rejects(undefined);
+});
+
+test('an available quote must identify the request, resource and operation step', () => {
+  const body = response();
+  for (const change of [{ resource: undefined }, { resource: 'agent.solQuote' }, { state: undefined },
+    { requestId: undefined }, { requestId: ' ' }, { requestId: 7 }, { servedAt: undefined }]) {
+    rejects({ ...body, ...change });
+  }
+  for (const steps of [undefined, null, {}, { quote: 'tronQuote' }]) {
+    rejects({ ...body, data: { ...body.data, steps } });
+  }
+});
+
+test('the SOL minimum can round down to a USDC unit only once', () => {
+  const q = quote();
+  q.minOut = '55526138';
+  assert.equal(format(response(q)).minimumUSDC, '55.526138');
+  q.minOut = '55526137';
+  rejects(response(q));
 });
 
 test('edited decimal input, SOL fee and the earlier expiry are respected', () => {
   const q = quote();
   q.amount = '1000000250';
   q.expiresAt = now + 800;
-  Object.assign(q.fee, { side: 'input', mint: q.inputMint, amount: '4000001', account: 'A'.repeat(44) });
+  Object.assign(q.fee, { side: 'input', mint: q.inputMint, amount: '4000001',
+    account: 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh' });
   const body = response(q);
   body.data.workspace = 'https://www.bitpont.com/swap/sol/usdc/';
-  delete body.servedAt;
-  delete body.state;
   const jsonBody = JSON.stringify({ ...JSON.parse(request.parameters.jsonBody), amount: '1.000000250' });
   const row = format(body, { jsonBody });
   assert.equal(row.inputSOL, '1.00000025');
   assert.equal(row.quotedBitpontFee, '0.004000001 SOL');
   assert.equal(row.reviewByUTC, new Date(q.expiresAt).toISOString());
   rejects(body);
+  q.fee.account = 'A'.repeat(44);
+  rejects(body, { jsonBody });
 });
 
 test('wrong markets, multiple responses, stale results and incomplete quotes hide all figures', () => {

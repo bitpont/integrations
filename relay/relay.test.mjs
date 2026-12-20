@@ -35,7 +35,7 @@ async function fixture(t, transport=bad, studio=false) {
 function example(input) {
   const {amount,sourceChain,destinationChain,from,to,slippageBps} = JSON.parse(input.body);
   return Response.json({data:{
-    provider:'debridge',submitted:false,amount,slippageBps,
+    provider:'debridge',submitted:false,warning:null,additionalSourceFee:null,amount,slippageBps,
     source:{chainId:sourceChain,address:from,decimals:6},
     destination:{chainId:destinationChain,address:to,decimals:6},
     minOut:'97500000',outAmount:'98000000',expiresAt:Date.now()+60_000,

@@ -66,7 +66,8 @@ test('only allowlisted markets and valid EVM wallet forms',()=>{
 test('a bridge quote is an estimate, no workspace or order creation headers are sent',async()=>{
   const q=makeQuote(bridge,'100',50);
   const data={source:{chainId:'evm:8453',address:q.body.from},destination:{chainId:'evm:1',address:q.body.to},
-    submitted:false,provider:'debridge',amount:'100000000',minOut:'97500000',outAmount:'98000000',
+    submitted:false,provider:'debridge',warning:null,additionalSourceFee:null,
+    amount:'100000000',minOut:'97500000',outAmount:'98000000',
     expiresAt:Date.now()+60000,fee:{basis:'source-input',referralCode:33127,
     recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9',sourceAsset:q.body.from,chainId:'evm:8453',state:'quoted',settlementVerified:false,
     bps:40,expectedBaseUnits:'400000'},workspace:'dummy'};

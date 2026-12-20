@@ -1,6 +1,6 @@
 import {makeQuote,routes} from './routes.mjs';
 import {describeQuote} from './display.mjs';
-import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry,limitExpiry} from './market-quote.mjs';
+import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry,limitExpiry,checkBridgeDisclosures} from './market-quote.mjs';
 
 function agrees(asset, token,strict=true){
   return asset.chain===token?.chainId && typeof token.address==='string' &&
@@ -33,6 +33,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
   check(d.amount===body.amount && (d.slippageBps===undefined || d.slippageBps===slippageBps));
   let quote={market,amount:d.amount,expiresAt:d.expiresAt};
   if(route.kind==='bridge'){
+    checkBridgeDisclosures(d);
     check(d.provider==='debridge' && agrees(route.from,d.source,false) && agrees(route.to,d.destination,false) &&
       d.submitted===false && (!d.reviewUrl || d.reviewUrl===new URL(market).pathname));
     Object.assign(quote,{provider:d.provider,outAmount:d.outAmount,minOut:d.minOut,warning:!!d.warning,
@@ -41,7 +42,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
   }else if(route.from.network==='solana'){
     check(d.inputMint===body.inputMint && d.outputMint===body.outputMint && d.slippageBps===slippageBps &&
       d.feeReady===true && d.submitted===false);
-    checkSwapMinimum(d.outAmount,d.minOut,slippageBps);
+    checkSwapMinimum(d.outAmount,d.minOut,slippageBps,route.from.network);
     checkJupiterFee(d.fee,d.outAmount,String(BigInt(d.amount)*40n/10000n));
     const expiry=jupiterExpiry(started,servedAt,d.expiresAt);
     Object.assign(quote,{provider:'jupiter',expiresAt:expiry,outAmount:d.outAmount,minOut:d.minOut,
@@ -52,7 +53,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
         typeof d.wallet==='string' && d.wallet.toLowerCase()===body.wallet.toLowerCase());
     for(const item of d.routes){
       safeState(item);
-      checkSwapMinimum(item.amountOut,item.minOut,slippageBps);
+      checkSwapMinimum(item.amountOut,item.minOut,slippageBps,route.from.network);
     }
     quote.routes=d.routes.map(item=>pick(item,
       'provider amountOut minOut feeBps expectedFeeBaseUnits feeRecipient gasExceedsInput'+

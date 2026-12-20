@@ -3,6 +3,11 @@ const evmFee='0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677';
 const bridgeFee='0x780f073c511c72fd49ead763f75e89a68b3075d9';
 const solBridge='CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A';
 const solSwap='Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H';
+// Treasury associated token accounts for wrapped SOL and USDC on Solana mainnet.
+export function jupiterCollector(mint){
+  if(mint==='So11111111111111111111111111111111111111112')return 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
+  if(mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')return '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
+}
 const labels=new Map([['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
 const units=n=>typeof n==='string' && /^[1-9][0-9]{0,77}$/.test(n);
@@ -46,10 +51,10 @@ export function describeQuote(route,q,now=Date.now()){
     if(q.warning)result.notes.push('The provider flagged this route. Read the warning on Bitpont before continuing.');
   }else if(a.network==='solana'){
     requireValue(f?.recipient===solSwap && f.collectionAccountState==='ready' && f.bps===40 && f.feeBps===40 &&
-      f.account==='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA' && units(f.amount) &&
+      typeof f.account==='string' && f.account===jupiterCollector(f.mint) && units(f.amount) &&
       (f.side==='input' || f.side==='output'));
     const token=f.side==='input'?a:b;
-    requireValue(f.mint===token.address && token.symbol==='USDC' && (f.side!=='input'||f.amount===expected));
+    requireValue(f.mint===token.address && (f.side!=='input'||f.amount===expected));
     result.rows.push(row('Jupiter',q.outAmount,q.minOut,b,40,f.amount,token));
     result.notes.push('Indicative only. Refresh on Bitpont.');
   }else{

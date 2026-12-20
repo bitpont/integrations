@@ -1,5 +1,5 @@
 // Public estimates only. The caller resolves the pair against Bitpont's catalogue first.
-import {isLifiInputFee} from './display.mjs';
+import {isLifiInputFee,jupiterCollector} from './display.mjs';
 const origin='https://www.bitpont.com';
 const evm=/^evm:[1-9]\d{0,9}$/;
 const addr=/^0x[\da-fA-F]{40}$/;
@@ -116,11 +116,17 @@ export function safeState(d){
     !['degraded','partial','stale','expired','unavailable','error','pending'].some(s=>s===d.freshness||s===d.status)&&
     (d.state===undefined||d.state==='available'));
 }
-// The fee on gross output can move the rounded minimum by one base unit.
-export function checkSwapMinimum(out,min,slippageBps){
+export function checkSwapMinimum(out,min,slippageBps,network){
   const minimum=uint(min),output=uint(out);
-  check(minimum<=output&&minimum+1n>=output*BigInt(10000-slippageBps)/10000n,
+  // Jupiter rounds down once. Other venues can round a gross-output fee separately.
+  const tolerance=network==='solana'?0n:1n;
+  check(minimum<=output&&minimum+tolerance>=output*BigInt(10000-slippageBps)/10000n,
     'The quoted minimum is outside the requested slippage limit.');
+}
+// The hosted bridge quote requires both fields, even when their value is null.
+export function checkBridgeDisclosures({warning,additionalSourceFee}){
+  check(warning===null||typeof warning==='string');
+  check(additionalSourceFee===null||(additionalSourceFee&&typeof additionalSourceFee==='object'&&!Array.isArray(additionalSourceFee)));
 }
 // A wrapper may shorten a quote, but it cannot supply a missing venue deadline.
 export function limitExpiry(expiresAt,...layers){
@@ -226,7 +232,7 @@ export function checkMarketView(view,route,quantity,slippageBps){
     names.add(row.name);
     const output=displayUnits(row.output,route.to.decimals);
     const minimum=displayUnits(row.minimum,route.to.decimals);
-    if(route.kind==='swap')checkSwapMinimum(String(output),String(minimum),slippageBps);
+    if(route.kind==='swap')checkSwapMinimum(String(output),String(minimum),slippageBps,route.from.network);
     else check(route.kind==='bridge'&&minimum<=output);
     checkDisplayFee(route,quantity,row,output,inputFee,index,view.rows.length);
   }
@@ -259,7 +265,7 @@ async function normalize(route,body,payload,amount,started){
   }
   function row(name,out,min,feeToken,cost,bps=40){
     check(name&&[0,40].includes(bps));
-    if(route.kind==='swap')checkSwapMinimum(out,min,body.slippageBps);
+    if(route.kind==='swap')checkSwapMinimum(out,min,body.slippageBps,network);
     else check(uint(min)<=uint(out));
     check(bps?uint(cost)>0n:cost==='0');
     rows.push({name,output:decimal(out,b.decimals),minimum:decimal(min,b.decimals),symbol:b.symbol,
@@ -267,6 +273,7 @@ async function normalize(route,body,payload,amount,started){
   }
   if(route.kind==='bridge'){
     expiry(q.expiresAt);
+    checkBridgeDisclosures(q);
     check(q.provider==='debridge'&&q.submitted===false&&q.amount===amount&&
       (q.reviewUrl==null||matchesPath(q.reviewUrl)));
     identity(a,q.source,true);identity(b,q.destination,true);
@@ -340,8 +347,8 @@ async function normalize(route,body,payload,amount,started){
       f.feeBps===40&&f.bps===40&&typeof f.account==='string'&&mint.test(f.account)&&['input','output'].includes(f.side));
     const token=f.side==='input'?a:b;
     check(f.mint===token.address);
-    if(f.mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')
-      check(f.account==='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA');
+    const collector=jupiterCollector(f.mint);
+    if(collector)check(f.account===collector);
     checkJupiterFee(f,q.outAmount,inputFee);
     expiry(jupiterExpiry(started,payload.servedAt,q.expiresAt));
     row('Jupiter',q.outAmount,q.minOut,token,f.amount);

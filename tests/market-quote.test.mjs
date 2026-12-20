@@ -108,6 +108,7 @@ test('Ethereum bTSLA, bMSTR and bNVDA use the same exact units for swaps and bri
     const stale={...incoming,to:{...incoming.to,decimals:0}};
     assert.throws(()=>quoteInput(stale,'1',50),/precision mismatch/);
     const q={provider:'debridge',source:asset(incoming.from),destination:asset(incoming.to),submitted:false,
+      warning:null,additionalSourceFee:null,
       amount:'1000000',outAmount:'500000000000000001',minOut:'500000000000000000',expiresAt:future(),
       fee:{bps:40,recipient:'0x780f073c511C72fd49ead763F75e89a68B3075D9',chainId:incoming.from.chain,
         referralCode:33127,state:'quoted',expectedBaseUnits:'4000',sourceAsset:incoming.from.address,
@@ -136,6 +137,9 @@ test('deBridge preserves the source fee, additional network fee, canonical marke
   checkMarketView(view,bridge,'100',50);
   assert.equal(view.rows[0].fee,'0.4 USDC');
   assert.match(view.notes.join(' '),/0.001 ETH/);assert.doesNotMatch(view.notes.join(' '),/untrusted/);
+  for(const change of [{warning:undefined},{warning:false},{additionalSourceFee:undefined},{additionalSourceFee:[]}])
+    await assert.rejects(quoteMarket(bridge,'100',50,null,stub({data:{...q,...change}})));
+  await quoteMarket(bridge,'100',50,null,stub({data:{...q,warning:null,additionalSourceFee:null}}));
   q.destination.chainId=q.source.chainId;await assert.rejects(quoteMarket(bridge,'100',50,null,stub({data:q})));
 });
 test('deBridge extra costs use the source network’s native symbol and precision',async()=>{
@@ -147,7 +151,7 @@ test('deBridge extra costs use the source network’s native symbol and precisio
     [await resolveMarket('b~evm-81224~0xd996633a415985dbd7d6d12f4a4343e31f5037cf~base~'+bridge.from.address),'GAS',18,true]
   ]){
     const a=route.from,amount=10n**BigInt(a.decimals);
-    const q={provider:'debridge',source:asset(a),destination:asset(route.to),submitted:false,
+    const q={provider:'debridge',source:asset(a),destination:asset(route.to),submitted:false,warning:null,
       amount:String(amount),outAmount:'990000',minOut:'980000',expiresAt:future(),
       fee:{bps:40,recipient:a.network==='solana'?'CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A':
         '0x780f073c511C72fd49ead763F75e89a68B3075D9',chainId:a.chain,
@@ -191,6 +195,40 @@ test('Jupiter validates a mint-specific collector and enforces a short refresh w
   await assert.rejects(quoteMarket(solana,'1',50,null,async()=>Response.json(data,{status:206})));
   q.feeReady=false;await assert.rejects(quoteMarket(solana,'1',50,null,stub(data)));
 });
+test('Jupiter rounds a fractional minimum down once at the requested slippage',async()=>{
+  const route=routes.find(r=>r.id==='swap-usdc-sol');
+  const q={inputMint:route.from.address,outputMint:route.to.address,amount:'1000000',
+    outAmount:'20000001',minOut:'19750000',slippageBps:125,submitted:false,feeReady:true,
+    fee:{bps:40,feeBps:40,side:'input',amount:'4000',amountSource:'provider',mint:route.from.address,
+      recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',account:'3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
+      collectionAccountState:'ready'}};
+  const read=()=>quoteMarket(route,'1',125,null,stub(wrapped(route,q,'solQuote',q.amount)));
+  assert.equal((await read()).rows[0].minimum,'0.01975');
+  q.minOut='19749999';
+  await assert.rejects(read(),/slippage/);
+});
+test('Jupiter checks the wrapped SOL collector on output without restricting other mints',async()=>{
+  const route=routes.find(r=>r.id==='swap-usdc-sol');
+  const q={inputMint:route.from.address,outputMint:route.to.address,amount:'1000000',
+    outAmount:'24900000',minOut:'24800000',slippageBps:50,submitted:false,feeReady:true,
+    fee:{bps:40,feeBps:40,side:'output',amount:'100000',amountSource:'provider',mint:route.to.address,
+      recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',account:'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh',
+      collectionAccountState:'ready'}};
+  const read=r=>quoteMarket(r,'1',50,null,stub(wrapped(r,q,'solQuote',q.amount)));
+  assert.equal((await read(route)).rows[0].fee,'0.0001 SOL');
+  q.fee.account='3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
+  await assert.rejects(read(route));
+  const other=swap('solana','solana:mainnet',['USDC',q.inputMint,6],['TEST','A'.repeat(44),9]);
+  q.fee.account='B'.repeat(44);
+  q.outputMint=q.fee.mint=other.to.address;
+  assert.equal((await read(other)).rows[0].fee,'0.0001 TEST');
+});
+test('the widget rejects a relayed Jupiter minimum one base unit below the floor',()=>{
+  const verify=minimum=>checkMarketView({market:solana.url,quantity:'1',expiresAt:Date.now()+15000,notes:[],
+    rows:[{name:'Jupiter',output:'39.84',minimum,symbol:'USDC',rate:'0.40%',fee:'0.16 USDC'}]},solana,'1',50);
+  verify('39.6408');
+  assert.throws(()=>verify('39.640799'),/slippage/);
+});
 test('a relay cannot extend a Jupiter swap to the general five-minute window',()=>{
   const view={market:solana.url,quantity:'1',expiresAt:Date.now()+20000,notes:[],
     rows:[{name:'Jupiter',output:'39.84',minimum:'39.6408',symbol:'USDC',rate:'0.40%',fee:'0.16 USDC'}]};
@@ -221,6 +259,12 @@ test('TRON fees are deducted from gross proceeds',async()=>{
   const view=await quoteMarket(r,'100',50,null,stub(data));
   checkMarketView(view,r,'100',50);
   assert.equal(view.rows[0].fee,'0.112529 USDT');
+  // Keep the existing SunSwap allowance for rounding a fee on gross output.
+  q.minimumOut='27879714';
+  checkMarketView(await quoteMarket(r,'100',50,null,stub(data)),r,'100',50);
+  q.minimumOut='27879713';
+  await assert.rejects(quoteMarket(r,'100',50,null,stub(data)),/slippage/);
+  q.minimumOut='27879716';
   q.grossAmountOut='1';await assert.rejects(quoteMarket(r,'100',50,null,stub(data)));
 });
 test('Eclipse and Sonic SVM enforce chain and net input',async()=>{

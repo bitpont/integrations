@@ -36,6 +36,12 @@ test('bridge source fee and interface fee are distinct',async()=>{
  assert.match(t,/0.001 ETH/);assert.match(t,/0.4 USDC/);
  assert.equal(t.includes('0x'),false);
 });
+test('bridge shortcuts distinguish missing disclosures from explicit nulls',async()=>{
+ const q=await ask(bridge,d=>d.additionalSourceFee=null);
+ assert.equal(q.warning,false);assert.equal(q.additionalSourceFee,null);
+ for(const change of [d=>delete d.warning,d=>d.warning=false,d=>delete d.additionalSourceFee,
+   d=>d.additionalSourceFee=[]])await assert.rejects(ask(bridge,change));
+});
 test('bridge rejects substituted assets, amounts, destination URLs and unsupported extra fees',async()=>{
  for(const change of [
    d=>d.destination.decimals=18,d=>d.fee.expectedBaseUnits='400001',d=>d.fee.recipient=d.destination.address,
@@ -58,6 +64,14 @@ test('Solana fee recipient, exact account, readiness and actual mint are checked
    d=>d.fee.mint=d.inputMint,d=>d.fee.collectionAccountState='unknown',(d,j)=>j.servedAt-=30000])
    await assert.rejects(ask(sol,change));
 });
+test('a Jupiter shortcut accepts the wrapped SOL account only for SOL fees',async()=>{
+ const account='B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
+ const input=d=>Object.assign(d.fee,{mint:d.inputMint,side:'input',amount:'4000000',account});
+ const q=await ask(sol,input);
+ assert.equal(describeQuote(get(sol),q).rows[0].fee,'0.004 SOL');
+ await assert.rejects(ask(sol,d=>{input(d);d.fee.account=d.inputMint;}));
+ await assert.rejects(ask(sol,d=>d.fee.account=account));
+});
 test('unexpected contract, provider state, expiry or mismatched market is refused',async()=>{
  await assert.rejects(ask(bridge,undefined,'1.36.1'));
  await assert.rejects(ask(evm,(d,j)=>j.state='unknown'));
@@ -73,6 +87,12 @@ test('shortcut swaps enforce the requested minimum on every route', async () => 
   // Existing Kyber fixture is one unit below the rounded bound. A second unit fails.
   await ask(evm);
   await assert.rejects(ask(evm, d => d.routes[1].minOut = String(BigInt(d.routes[1].minOut) - 1n)));
+});
+
+test('Jupiter shortcuts reject a minimum one unit below the rounded threshold', async () => {
+  const exact = await ask(sol, d => d.minOut = '55526138');
+  assert.equal(exact.minOut, '55526138');
+  await assert.rejects(ask(sol, d => d.minOut = '55526137'), /slippage/);
 });
 
 test('shortcut quotes reject stale envelopes, data and individual providers', async () => {
