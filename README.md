@@ -39,6 +39,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Use case | Guide |
 | --- | --- |
 | Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
+| Sui wallet preview | [Decode a synthetic SUI to USDC example and catch recipient and minimum changes](examples/sui-preview/README.md) |
 | Wallet funding and x402 | [Offer a USDC swap or bridge before payment](examples/usdc-funding/README.md) |
 | WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
