@@ -2,9 +2,11 @@
 
 ## Hosted MCP
 
-For new connections, choose **Streamable HTTP** and use `https://www.bitpont.com/api/v1/mcp`. [Bitpont’s setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client settings. Public discovery needs no wallet or API key.
+For new connections, choose **Streamable HTTP** and use `https://www.bitpont.com/api/v1/mcp?catalog=full`. [Bitpont’s setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client settings. Public discovery needs no wallet or API key.
 
-If your client accepts `mcpServers` entries with a `url`, merge the `bitpont` entry from [mcp.example.json](mcp.example.json) into your settings. Check for an existing entry first and preserve unrelated servers. Keep individual approvals enabled. Ask `bitpont_searchTools` to find bridge quote tools, then inspect one with `bitpont_getTool`. Stop before `bitpont_callTool` during setup. You can also [try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try).
+If your client accepts `mcpServers` entries with a `url`, merge the `bitpont` entry from [mcp.example.json](mcp.example.json) into your settings. Check for an existing entry first and preserve unrelated servers. Keep individual approvals enabled. Inspect `bitpont_bridgeQuote` in the tool list without calling it. The full catalogue includes operations that change state.
+
+For workflows that use `bitpont_searchTools` and `bitpont_getTool`, use `https://www.bitpont.com/api/v1/mcp?catalog=compact` with an allowlist for just those two names. Leave `bitpont_callTool` disabled. You can also [try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try).
 
 ## Local adapter
 

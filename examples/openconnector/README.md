@@ -51,4 +51,4 @@ The provider makes one [fixed public GET](https://www.bitpont.com/api/v1/read/br
 
 In an existing OpenConnector MCP client, call `search_actions` with `{"service":"bitpont","query":"USDC"}`, then inspect `get_action_guide` for `bitpont.check_arbitrum_usdc`. Review the input before approving `execute_action`.
 
-For direct agent access, use the [hosted Bitpont MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and Streamable HTTP endpoint `https://www.bitpont.com/api/v1/mcp`. The workspace comparison above runs in your OpenConnector host.
+For direct agent access, use the [hosted Bitpont MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and Streamable HTTP endpoint `https://www.bitpont.com/api/v1/mcp?catalog=full`. The workspace comparison above runs in your OpenConnector host.

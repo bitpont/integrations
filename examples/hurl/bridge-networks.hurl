@@ -1,6 +1,6 @@
 # One hosted MCP discovery sequence and one public API read. No dispatcher or quote.
 # Guide: https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/
-POST https://www.bitpont.com/api/v1/mcp
+POST https://www.bitpont.com/api/v1/mcp?catalog=compact
 Accept: application/json, text/event-stream
 Content-Type: application/json
 {
@@ -22,7 +22,7 @@ jsonpath "$.error" not exists
 jsonpath "$.result.protocolVersion" == "2025-11-25"
 jsonpath "$.result.serverInfo.name" == "bitpont"
 
-POST https://www.bitpont.com/api/v1/mcp
+POST https://www.bitpont.com/api/v1/mcp?catalog=compact
 Accept: application/json, text/event-stream
 Content-Type: application/json
 MCP-Protocol-Version: 2025-11-25
@@ -30,7 +30,7 @@ MCP-Protocol-Version: 2025-11-25
 
 HTTP 202
 
-POST https://www.bitpont.com/api/v1/mcp
+POST https://www.bitpont.com/api/v1/mcp?catalog=compact
 Accept: application/json, text/event-stream
 Content-Type: application/json
 MCP-Protocol-Version: 2025-11-25
@@ -42,7 +42,7 @@ jsonpath "$.id" == 2
 jsonpath "$.error" not exists
 jsonpath "$.result.tools[?(@.name == 'bitpont_getTool')].name" == "bitpont_getTool"
 
-POST https://www.bitpont.com/api/v1/mcp
+POST https://www.bitpont.com/api/v1/mcp?catalog=compact
 Accept: application/json, text/event-stream
 Content-Type: application/json
 MCP-Protocol-Version: 2025-11-25
