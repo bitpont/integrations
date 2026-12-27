@@ -1,3 +1,4 @@
+import {feeLabel} from '../core/display.mjs';
 import {routes} from '../core/routes.mjs';
 import {networks,tokensFor,resolveMarket,marketId,allowed,searchTokens} from '../core/catalogue.mjs';
 import {acceptsWallet,needsWallet,quoteInput,quoteMarket,checkMarketView} from '../core/market-quote.mjs';
@@ -165,7 +166,6 @@ export class BitpontWidget extends HTMLElement {
   }
   show(view,recorded){
     const f=this.find,top=view.rows[0];
-    const feeLabel=row=>row.name==='Panora'?'Gross integration fee':'Bitpont fee';
     const out=f('out');out.title=top.output;
     const [whole,fraction='']=top.output.split('.');
     const places=whole==='0'?fraction.search(/[1-9]/)+6:Math.max(0,7-whole.length);

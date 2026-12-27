@@ -1,4 +1,5 @@
 // Only quotes contact Bitpont. Tool inputs never specify a wallet, host or transport.
+import { feeLabel } from '../core/display.mjs';
 import { routes } from '../core/routes.mjs';
 import { quoteMarket, quoteInput, acceptsWallet, needsWallet } from '../core/market-quote.mjs';
 
@@ -171,7 +172,7 @@ export function createBitpont({publicAddressFor,transport=fetch}={}){
       const validity=refresh?{refreshBy:until}:{expiresAt:until};
       const summary=['Estimate for '+quote.quantity+' '+route.from.symbol,
         ...rows.map(r=>r.name+' · '+r.output+' '+r.symbol+' · minimum '+r.minimum+' '+r.symbol+
-          ' · Bitpont fee '+r.rate+' ('+r.fee+')'),...notes,(refresh?'Refresh by ':'Expires ')+until].join('\n');
+          ' · '+feeLabel(r)+' '+r.rate+' ('+r.fee+')'),...notes,(refresh?'Refresh by ':'Expires ')+until].join('\n');
       if(quote.expiresAt<=Date.now()||summary.length>4000||/https?:\/\/|0x[a-f0-9]{40}/i.test(summary))throw Error();
       return {ok:true,...review(route),amount,slippageBps,summary,rows,notes,...validity,
         status:'estimate',settlementVerified:false};

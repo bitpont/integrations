@@ -16,7 +16,7 @@ def review_candidates():
             "expires_at_ms": quote["expiresAt"], "review_url": quote["review_url"]}
 ```
 
-Pass amounts and targets as ordinary decimal strings or `Decimal`. The amount is in source tokens and the target is in destination tokens. Each matching row includes provider name, output, minimum, symbol, Bitpont fee rate and fee amount. Check `notes` for additional costs and warnings. The minimum alone does not establish a profitable trade. An empty list means no provider met the target. Expired comparisons raise `QuoteUnavailable`. Recheck before presenting an alert.
+Pass amounts and targets as ordinary decimal strings or `Decimal`. The amount is in source tokens and the target is in destination tokens. Each matching row includes provider name, output, minimum, symbol, fee rate and fee amount. Velora reports a combined fee on gross output. For 0x, the row shows the Bitpont input fee and the notes disclose any separate provider charge. Check `notes` for additional costs and warnings. The minimum alone does not establish a profitable trade. An empty list means no provider met the target. Expired comparisons raise `QuoteUnavailable`. Recheck before presenting an alert.
 
 ## Widget Studio IDs and token search
 

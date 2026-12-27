@@ -2,7 +2,7 @@
 // delivery starts on import. Remote market calls are read-only estimates.
 import { routes, validateAmount } from '../core/routes.mjs';
 import { requestQuote } from '../core/quote.mjs';
-import { formatQuote } from '../core/display.mjs';
+import { formatQuote, feeLabel } from '../core/display.mjs';
 import { quoteMarket, quoteInput, needsWallet } from '../core/market-quote.mjs';
 
 const BUTTON = 'Review on Bitpont';
@@ -78,7 +78,7 @@ function summaryOf(route, view) {
     (_, prefix, symbol) => prefix + safeTicker(symbol) + '.'));
   return ['Estimate for '+view.quantity+' '+route.from.symbol,
     ...view.rows.map(r => r.name+' · '+r.output+' '+r.symbol+' · minimum '+r.minimum+' '+r.symbol+
-      ' · Bitpont fee '+r.rate+' ('+r.fee+')'), ...notes,
+      ' · '+feeLabel(r)+' '+r.rate+' ('+r.fee+')'), ...notes,
     'Refresh by '+new Date(view.expiresAt).toISOString()].join('\n');
 }
 

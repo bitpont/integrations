@@ -1,4 +1,5 @@
 // Request one read-only quote. No wallet address, API key or signing permission.
+import { feeLabel } from '../core/display.mjs';
 import { resolveMarket } from '../core/catalogue.mjs';
 import { quoteMarket, needsWallet } from '../core/market-quote.mjs';
 
@@ -15,8 +16,7 @@ try {
   }
   const estimate = await quoteMarket(pair, amount, 50);
   console.log('Quote expires', new Date(estimate.expiresAt).toISOString());
-  console.table(estimate.rows.map(({output, minimum, symbol, rate, fee}) =>
-    ({output, minimum, symbol, bitpontRate: rate, bitpontFee: fee})));
+  console.table(estimate.rows.map(row => ({...row, feeType: feeLabel(row)})));
   for (const note of estimate.notes) console.log(note);
   console.log('No transaction has been submitted. Recheck the amount and fees on Bitpont.');
 } catch (error) {

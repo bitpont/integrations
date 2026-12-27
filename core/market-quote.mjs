@@ -1,5 +1,5 @@
 // Public estimates only. The caller resolves the pair against Bitpont's catalogue first.
-import {isLifiInputFee,jupiterCollector} from './display.mjs';
+import {isLifiInputFee,jupiterCollector,checkVenueFee} from './display.mjs';
 const origin='https://www.bitpont.com';
 const evm=/^evm:[1-9]\d{0,9}$/;
 const addr=/^0x[\da-fA-F]{40}$/;
@@ -10,7 +10,7 @@ const standard='0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677';
 const dedicated='0xf0ecb82c638ca3da3fbdaa8908694adc0b9e16ca';
 const zeroFee=new Set(['evm:4326','evm:42793']);
 const special=new Set(['evm:1329','evm:5042','evm:143','evm:9745','evm:999','evm:80094']);
-const labels=new Map([['kyber','KyberSwap'],['lifi','LI.FI'],['zerox','0x'],['0x','0x'],
+const labels=new Map([['velora','Velora'],['kyber','KyberSwap'],['lifi','LI.FI'],['zerox','0x'],['0x','0x'],
   ['oneinch','1inch'],['1inch','1inch'],['dragonswap','DragonSwap'],['elk','Elk Finance']]);
 const wrapped={
   'evm:1329':['WSEI','0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7'],
@@ -110,6 +110,12 @@ export function quoteInput(route,quantity,slippageBps,wallet){
   return {endpoint:origin+'/api/v1/agent/swap/network-quote',body:{...pair,amount:quantity}};
 }
 
+export function checkQuoteRevision(response){
+  const revision=response.headers?.get('x-bitpont-api-revision');
+  // The public EVM endpoint may omit this header.
+  check(revision==null||revision==='1.36.0'||revision==='1.37.0',
+    'Bitpont API version changed. Check this market directly.');
+}
 export function safeState(d){
   check(d&&typeof d==='object'&&d.submitted!==true&&d.executable!==true&&d.error==null&&d.expired!==true&&
     d.degraded!==true&&d.stale!==true&&d.partial!==true&&d.isPartial!==true&&d.available!==false&&
@@ -171,21 +177,26 @@ function checkDisplayFee(route,quantity,row,output,inputFee,index,count){
   const fromOutput=symbol=>{
     check(rate==='0.40%'&&fee.endsWith(' '+symbol));
     const cost=displayUnits(fee.slice(0,-symbol.length-1),b.decimals);
-    check((output+cost)*40n/10000n===cost);
+    // Velora floors net output and fee independently. Each 250 gross units
+    // yields 249 net units and one fee unit, with at most 248 extra net units.
+    if(name==='Velora')check(output*40n/9960n===cost);
+    else check((output+cost)*40n/10000n===cost);
   };
   if(route.kind==='bridge'){
     check(count===1&&name==='deBridge');
     return fromInput();
   }
   if(evm.test(a.chain)){
-    check(count<=4);
+    check(count<=5);
     if(Object.hasOwn(wrapped,a.chain)){
       check(count===1&&name===(a.chain==='evm:1329'?'DragonSwap':'Elk Finance'));
       return fromOutput(/^0x(?:0{40}|e{40})$/i.test(b.address)?wrapped[a.chain][0]:b.symbol);
     }
+    if(name==='Velora')return fromOutput(b.symbol);
+    if(name==='0x')return fromInput();
     if(name==='LI.FI')return checkLifiRow(route,quantity,row);
     if(name==='KyberSwap'&&!zeroFee.has(a.chain))return fromInput();
-    check(['0x','1inch','KyberSwap'].includes(name)&&rate==='0%'&&fee==='0 '+a.symbol);
+    check(['1inch','KyberSwap'].includes(name)&&rate==='0%'&&fee==='0 '+a.symbol);
     return;
   }
   check(rate==='0.40%');
@@ -299,7 +310,7 @@ async function normalize(route,body,payload,amount,started){
   }else if(evm.test(a.chain)){
     expiry(q.expiresAt);
     check(q.id&&q.network===network&&q.amount===amount&&q.slippageBps===body.slippageBps&&
-      eq(q.wallet,body.wallet)&&Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=4);
+      eq(q.wallet,body.wallet)&&Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=5);
     identity(a,q.from);identity(b,q.to);
     const seen=new Set(),recipient=special.has(a.chain)?dedicated:standard;
     for(const option of q.routes){
@@ -316,6 +327,8 @@ async function normalize(route,body,payload,amount,started){
           eq(option.feeToken,native?id:b.address)&&
           (uint(option.amountOut)+uint(fee))*40n/10000n===uint(fee));
         charged=native?{symbol,decimals:b.decimals}:b;
+      }else if(name==='Velora'||name==='0x'){
+        charged=checkVenueFee(option,a,b,inputFee,notes);
       }else if(p==='lifi'){
         check(isLifiInputFee(option,a.address,inputFee));
         notes.push('LI.FI includes the Bitpont fee in the estimated output. Other provider costs may apply.');
@@ -398,7 +411,6 @@ export async function quoteMarket(route,quantity,slippageBps,wallet,transport=fe
     err.status=response.status;err.retryAfter=response.headers?.get('retry-after')??null;
     throw err;
   }
-  const revision=response.headers?.get('x-bitpont-api-revision');
-  check(!revision||revision==='1.36.0','Bitpont API version changed. Check this market directly.');
+  checkQuoteRevision(response);
   return normalize(route,body,await response.json(),amount,started);
 }
