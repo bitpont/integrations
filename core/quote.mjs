@@ -1,6 +1,6 @@
 import {makeQuote,routes} from './routes.mjs';
 import {describeQuote} from './display.mjs';
-import {safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry,limitExpiry,checkBridgeDisclosures} from './market-quote.mjs';
+import {checkQuoteRevision,safeState,checkSwapMinimum,checkJupiterFee,jupiterExpiry,limitExpiry,checkBridgeDisclosures} from './market-quote.mjs';
 
 function agrees(asset, token,strict=true){
   return asset.chain===token?.chainId && typeof token.address==='string' &&
@@ -24,8 +24,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
     err.status=r.status;
     throw err;
   }
-  const revision=r.headers?.get('x-bitpont-api-revision');
-  check(!revision || revision==='1.36.0');
+  checkQuoteRevision(r);
   const payload=await r.json();
   safeState(payload);
   const {data:d,servedAt}=payload;
@@ -48,16 +47,22 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
     Object.assign(quote,{provider:'jupiter',expiresAt:expiry,outAmount:d.outAmount,minOut:d.minOut,
        fee:pick(d.fee,'feeBps bps account collectionAccountState recipient amount side mint')});
   }else{
-    check(d.id && Array.isArray(d.routes) && d.routes.length<=4 && d.network===body.network &&
+    check(d.id && Array.isArray(d.routes) && d.routes.length<=5 && d.network===body.network &&
         d.slippageBps===slippageBps && agrees(route.from,d.from) && agrees(route.to,d.to) &&
         typeof d.wallet==='string' && d.wallet.toLowerCase()===body.wallet.toLowerCase());
     for(const item of d.routes){
       safeState(item);
       checkSwapMinimum(item.amountOut,item.minOut,slippageBps,route.from.network);
     }
-    quote.routes=d.routes.map(item=>pick(item,
-      'provider amountOut minOut feeBps expectedFeeBaseUnits feeRecipient gasExceedsInput'+
-      (item.provider==='lifi'&&item.feeBps===40?' feeBasis feeToken':'')));
+    quote.routes=d.routes.map(item=>{
+      const option=pick(item,'provider amountOut minOut feeBps expectedFeeBaseUnits feeRecipient gasExceedsInput'+
+        (['lifi','velora','zerox','0x'].includes(item.provider)?' feeBasis feeToken':''));
+      if(['velora','zerox','0x'].includes(item.provider))option.id=item.id;
+      if(item.provider==='velora')option.grossOutput=item.grossOutput;
+      if(['zerox','0x'].includes(item.provider)&&item.providerFee!=null)
+        option.providerFee=pick(item.providerFee,'amount token');
+      return option;
+    });
   }
   quote.expiresAt=limitExpiry(quote.expiresAt,payload);
   describeQuote(route,quote);

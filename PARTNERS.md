@@ -95,6 +95,8 @@ The widget keeps the main view focused on the amounts. Open **Details** for addi
 
 The kit reads the returned fee terms. It has no partner setting for fee rates or collection addresses. The live Bitpont fee for eligible LI.FI EVM market swaps is 0.40% of input. A live LI.FI estimate must identify the input token, rate, amount and collection address. Missing or inconsistent terms make the comparison unavailable. The former 0% rate appears only in historical examples. Other markets may quote different terms. Provider, network and approval costs may also apply. Check [Bitpont's fee schedule](https://www.bitpont.com/fees/) and the current quote. Avoid subtracting fees already included in the output a second time.
 
+A 0x quote displays Bitpont’s 0.40% input fee and reports any separate 0x provider amount in the notes. Velora’s combined 0.40% fee uses gross output. Bitpont receives 0.34% and Velora receives 0.06%, subject to rounding. Read the fee currency on each row. The displayed output already includes the quoted deductions.
+
 ## Measure visits to Bitpont
 
 Listen for the local `bitpont-event` on a widget. Its `detail` contains `phase`, `kind` and `market`. This example counts review clicks in memory.
