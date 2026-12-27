@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Get USDC on the right network · Bitpont</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; color:#152e30; background:#f3f6f5; font:16px/1.55 system-ui,sans-serif}
+    main {width:min(980px,92%); margin:auto; padding:36px 0}
+    header, .row, footer {display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+    header {padding-bottom:18px; border-bottom:1px solid #cddbd6}
+    strong {font-size:24px; letter-spacing:-1px}
+    a {color:#075b50; text-underline-offset:4px}
+    h1 {font-size:clamp(34px,5vw,56px); letter-spacing:-.05em; line-height:1.07; margin:42px 0 12px}
+    h2 {margin:0; font-size:21px; letter-spacing:-.025em}
+    p {color:#435b5b; margin:8px 0 0}
+    .deck {max-width:660px; font-size:18px}
+    .grid {display:grid; grid-template-columns:1fr 1fr; gap:22px; margin:30px 0 20px}
+    section {min-width:0; border:1px solid #cddbd6; border-radius:18px; padding:clamp(18px,3vw,30px); background:white}
+    label {font-size:14px; font-weight:600; display:block}
+    select {display:block; background:white; border:1px solid #87969a; color:inherit; border-radius:9px;
+      width:100%; min-height:46px; font:16px system-ui,sans-serif; margin:8px 0 16px; padding:10px 12px}
+    button {background:#d7f0e6; border:0; border-radius:8px; padding:10px 16px; font:600 14px system-ui;
+      color:#075043; cursor:pointer}
+    button:hover {background:#c2e8d9}
+    pre, code {overflow-wrap:anywhere; white-space:pre-wrap; font:13px/1.65 ui-monospace,monospace}
+    pre {margin:18px 0; border-radius:10px; padding:17px; color:#d5faed; background:#123437}
+    .quiet, footer {font-size:14px; color:#435b5b}
+    .asset {margin-top:20px; padding-top:14px; border-top:1px solid #dfe7e4}
+    .asset code {display:block; margin-top:4px}
+    .tag {display:inline-block; padding:4px 10px; border-radius:16px; background:#dde9e4; color:#29504a; font-size:13px}
+    @media(max-width:780px) {.grid {grid-template-columns:1fr} h1 {margin-top:28px} main {padding:20px 0}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <strong>bitpont</strong>
+    <span class="tag">USDC funding preview</span>
+  </header>
+  <h1>Get USDC on the right network</h1>
+  <p class="deck">Pick the network your app needs and the asset you already have. If you have enough USDC there, skip the swap or bridge.</p>
+  <div class="grid">
+    <section>
+      <label>I need USDC on<select id="destination"></select></label>
+      <bitpont-usdc-funding></bitpont-usdc-funding>
+      <div class="asset quiet">Destination USDC contract or mint<code id="asset"></code></div>
+    </section>
+    <section>
+      <div class="row"><h2>Add to your app</h2><button type="button" id="copy">Copy HTML</button></div>
+      <p class="quiet">Host <code>funding.mjs</code> and <code>element.mjs</code> together under <code>/bitpont/</code>. Load the script once.</p>
+      <pre id="snippet"></pre>
+      <p class="quiet" id="status" role="status">The destination stays fixed. Your visitor chooses the source.</p>
+      <p class="quiet"><a href="https://github.com/bitpont/integrations/tree/main/examples/usdc-funding">Get the files and x402 example</a></p>
+    </section>
+  </div>
+  <footer>
+    <span>Preview only. No wallet access or live quotes.</span>
+    <a href="https://www.bitpont.com/developers/widgets/">Open Bitpont Widget Studio ↗</a>
+  </footer>
+  <noscript>Enable JavaScript to preview the funding panel.</noscript>
+</main>
+<script type="module">
+  import { markets } from './funding.mjs';
+  import './element.mjs';
+  const destination = document.querySelector('#destination');
+  const widget = document.querySelector('bitpont-usdc-funding');
+  const snippet = document.querySelector('#snippet');
+  const status = document.querySelector('#status');
+  const hint = status.textContent;
+  for (const market of markets) destination.add(new Option(market.name, market.network));
+  function update() {
+    const {network, asset} = markets[destination.selectedIndex];
+    widget.setAttribute('network', network);
+    widget.setAttribute('asset', asset);
+    document.querySelector('#asset').textContent = asset;
+    snippet.textContent = '<script type="module" src="/bitpont/element.mjs"><\/script>\n' +
+      '<bitpont-usdc-funding\n  network="' + network + '"\n  asset="' + asset + '">\n</bitpont-usdc-funding>';
+    status.textContent = hint;
+  }
+  destination.addEventListener('change', update);
+  update();
+  document.querySelector('#copy').addEventListener('click', async () => {
+    const code = snippet.textContent;
+    try {
+      await navigator.clipboard.writeText(code);
+      if (code === snippet.textContent) status.textContent = 'Copied the HTML for ' + markets[destination.selectedIndex].name + '.';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(snippet);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'HTML selected. Press Ctrl+C or Command+C to copy.';
+    }
+  });
+</script>
+</body>
+</html>

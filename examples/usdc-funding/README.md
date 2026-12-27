@@ -1,0 +1,71 @@
+# Get USDC on the network your app needs
+
+If a checkout needs USDC on Base, a customer with ETH on Base can [review a swap on Bitpont](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). Someone with USDC on Solana can [review a bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Skip both if the customer already has enough USDC on Base.
+
+Use the **funding panel** on a deposit screen or [check an x402 shortfall](#check-an-x402-shortfall) before showing any link. Both use the same seven mainnets. The user chooses whether to leave your app. No API key, wallet connection or relay is needed to show the options.
+
+## Add the funding panel
+
+Serve [funding.mjs](funding.mjs) and [element.mjs](element.mjs) together as JavaScript under `/bitpont/` on your origin. Keep the [integration license](../../LICENSE) with your copy. Load the module once. Put the panel next to your existing **Get USDC on Base** action.
+
+```html
+<script type="module" src="/bitpont/element.mjs"></script>
+<bitpont-usdc-funding
+  network="eip155:8453"
+  asset="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913">
+</bitpont-usdc-funding>
+```
+
+For another destination, serve this example folder locally and open `http://127.0.0.1:8080/`. Choose the destination, test the source selector, then use **Copy HTML**.
+
+```sh
+cd examples/usdc-funding
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+The destination stays fixed in your app. Each row has one local swap and six incoming USDC bridges. Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
+
+| Receive USDC on | Local swap on Bitpont | Example incoming bridge |
+| --- | --- | --- |
+| Base | [ETH → USDC](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) | [From Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) |
+| Solana | [SOL → USDC](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) | [From Base](https://www.bitpont.com/bridge/base/usdc/solana/usdc/#bridgeTicket) |
+| Ethereum | [ETH → USDC](https://www.bitpont.com/swap/ethereum/eth/usdc/#swap-workspace) | [From Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/#bridgeTicket) |
+| Arbitrum | [ETH → USDC](https://www.bitpont.com/swap/arbitrum/eth/usdc/#swap-workspace) | [From Base](https://www.bitpont.com/bridge/base/usdc/arbitrum/usdc/#bridgeTicket) |
+| Avalanche | [AVAX → USDC](https://www.bitpont.com/swap/avalanche/avax/usdc/#swap-workspace) | [From Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/avalanche/usdc/#bridgeTicket) |
+| Polygon | [POL → USDC](https://www.bitpont.com/swap/polygon/pol/usdc/#swap-workspace) | [From Base](https://www.bitpont.com/bridge/base/usdc/polygon/usdc/#bridgeTicket) |
+| Optimism | [ETH → USDC](https://www.bitpont.com/swap/optimism/eth/usdc/#swap-workspace) | [From Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/optimism/usdc/#bridgeTicket) |
+
+For a native UI or bot, import `fundingOptions({network, asset})` from `funding.mjs`. Each option has a `kind`, source and destination markets (`from`, `to`), a plain-text `label` and an HTTPS `url`. Use a visible link with `rel="noopener noreferrer"`. An unknown pair returns an empty list. None of the URLs contains a balance, address, payee, callback or invoice identifier.
+
+## Check an x402 shortfall
+
+Suppose the selected payment requires 0.25 USDC and the payer has 0.10 USDC on the same network. The gap is 150,000 atomic units, or 0.15 USDC. **The cost to fund the wallet could exceed the gap.** Give the user a way to cancel.
+
+Run [the offline client example](x402-preview.mjs) with Node.js 24 and `@x402/core` 2.35.0. From this folder, use a temporary directory to keep the repository dependencies unchanged.
+
+```sh
+demo=$(mktemp -d)
+cp funding.mjs x402-preview.mjs "$demo/"
+cd "$demo"
+npm install --ignore-scripts --no-save @x402/core@2.35.0
+node x402-preview.mjs
+```
+
+The example uses a synthetic [x402 v2 request](https://github.com/x402-foundation/x402/blob/main/specs/x402-specification-v2.md) and a client with no signer or transport. Its preview hook always aborts before payment creation. The assertions check the shortfall and confirm that the payment handler never ran.
+
+In your app, use the original `onBeforePaymentCreation` context. Supply a fresh spendable balance for the payer as `{network, asset, units}`, with units as an unsigned decimal string. One USDC is `"1000000"`. Keep your existing request validation, recipient review, spending limits and user approval.
+
+| Result from `reviewX402(context, balance)` | What your app should do |
+| --- | --- |
+| `shortfall` | Pause payment. Show `missingUnits` and let the user choose from `options` or cancel. |
+| `covered` | Hide funding links. Check gas and payment terms separately. |
+| `balance-unknown` | Refresh the payer's balance on the selected network. Never substitute zero. |
+| `unsupported` | Skip the panel. Check the selected offer and asset. Only v2 `exact` with a listed USDC issuance is supported. |
+
+Use the option selected by the client. The helper checks that the original object is present in `accepts` and rejects detached copies. It checks funding fields only. It cannot verify a merchant or authorize payment.
+
+## When the user returns
+
+1. On Bitpont, review a fresh quote, the destination wallet, minimum received, gas and [Bitpont and provider fees](https://www.bitpont.com/fees/). Availability can change. A shortfall is an output target, never a suggested swap input.
+2. Wait for the credit in the payer's wallet. Refresh the actual balance on the required network. A click, return to the tab or source transaction alone cannot establish receipt.
+3. If the customer still wants to pay, obtain a fresh request and review it separately. Never retry a payment automatically after funding.
