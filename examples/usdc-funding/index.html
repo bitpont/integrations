@@ -45,14 +45,14 @@
   <div class="grid">
     <section>
       <label>I need USDC on<select id="destination"></select></label>
-      <bitpont-usdc-funding></bitpont-usdc-funding>
+      <bitpont-usdc-funding native-bridges></bitpont-usdc-funding>
       <div class="asset quiet">Destination USDC contract or mint<code id="asset"></code></div>
     </section>
     <section>
       <div class="row"><h2>Add to your app</h2><button type="button" id="copy">Copy HTML</button></div>
       <p class="quiet">Host <code>funding.mjs</code> and <code>element.mjs</code> together under <code>/bitpont/</code>. Load the script once.</p>
       <pre id="snippet"></pre>
-      <p class="quiet" id="status" role="status">The destination stays fixed. Your visitor chooses the source.</p>
+      <p class="quiet" id="status" role="status">The destination stays fixed. Your visitor chooses the source. Remove <code>native-bridges</code> to limit incoming bridges to USDC.</p>
       <p class="quiet"><a href="https://github.com/bitpont/integrations/tree/main/examples/usdc-funding">Get the files and x402 example</a></p>
     </section>
   </div>
@@ -77,7 +77,7 @@
     widget.setAttribute('asset', asset);
     document.querySelector('#asset').textContent = asset;
     snippet.textContent = '<script type="module" src="/bitpont/element.mjs"><\/script>\n' +
-      '<bitpont-usdc-funding\n  network="' + network + '"\n  asset="' + asset + '">\n</bitpont-usdc-funding>';
+      '<bitpont-usdc-funding native-bridges\n  network="' + network + '"\n  asset="' + asset + '">\n</bitpont-usdc-funding>';
     status.textContent = hint;
   }
   destination.addEventListener('change', update);

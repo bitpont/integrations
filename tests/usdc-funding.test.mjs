@@ -48,6 +48,52 @@ test('all seven swaps and 42 bridges agree with exact reviewed catalogue assets'
   assert.equal(solana.network, 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp');
 });
 
+test('native bridges require opt-in and match exact reviewed source and destination assets', async () => {
+  const urls = new Set();
+  for (const to of markets) {
+    const defaults = fundingOptions(to);
+    const options = fundingOptions(to, {nativeBridges: true});
+    assert.deepEqual(options.slice(0, 7), defaults);
+    assert.equal(options.length, 13);
+    assert.equal(defaults[0].inputSymbol, to.native);
+    assert.ok(defaults.slice(1).every(o => o.inputSymbol === 'USDC'));
+    for (const option of options.slice(7)) {
+      const {from, inputSymbol, label, url} = option;
+      assert.equal(option.kind, 'bridge');
+      assert.notEqual(from, to);
+      assert.equal(option.to, to);
+      assert.equal(inputSymbol, from.native);
+      assert.equal(label, 'Bridge ' + from.native + ' from ' + from.name + ' to USDC on ' + to.name);
+      const inputs = await tokensFor('bridge', from.name.toLowerCase());
+      const outputs = await tokensFor('bridge', to.name.toLowerCase());
+      const input = inputs.find(t => t.native && t.symbol === inputSymbol);
+      const output = outputs.find(t => t.address === to.asset);
+      assert.ok(input.reviewed && !input.flagged && output.reviewed && !output.flagged);
+      assert.equal(input.address, from === solana ? '1'.repeat(32) : '0x' + '0'.repeat(40));
+      const pair = await resolveMarket(marketId(input, output));
+      assert.equal(url, pair.url + '#bridgeTicket');
+      urls.add(url);
+    }
+  }
+  assert.equal(urls.size, 42);
+});
+
+test('native bridge options respect the selected offer and the balance gate', () => {
+  const settings = {nativeBridges: true};
+  const ctx = context({nativeBridges: true});
+  assert.equal(reviewX402(ctx, funds('0')).options.length, 7);
+  assert.equal(fundingOptions(base, {nativeBridges: 'true'}).length, 7);
+  const result = reviewX402(ctx, funds('249999'), settings);
+  assert.equal(result.missingUnits, '1');
+  assert.deepEqual(result.options, fundingOptions(base, settings));
+  assert.ok(result.options.some(o => o.url === 'https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket'));
+  for (const balance of [undefined, funds('0', ethereum), funds('250000')]) {
+    assert.deepEqual(reviewX402(ctx, balance, settings).options, []);
+  }
+  assert.deepEqual(fundingOptions({...base, asset: 'USDC'}, settings), []);
+  assert.deepEqual(reviewX402(context({asset: ethereum.asset}), funds('0'), settings).options, []);
+});
+
 test('the client selection wins over the first offer and no merchant data reaches links', () => {
   const ctx = context({asset: '0x' + base.asset.slice(2).toUpperCase(), extra: {url: 'https://example.invalid/'}});
   ctx.paymentRequired.accepts.unshift(context(solana).selectedRequirements);

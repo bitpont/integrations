@@ -32,7 +32,7 @@ client.register(network, {
 
 let review;
 client.onBeforePaymentCreation(async context => {
-  review = reviewX402(context, balance);
+  review = reviewX402(context, balance, {nativeBridges: true});
   return { abort: true, reason: 'Funding preview only' };
 });
 
@@ -40,6 +40,8 @@ await assert.rejects(client.createPaymentPayload(request), /Funding preview only
 assert.equal(attempted, false);
 assert.equal(review.state, 'shortfall');
 assert.equal(review.missingUnits, '150000');
+assert.equal(review.options.length, 13);
+assert.ok(review.options.some(o => o.url === 'https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket'));
 console.log('Sample only. Short by 0.15 USDC on Base. Funding costs could exceed the shortfall.');
 for (const option of review.options) console.log(option.label, option.url);
 console.log('Review fees on https://www.bitpont.com/fees/ before choosing. No payment created.');
