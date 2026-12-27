@@ -2,7 +2,7 @@ import { fundingOptions } from './funding.mjs';
 
 // Host both files together. No remote scripts, wallet discovery or requests.
 class BitpontFunding extends HTMLElement {
-  static observedAttributes = ['network', 'asset'];
+  static observedAttributes = ['network', 'asset', 'native-bridges'];
 
   constructor() {
     super();
@@ -17,7 +17,7 @@ class BitpontFunding extends HTMLElement {
     root.replaceChildren();
     const options = fundingOptions({
       network: this.getAttribute('network'), asset: this.getAttribute('asset')
-    });
+    }, {nativeBridges: this.hasAttribute('native-bridges')});
     if (!options.length) {
       root.textContent = 'Check the destination network and USDC contract or mint.';
       return;
@@ -44,9 +44,8 @@ class BitpontFunding extends HTMLElement {
       Funding your wallet is separate from paying a merchant.</p>`;
     const select = root.querySelector('select');
     const link = root.querySelector('.action');
-    for (const {kind, from} of options) {
-      const symbol = kind === 'swap' ? from.native : 'USDC';
-      select.add(new Option(symbol + ' on ' + from.name));
+    for (const {inputSymbol, from} of options) {
+      select.add(new Option(inputSymbol + ' on ' + from.name));
     }
     function update() {
       const option = options[select.selectedIndex];

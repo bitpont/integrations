@@ -1,6 +1,6 @@
 # Get USDC on the network your app needs
 
-If a checkout needs USDC on Base, a customer with ETH on Base can [review a swap on Bitpont](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). Someone with USDC on Solana can [review a bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Skip both if the customer already has enough USDC on Base.
+If a checkout needs USDC on Base, a customer with ETH on Base can [review a swap on Bitpont](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). Someone funding from Solana can start with [SOL](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) or [USDC](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Skip funding if the customer already has enough USDC on Base.
 
 Use the **funding panel** on a deposit screen or [check an x402 shortfall](#check-an-x402-shortfall) before showing any link. Both use the same seven mainnets. The user chooses whether to leave your app. No API key, wallet connection or relay is needed to show the options.
 
@@ -10,7 +10,7 @@ Serve [funding.mjs](funding.mjs) and [element.mjs](element.mjs) together as Java
 
 ```html
 <script type="module" src="/bitpont/element.mjs"></script>
-<bitpont-usdc-funding
+<bitpont-usdc-funding native-bridges
   network="eip155:8453"
   asset="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913">
 </bitpont-usdc-funding>
@@ -23,7 +23,9 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each row has one local swap and six incoming USDC bridges. Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
+The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+
+Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
 | Receive USDC on | Local swap on Bitpont | Example incoming bridge |
 | --- | --- | --- |
@@ -35,7 +37,25 @@ The destination stays fixed in your app. Each row has one local swap and six inc
 | Polygon | [POL → USDC](https://www.bitpont.com/swap/polygon/pol/usdc/#swap-workspace) | [From Base](https://www.bitpont.com/bridge/base/usdc/polygon/usdc/#bridgeTicket) |
 | Optimism | [ETH → USDC](https://www.bitpont.com/swap/optimism/eth/usdc/#swap-workspace) | [From Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/optimism/usdc/#bridgeTicket) |
 
-For a native UI or bot, import `fundingOptions({network, asset})` from `funding.mjs`. Each option has a `kind`, source and destination markets (`from`, `to`), a plain-text `label` and an HTTPS `url`. Use a visible link with `rel="noopener noreferrer"`. An unknown pair returns an empty list. None of the URLs contains a balance, address, payee, callback or invoice identifier.
+## Show a single link in a wallet or bot
+
+Use the destination USDC contract or mint and the user's chosen source. For example, a wallet with SOL on Solana can offer a link to fund a Base deposit.
+
+```js
+import { fundingOptions } from './funding.mjs';
+
+const destination = {
+  network: 'eip155:8453',
+  asset: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'
+};
+const options = fundingOptions(destination, {nativeBridges: true});
+const route = options.find(o =>
+  o.from.network === 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' && o.inputSymbol === 'SOL'
+);
+if (route) console.log(route.label, route.url);
+```
+
+Use `inputSymbol` for the display label. The `asset` field on each market always identifies its USDC issuance, even when the user starts with a native asset. Verify the actual holding independently of its symbol. An unknown destination returns an empty list. Show the link only on request with `rel="noopener noreferrer"`. None of the URLs contains a balance, address, payee, callback or invoice identifier.
 
 ## Check an x402 shortfall
 
@@ -62,7 +82,7 @@ In your app, use the original `onBeforePaymentCreation` context. Supply a fresh 
 | `balance-unknown` | Refresh the payer's balance on the selected network. Never substitute zero. |
 | `unsupported` | Skip the panel. Check the selected offer and asset. Only v2 `exact` with a listed USDC issuance is supported. |
 
-Use the option selected by the client. The helper checks that the original object is present in `accepts` and rejects detached copies. It checks funding fields only. It cannot verify a merchant or authorize payment.
+To include native bridge inputs, call `reviewX402(context, balance, {nativeBridges: true})` as in the preview. Only a confirmed shortfall returns links. Use the option selected by the client. The helper checks that the original object is present in `accepts` and rejects detached copies. It checks funding fields only. It cannot verify a merchant or authorize payment.
 
 ## When the user returns
 

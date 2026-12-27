@@ -4,7 +4,7 @@
 
 Choose where the customer needs the funds. These links open the selected market on Bitpont.com. The customer enters an amount and reviews the minimum received and [route fees](https://www.bitpont.com/fees/).
 
-**Building a wallet or an x402 checkout?** When the customer needs USDC on Base, offer a [swap from ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [bridge from Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Add the USDC funding panel](examples/usdc-funding/README.md) to choose among seven destination networks or show a link only when a checked balance falls short.
+**Building a wallet or an x402 checkout?** When the customer needs USDC on Base, offer a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a bridge from [SOL](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) or [USDC on Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Add the USDC funding panel](examples/usdc-funding/README.md) for seven destination networks or [show a single link](examples/usdc-funding/README.md#show-a-single-link-in-a-wallet-or-bot) when a checked balance falls short.
 
 ## Connect an AI agent to Bitpont
 

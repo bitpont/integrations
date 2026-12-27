@@ -19,19 +19,27 @@ function identify(token) {
 }
 
 // Use only reviewed constants in URLs, never a path, redirect or payee from a request.
-export function fundingOptions(token) {
+export function fundingOptions(token, settings) {
   const to = identify(token);
   if (!to) return [];
   const target = to.name.toLowerCase();
-  return [to, ...markets.filter(m => m !== to)].map(from => {
+  const sources = markets.filter(m => m !== to);
+  function option(from, inputSymbol) {
     const swap = from === to;
     const path = swap
       ? '/swap/' + (target === 'solana' ? '' : target + '/') + to.native.toLowerCase() + '/usdc/#swap-workspace'
-      : '/bridge/' + from.name.toLowerCase() + '/usdc/' + target + '/usdc/#bridgeTicket';
+      : '/bridge/' + from.name.toLowerCase() + '/' + inputSymbol.toLowerCase() + '/' + target + '/usdc/#bridgeTicket';
     const label = swap ? 'Swap ' + to.native + ' to USDC on ' + to.name
-      : 'Bridge USDC from ' + from.name + ' to ' + to.name;
-    return {kind: swap ? 'swap' : 'bridge', from, to, label, url: 'https://www.bitpont.com' + path};
-  });
+      : inputSymbol === 'USDC' ? 'Bridge USDC from ' + from.name + ' to ' + to.name
+      : 'Bridge ' + inputSymbol + ' from ' + from.name + ' to USDC on ' + to.name;
+    return {kind: swap ? 'swap' : 'bridge', from, to, inputSymbol, label, url: 'https://www.bitpont.com' + path};
+  }
+  // Existing clients can keep treating every bridge input as USDC.
+  const options = [option(to, to.native), ...sources.map(from => option(from, 'USDC'))];
+  if (settings?.nativeBridges === true) {
+    options.push(...sources.map(from => option(from, from.native)));
+  }
+  return options;
 }
 
 // Balance and request are decimal strings in atomic units (1 USDC = 1,000,000).
@@ -43,7 +51,7 @@ function units(value, market) {
 
 // Pass the original v2 client context. This projects the selected funding need
 // only. The payment client remains responsible for validating the whole request.
-export function reviewX402(context, balance) {
+export function reviewX402(context, balance, settings) {
   const {paymentRequired, selectedRequirements: selected} = context ?? {};
   const market = identify(selected);
   const amount = market && units(selected.amount, market);
@@ -58,6 +66,6 @@ export function reviewX402(context, balance) {
   if (available >= amount) return {state: 'covered', market, options: []};
   return {
     state: 'shortfall', market, missingUnits: String(amount - available),
-    options: fundingOptions(market)
+    options: fundingOptions(market, settings)
   };
 }
