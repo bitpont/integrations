@@ -177,7 +177,10 @@ function checkDisplayFee(route,quantity,row,output,inputFee,index,count){
   const fromOutput=symbol=>{
     check(rate==='0.40%'&&fee.endsWith(' '+symbol));
     const cost=displayUnits(fee.slice(0,-symbol.length-1),b.decimals);
-    check((output+cost)*40n/10000n===cost);
+    // Velora floors net output and fee independently. Each 250 gross units
+    // yields 249 net units and one fee unit, with at most 248 extra net units.
+    if(name==='Velora')check(output*40n/9960n===cost);
+    else check((output+cost)*40n/10000n===cost);
   };
   if(route.kind==='bridge'){
     check(count===1&&name==='deBridge');

@@ -483,3 +483,17 @@ test('both quote clients distinguish gross output fees, input fees and provider 
   await assert.rejects(dynamic());
   await assert.rejects(shortcut());
 });
+
+test('Velora relay fees match independently rounded net output at the base-unit boundary',()=>{
+  const accept=(output,fee)=>checkMarketView({
+    market:base.url,quantity:'0.1',expiresAt:future(),notes:[],
+    rows:[{name:'Velora',rate:'0.40%',symbol:'USDC',output,minimum:output,fee:fee+' USDC'}]
+  },base,'0.1',50);
+  // Gross USDC of 156249999, 156250000 and 156250001 units produces
+  // net 155624999, 155625000 and 155625000, respectively.
+  accept('155.624999','0.624999');
+  accept('155.625','0.625');
+  assert.throws(()=>accept('155.625','0.624999'));
+  assert.throws(()=>accept('155.624999','0.625'));
+  assert.throws(()=>accept('155.625','0.625001'));
+});
