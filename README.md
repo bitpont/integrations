@@ -4,6 +4,8 @@
 
 Choose where the customer needs the funds. These links open the selected market on Bitpont.com. The customer enters an amount and reviews the minimum received and [route fees](https://www.bitpont.com/fees/).
 
+**Building a wallet or an x402 checkout?** When the customer needs USDC on Base, offer a [swap from ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [bridge from Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Add the USDC funding panel](examples/usdc-funding/README.md) to choose among seven destination networks or show a link only when a checked balance falls short.
+
 ## Connect an AI agent to Bitpont
 
 [Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
@@ -39,6 +41,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Use case | Guide |
 | --- | --- |
 | Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
+| Wallet funding and x402 | [Offer a USDC swap or bridge before payment](examples/usdc-funding/README.md) |
 | WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |

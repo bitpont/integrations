@@ -1,0 +1,63 @@
+// Public market links only. The caller chooses the network and supplies its own
+// fresh balance. No wallet access, HTTP requests, signing or automatic retries.
+// USDC issuances: https://developers.circle.com/stablecoins/usdc-contract-addresses
+export const markets = Object.freeze([
+  ['Base', 'eip155:8453', 'ETH', '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913'],
+  ['Solana', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', 'SOL', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'],
+  ['Ethereum', 'eip155:1', 'ETH', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
+  ['Arbitrum', 'eip155:42161', 'ETH', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
+  ['Avalanche', 'eip155:43114', 'AVAX', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+  ['Polygon', 'eip155:137', 'POL', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+  ['Optimism', 'eip155:10', 'ETH', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+].map(([name, network, native, asset]) => Object.freeze({name, network, native, asset})));
+
+function identify(token) {
+  if (typeof token?.asset !== 'string') return;
+  return markets.find(m => m.network === token.network && (m.native === 'SOL'
+    ? token.asset === m.asset
+    : /^0x[0-9a-fA-F]{40}$/.test(token.asset) && token.asset.toLowerCase() === m.asset));
+}
+
+// Use only reviewed constants in URLs, never a path, redirect or payee from a request.
+export function fundingOptions(token) {
+  const to = identify(token);
+  if (!to) return [];
+  const target = to.name.toLowerCase();
+  return [to, ...markets.filter(m => m !== to)].map(from => {
+    const swap = from === to;
+    const path = swap
+      ? '/swap/' + (target === 'solana' ? '' : target + '/') + to.native.toLowerCase() + '/usdc/#swap-workspace'
+      : '/bridge/' + from.name.toLowerCase() + '/usdc/' + target + '/usdc/#bridgeTicket';
+    const label = swap ? 'Swap ' + to.native + ' to USDC on ' + to.name
+      : 'Bridge USDC from ' + from.name + ' to ' + to.name;
+    return {kind: swap ? 'swap' : 'bridge', from, to, label, url: 'https://www.bitpont.com' + path};
+  });
+}
+
+// Balance and request are decimal strings in atomic units (1 USDC = 1,000,000).
+function units(value, market) {
+  if (typeof value !== 'string' || value.length > 78 || !/^(0|[1-9][0-9]*)$/.test(value)) return;
+  const n = BigInt(value);
+  if (n < (1n << (market.native === 'SOL' ? 64n : 256n))) return n;
+}
+
+// Pass the original v2 client context. This projects the selected funding need
+// only. The payment client remains responsible for validating the whole request.
+export function reviewX402(context, balance) {
+  const {paymentRequired, selectedRequirements: selected} = context ?? {};
+  const market = identify(selected);
+  const amount = market && units(selected.amount, market);
+  if (paymentRequired?.x402Version !== 2 || !Array.isArray(paymentRequired.accepts) ||
+      !paymentRequired.accepts.includes(selected) || selected?.scheme !== 'exact' || !amount ||
+      typeof selected.payTo !== 'string' || !selected.payTo.trim() ||
+      !Number.isSafeInteger(selected.maxTimeoutSeconds) || selected.maxTimeoutSeconds <= 0) {
+    return {state: 'unsupported', options: []};
+  }
+  const available = identify(balance) === market ? units(balance.units, market) : undefined;
+  if (available === undefined) return {state: 'balance-unknown', market, options: []};
+  if (available >= amount) return {state: 'covered', market, options: []};
+  return {
+    state: 'shortfall', market, missingUnits: String(amount - available),
+    options: fundingOptions(market)
+  };
+}
