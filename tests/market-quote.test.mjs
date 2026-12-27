@@ -38,12 +38,12 @@ test('disconnected EVM quote uses base units, no credentials or address, optiona
   assert.equal(input.endpoint,url+'/api/v1/agent/swap/network-quote');
   assert.equal(input.body.amount,'0.1');assert.equal(input.body.wallet,owner);
   const q=evm(base,owner);
-  q.routes.unshift({provider:'zerox',feeBps:0,feeRecipient:null,expectedFeeBaseUnits:'0',
+  q.routes.unshift({provider:'oneinch',feeBps:0,feeRecipient:null,expectedFeeBaseUnits:'0',
     amountOut:'146349277',minOut:'145617531'});
   const data=wrapped(base,q,'swapQuote',q.amount);
   const result=await quoteMarket(base,'0.1',50,owner,stub(data));
   checkMarketView(result,base,'0.1',50);
-  assert.deepEqual(result.rows.map(r=>[r.name,r.rate]),[['0x','0%'],['KyberSwap','0.40%']]);
+  assert.deepEqual(result.rows.map(r=>[r.name,r.rate]),[['1inch','0%'],['KyberSwap','0.40%']]);
   assert.ok(!JSON.stringify(result).includes(owner));
   data.data.workspace='/swap/elsewhere/';
   await assert.rejects(quoteMarket(base,'0.1',50,owner,stub(data)));
@@ -359,12 +359,11 @@ test('the widget checks every swap row and uses the selected slippage even with 
     {name:'other'},{rate:'0%',fee:'0 WETH'},{fee:'0.0004 USDC'},{fee:'0.000400000000000001 WETH'}]){
     assert.throws(()=>verify({...view,rows:[{...row,...delta}]}));
   }
-  for(const name of ['0x','1inch']){
-    const free={...row,name,rate:'0%',fee:'0 WETH'};
-    verify({...view,rows:[free,row]});
-    assert.throws(()=>verify({...view,rows:[free,{...row,fee:'0 WETH'}]}));
-    assert.throws(()=>verify({...view,rows:[{...row,name}]}));
-  }
+  const free={...row,name:'1inch',rate:'0%',fee:'0 WETH'};
+  verify({...view,rows:[free,row]});
+  assert.throws(()=>verify({...view,rows:[free,{...row,fee:'0 WETH'}]}));
+  assert.throws(()=>verify({...view,rows:[{...row,name:'1inch'}]}));
+  assert.throws(()=>verify({...view,rows:[{...free,name:'0x'}]}));
 });
 
 test('the widget keeps bridge costs separate from swap slippage and checks the source fee',()=>{
@@ -416,4 +415,71 @@ test('the packaged catalogue constructs a directed request on every supported so
       else assert.equal(body.sourceChain,n.chain);
     }
   }
+});
+
+test('market quotes accept reviewed revisions only and still check fees',async()=>{
+  const q=evm();
+  const ask=revision=>quoteMarket(base,'0.1',50,'',async()=>Response.json(q,
+    {headers:{'X-Bitpont-API-Revision':revision}}));
+  for(const version of ['1.36.0','1.37.0'])await ask(version);
+  for(const version of ['','1.37.1','2.0.0'])await assert.rejects(ask(version),/version/);
+  q.routes[0].feeRecipient=owner;
+  await assert.rejects(ask('1.37.0'));
+});
+
+test('both quote clients distinguish gross output fees, input fees and provider costs',async()=>{
+  const {requestQuote}=await import('../core/quote.mjs');
+  const {describeQuote,formatQuote}=await import('../core/display.mjs');
+  const q=evm(base,owner);
+  const input={feeBps:40,feeBasis:'input',feeRecipient:standard,feeToken:base.from.address,
+    expectedFeeBaseUnits:'400000000000000',amountOut:'156200000',minOut:'155419000'};
+  const velora={id:'velora',provider:'velora',grossOutput:'156903861',amountOut:'156276245',
+    minOut:'155494863',feeBps:40,feeBasis:'output',feeRecipient:standard,
+    feeToken:base.to.address,expectedFeeBaseUnits:'627615'};
+  const zeroX={...input,provider:'zerox',id:'zerox',
+    providerFee:{amount:'234449',token:base.to.address,label:'hidden'}};
+  const others=[...q.routes,{...input,provider:'lifi'},
+    {provider:'oneinch',feeBps:0,expectedFeeBaseUnits:'0',amountOut:'156200000',minOut:'155419000'}];
+  q.routes=[velora,zeroX,...others];
+  const dynamic=()=>quoteMarket(base,'0.1',50,owner,stub(wrapped(base,q,'swapQuote',q.amount)));
+  const shortcut=()=>requestQuote(base.id,'0.1',50,owner,stub({data:q}));
+  const quote=await shortcut();
+  assert.ok(!JSON.stringify(quote).includes('hidden'));
+  assert.match(formatQuote(base,quote),/Combined fee 0.40% \(0.627615 USDC\)/);
+  const view=await dynamic();
+  checkMarketView(view,base,'0.1',50);
+  for(const result of [view,describeQuote(base,quote)]){
+    assert.equal(result.rows.length,5);
+    assert.equal(result.rows[0].output,'156.276245');
+    assert.equal(result.rows[0].fee,'0.627615 USDC');
+    assert.equal(result.rows[1].fee,'0.0004 WETH');
+    assert.match(result.notes.join(' '),/0.234449 USDC/);
+  }
+  for(const [index,changes] of [
+    [0,[{grossOutput:'156903862'},{amountOut:'156276246'},{expectedFeeBaseUnits:'627616'},
+        {feeToken:base.from.address},{feeBasis:'input'},{feeRecipient:owner},{feeBps:0}]],
+    [1,[{feeBps:0},{expectedFeeBaseUnits:'0'},{feeRecipient:owner},{feeToken:base.to.address},
+        {id:'lifi'},{feeBasis:'output'},{providerFee:{token:owner,amount:'1'}},
+        {providerFee:{token:base.from.address,amount:'-1'}}]]
+  ]){
+    const original=q.routes[index];
+    for(const delta of changes){
+      q.routes[index]={...original,...delta};
+      await assert.rejects(dynamic());
+      await assert.rejects(shortcut());
+    }
+    q.routes[index]=original;
+  }
+  for(const [i,fee] of [[0,'0.627616 USDC'],[1,'0 WETH']]){
+    const bad=structuredClone(view);
+    bad.rows[i].fee=fee;
+    assert.throws(()=>checkMarketView(bad,base,'0.1',50));
+  }
+  q.routes=[{...zeroX,providerFee:{token:base.from.address,amount:'150000000000000'}}];
+  assert.match((await dynamic()).notes.join(' '),/0.00015 WETH/);
+  q.routes=[{...zeroX,providerFee:null}];
+  assert.match((await dynamic()).notes.join(' '),/did not report/);
+  q.routes=[...others,zeroX,velora,zeroX];
+  await assert.rejects(dynamic());
+  await assert.rejects(shortcut());
 });

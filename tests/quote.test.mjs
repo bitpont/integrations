@@ -119,3 +119,11 @@ test('Jupiter shortcuts reject malformed times and honor a shorter provider dead
     d=>d.fee.amountSource='input-estimate',d=>delete d.fee.amountSource]) await assert.rejects(ask(sol,change));
   assert.equal((await ask(sol,(d,j)=>j.expiresAt=deadline)).expiresAt,deadline);
 });
+
+test('reviewed API 1.37.0 supports shortcuts without skipping receipt or fee checks',async()=>{
+ for(const id of [bridge,sol,evm])await ask(id,undefined,'1.37.0');
+ await assert.rejects(ask(bridge,d=>d.fee.recipient=d.destination.address,'1.37.0'));
+ await assert.rejects(ask(sol,d=>d.feeReady=false,'1.37.0'));
+ await assert.rejects(ask(evm,(d,j)=>j.state='partial','1.37.0'));
+ await assert.rejects(ask(evm,undefined,'1.37.1'));
+});
