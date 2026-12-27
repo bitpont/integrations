@@ -4,6 +4,17 @@ If a checkout needs USDC on Base, a customer with ETH on Base can [review a swap
 
 Use the **funding panel** on a deposit screen or [check an x402 shortfall](#check-an-x402-shortfall) before showing any link. Both use the same seven mainnets. The user chooses whether to leave your app. No API key, wallet connection or relay is needed to show the options.
 
+## Simulate a Base checkout
+
+From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
+
+1. With 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
+2. Select a missing balance or another network and recheck. Both cases hide all funding links.
+3. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
+4. Cancel to discard the result. Reload to start again.
+
+The [checkout example](checkout.mjs) discards stale responses if a later check or cancellation wins. In production, bind the refreshed balance to the correct payer and chain, validate a new merchant request, and obtain separate approval for payment. Run `node --test tests/checkout.test.mjs` for offline regression tests.
+
 ## Add the funding panel
 
 Serve [funding.mjs](funding.mjs) and [element.mjs](element.mjs) together as JavaScript under `/bitpont/` on your origin. Keep the [integration license](../../LICENSE) with your copy. Load the module once. Put the panel next to your existing **Get USDC on Base** action.
