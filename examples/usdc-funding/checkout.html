@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Base USDC checkout simulator</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; color:#123634; background:#f4f7f6; font:16px/1.5 system-ui,sans-serif}
+    main {width:min(920px,92%); margin:auto; padding:32px 0}
+    header,footer {display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap}
+    header {padding-bottom:18px; border-bottom:1px solid #cddbd6}
+    header strong {font-size:24px; letter-spacing:-1px}
+    header span {border-radius:24px; background:#d8ece6; padding:5px 12px; font-size:14px}
+    a {color:#075b50; text-underline-offset:3px}
+    h1 {font-size:clamp(29px,5vw,46px); letter-spacing:-.04em; line-height:1.13; margin:34px 0 10px}
+    p {margin:9px 0 16px; color:#395752}
+    .grid {display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:26px 0}
+    section {padding:24px; background:white; border:1px solid #ccdcd7; border-radius:16px; min-width:0}
+    h2 {margin:0 0 12px; font-size:19px}
+    label,footer {font-size:14px}
+    label {font-weight:600; display:block}
+    button,select,.action {display:block; width:100%; min-height:44px; margin:7px 0 14px; padding:10px 12px; border-radius:9px; font:inherit}
+    select {color:inherit; background:white; border:1px solid #829c96}
+    button,.action {border:0; cursor:pointer; font-weight:600; background:#075b50; color:white; text-align:center; text-decoration:none}
+    button:hover,.action:hover {background:#123634}
+    button:disabled {background:#c9d9d4; color:#425955; cursor:default}
+    #cancel {background:#eef4f1; color:#15443d}
+    #amount {font-size:30px; font-weight:650; letter-spacing:-1px; color:#123634}
+    [hidden] {display:none}
+    @media(max-width:720px) {.grid {grid-template-columns:1fr} section {padding:18px} main {padding:16px 0}}
+  </style>
+</head>
+<body>
+<main>
+  <header><strong>bitpont</strong><span>Simulation · No wallet</span></header>
+  <h1>Base USDC checkout simulator</h1>
+  <p>Try a 25 USDC order. Change the sample balance and check it again after a simulated deposit. This page cannot create or sign payments.</p>
+  <div class="grid">
+    <section>
+      <h2>Sample order on Base</h2>
+      <label for="funds">Spendable balance</label>
+      <select id="funds">
+        <option value="18000000">18 USDC on Base</option>
+        <option value="25000000">25 USDC on Base</option>
+        <option value="31000000">31 USDC on Base</option>
+        <option value="unknown">Balance unavailable</option>
+        <option value="other">25 USDC on another network</option>
+      </select>
+      <button id="check">Check balance and terms</button>
+      <button id="cancel">Cancel checkout</button>
+      <a href="./index.html">Explore all seven destinations</a>
+    </section>
+    <section>
+      <h2>Funding review</h2>
+      <div role="status"><div id="amount">Check balance</div><p id="message">Use the sample order to start.</p></div>
+      <div id="options" hidden>
+        <label for="route">Optional funding route</label>
+        <select id="route"></select>
+        <a class="action" id="open" target="_blank" rel="noopener noreferrer">Review on Bitpont ↗</a>
+        <small>This opens a live market in a new tab. No amount or merchant is forwarded. You can finish the simulation without opening it.</small>
+      </div>
+    </section>
+  </div>
+  <footer><span>Confirm the destination balance before a separate payment approval.</span>
+  <a href="https://www.bitpont.com/fees/" target="_blank" rel="noopener noreferrer">Review route fees ↗</a></footer>
+  <noscript>Enable JavaScript to run the simulation.</noscript>
+</main>
+<script type="module">
+  import { base, checkout, sampleRequest } from './checkout.mjs';
+  const get = id => document.getElementById(id);
+  const session = checkout();
+  const funds = get('funds');
+  const route = get('route');
+  function show(title, explanation) {
+    get('amount').textContent = title;
+    get('message').textContent = explanation;
+    get('options').hidden = true;
+    route.replaceChildren();
+    get('open').removeAttribute('href');
+  }
+  function balance() {
+    if (funds.value === 'unknown') return undefined;
+    if (funds.value === 'other') return { network: 'eip155:1', asset: base.asset, units: '25000000' };
+    return { ...base, units: funds.value };
+  }
+  route.onchange = () => { get('open').href = route.value; };
+  funds.onchange = () => show('Check again', 'The sample balance changed. Refresh the balance and terms.');
+  async function check() {
+    show('Checking', 'Reading sample data.');
+    const result = await session.check(balance, () => sampleRequest());
+    if (result.state === 'superseded' || result.state === 'cancelled') return;
+    if (result.state === 'covered') {
+      show('Balance sufficient', 'No funding needed. A real checkout still requires a separate review of the merchant, gas and payment terms. No payment was made.');
+    } else if (result.state === 'shortfall') {
+      const decimal = result.missingUnits.padStart(7, '0');
+      const amount = decimal.slice(0, -6) + ('.' + decimal.slice(-6)).replace(/\.?0+$/, '');
+      show(amount + ' USDC short', 'This is the amount missing on Base. Actual swap input depends on the quote and fees.');
+      for (const option of result.options) route.add(new Option(option.label, option.url));
+      route.onchange();
+      get('options').hidden = false;
+    } else {
+      show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
+    }
+  }
+  get('check').onclick = check;
+  get('cancel').onclick = () => {
+    session.cancel();
+    show('Checkout cancelled', 'No payment was made. Reload this page to start a new simulation.');
+    for (const control of [funds, get('check'), get('cancel')]) control.disabled = true;
+  };
+  check();
+</script>
+</body></html>
