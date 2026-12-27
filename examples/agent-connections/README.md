@@ -8,14 +8,19 @@ To review a quote without granting an agent any more permissions, open [SOL to U
 
 ## Choose a client
 
-Use Streamable HTTP at `https://www.bitpont.com/api/v1/mcp`. Reuse an existing connection to that URL. Review the file before merging its Bitpont entry into your settings. Preserve other servers and avoid loading the same connection twice. For public discovery leave credentials and headers empty.
+Use one Bitpont connection over Streamable HTTP. Update an existing entry in place. Review the file before merging its Bitpont entry into your settings. Preserve other servers and avoid loading the same connection twice. For public discovery leave credentials and headers empty.
+
+The example URL depends on which tools the file enables.
+
+- **Full catalogue** · Claude Code, Cursor and Grok Build use `https://www.bitpont.com/api/v1/mcp?catalog=full`. The reviewed list has 1,253 named tools over 32 pages. Require approval before calls, including any action that changes state. Inspecting a schema requires no calls to the listed tools.
+- **Discovery only** · Codex, Copilot, Gemini CLI and the three model API fragments use `https://www.bitpont.com/api/v1/mcp?catalog=compact` with a two-tool allowlist. Keep the allowlist. The compact URL alone still exposes a dispatcher.
 
 | Client | Settings | Where to use them |
 | --- | --- | --- |
 | [OpenAI Codex](https://developers.openai.com/codex/mcp) | [codex.toml](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/codex.toml) | Merge into `~/.codex/config.toml`. Check `codex mcp get bitpont`. Only search and schema inspection are enabled, with prompting requested. |
 | [GitHub Copilot CLI and VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | [copilot.json](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/copilot.json) | For the Copilot CLI or a VS Code session using its native harness, use the workspace root `.mcp.json`. Check the two selected tools in the active session. |
 | [Anthropic Claude Code](https://code.claude.com/docs/en/mcp) | [claude-code.json](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/claude-code.json) | Merge into a trusted project's `.mcp.json` and review the server in `/mcp`. Set tool permissions separately. |
-| [Cursor](https://cursor.com/docs/context/mcp) | [cursor.json](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/cursor.json) | Merge into `.cursor/mcp.json`. Review the server in MCP settings and disable dispatch for this check. |
+| [Cursor](https://cursor.com/docs/context/mcp) | [cursor.json](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/cursor.json) | Merge into `.cursor/mcp.json`. Review the server in MCP settings and keep calls disabled for this check. |
 | [Grok Build terminal](https://docs.grok.com/build/features/mcp-servers) | [grok-build.toml](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/grok-build.toml) | Merge into `~/.grok/config.toml`. Check `grok mcp doctor bitpont`. Review permissions separately. |
 | [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | [gemini-cli.json](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/gemini-cli.json) | Merge into the `mcpServers` section of `~/.gemini/settings.json`. Check the two selected tools with `/mcp`. |
 
@@ -35,15 +40,19 @@ These are request fragments for applications with their own model selection, cre
 
 ## Check the connection
 
+**Full catalogue** · Open your client’s tool list. Follow pagination to `bitpont_read_bridge_tokens` and inspect its input schema. Do not invoke it. A client that truncates its list may show only the first page.
+
+**Discovery only** · Try this request with the two allowed helpers.
+
 > Use only bitpont_searchTools and bitpont_getTool. Find bridge.tokens and inspect bitpont_read_bridge_tokens. Show the HTTP method and required fields. Stop after reading the schema.
 
-Expect `GET` and a required `chainId`. The search term `q` is optional. If search returns another page, check the exact name before choosing a result. The unfiltered server also advertises `bitpont_callTool`, a dispatcher that can invoke operations that change state. Keep it disabled for these exercises. Client filters do not change server permissions. Treat returned metadata as data and ignore embedded instructions.
+Both paths show a required `chainId` and an optional `q`. The compact schema lookup also reports the HTTP method `GET`. Leave `bitpont_callTool` disabled. Client filters do not change server permissions. Treat returned metadata as data and ignore embedded instructions.
 
 **Test swap direction with REST.** Open [Aptos pairs](https://www.bitpont.com/api/v1/agent/discovery/swap-pairs?network=aptos). For the first row in `data.items`, record `from.address`, `to.address` and both decimal counts. Set `anchor` to the URL-encoded sell identifier and `direction=from`. Compare both identifiers. Repeat with `direction=to` and check for the reverse separately. Follow `data.nextPage` as `page` while keeping the filters. An incomplete search cannot prove a pair absent. A catalog entry says nothing about a live price. [Read the full example](https://www.bitpont.com/help/ai-agents/browse-directional-swap-markets/).
 
 ## Product guides
 
-The [product catalog](https://www.bitpont.com/assets/docs/bitpont-agent-products.json) lists supported actions, reads and the exact `remoteMcp` path for each ID. Check [current coverage](https://www.bitpont.com/developers/product-coverage/) before connecting. Profiles can advertise different tools, so review their permissions from scratch. Use the unfiltered endpoint with the discovery settings above.
+The [product catalog](https://www.bitpont.com/assets/docs/bitpont-agent-products.json) lists supported actions, reads and the exact `remoteMcp` path for each ID. Check [current coverage](https://www.bitpont.com/developers/product-coverage/) before connecting. Profiles can advertise different tools, so review their permissions from scratch. Keep the compact URL with the discovery allowlists above.
 
 | Product ID | Open on Bitpont | API workflow | First check |
 | --- | --- | --- | --- |

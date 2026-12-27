@@ -26,7 +26,7 @@ The exported flow embeds four standard Langflow components. Keep the [Langflow M
 
 ## Compare with hosted MCP
 
-[Connect a client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp` and try this request.
+[Connect a client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp?catalog=compact` and try this request.
 
 > Inspect bitpont_read_bridge_tokens with bitpont_getTool. Proceed only if it is public and read-only. Use bitpont_callTool with chainId evm:5042 and q USDC. Return all exact USDC matches grouped by chain, address and native status. Include decimal counts, conflicts, coverage and freshness. Stop before a quote.
 

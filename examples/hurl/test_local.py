@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-MCP = "/api/v1/mcp"
+MCP = "/api/v1/mcp?catalog=compact"
 API = "/api/v1/read/bridge.networks"
 NAME = "bitpont_read_bridge_networks"
 PROTOCOL = "2025-11-25"

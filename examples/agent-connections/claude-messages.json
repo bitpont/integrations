@@ -2,7 +2,7 @@
   "mcp_servers": [
     {
       "type": "url",
-      "url": "https://www.bitpont.com/api/v1/mcp",
+      "url": "https://www.bitpont.com/api/v1/mcp?catalog=compact",
       "name": "bitpont"
     }
   ],

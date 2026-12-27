@@ -8,7 +8,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from coinbase_agentkit import Action, ActionProvider
 from pydantic import BaseModel, ConfigDict
 
-MCP = "https://www.bitpont.com/api/v1/mcp"
+MCP = "https://www.bitpont.com/api/v1/mcp?catalog=compact"
 VERSION = "2025-11-25"
 TOOL = "bitpont_read_bridge_tokens"
 # Circle mainnet USDC ERC-20 references, checked 2026-12-19.

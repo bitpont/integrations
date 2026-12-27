@@ -1,14 +1,14 @@
 {
   "name": "bitpont-mcp-remote",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Bitpont"
   },
-  "description": "Connect Quantcept to Bitpont’s hosted MCP. Keep approvals enabled. The dispatcher can invoke operations beyond public lookups.",
+  "description": "Connect Quantcept to Bitpont’s full hosted MCP catalogue. Keep approvals enabled for individual tools, including actions that can change state.",
   "mcpServers": {
     "bitpont": {
       "type": "http",
-      "url": "https://www.bitpont.com/api/v1/mcp"
+      "url": "https://www.bitpont.com/api/v1/mcp?catalog=full"
     }
   }
 }

@@ -20,7 +20,7 @@ Check `Status`, `CheckedUTC` and `ObservedUTC` together. The status describes th
 
 Open the market URL to review live terms, risks and [fees](https://www.bitpont.com/fees/). Transactions require wallet approval and can incur network costs. The query cannot initiate a transaction.
 
-For an AI client, follow the [Bitpont setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and use `https://www.bitpont.com/api/v1/mcp` over Streamable HTTP. Keep approval enabled for `bitpont_callTool`, which can change state.
+For an AI client, follow the [Bitpont setup guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) and use `https://www.bitpont.com/api/v1/mcp?catalog=compact` over Streamable HTTP. Keep approval enabled for `bitpont_callTool`, which can change state.
 
 ## Validation
 

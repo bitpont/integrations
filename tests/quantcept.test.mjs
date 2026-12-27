@@ -23,7 +23,7 @@ test('Bitpont catalog selects exactly the intended Git folder', () => {
 test('Manifest declares only a hosted server and metadata', () => {
   assert.deepEqual(Object.keys(manifest).sort(), ['author', 'description', 'mcpServers', 'name', 'version'])
   assert.deepEqual(manifest.mcpServers, {
-    bitpont: { type: 'http', url: 'https://www.bitpont.com/api/v1/mcp' }
+    bitpont: { type: 'http', url: 'https://www.bitpont.com/api/v1/mcp?catalog=full' }
   })
 })
 
