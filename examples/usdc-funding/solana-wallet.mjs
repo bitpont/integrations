@@ -12,7 +12,7 @@ const lamports = n => typeof n === 'bigint' && n > 0n && n < (1n << 64n);
 
 export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source }) {
   const terms = parseFundingOrder(order, 'usdc');
-  const { kind, amount, swapReserve, readBridgeInput, expiresAt } = source ?? {};
+  const { kind, amount, swapReserve, accountRent, readBridgeInput, expiresAt } = source ?? {};
   if (terms?.to.native !== 'SOL' || !Number.isSafeInteger(expiresAt) || !lamports(paymentReserve) ||
       !(kind === 'swap' ? lamports(amount) && lamports(swapReserve)
         : kind === 'bridge' && typeof readBridgeInput === 'function')) return;
@@ -42,16 +42,31 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
       commitment: 'confirmed', abortSignal: signal
     });
     check();
-    if (!owner?.exists || owner.executable !== false || owner.programAddress !== system ||
-        owner.data.length !== 0 || !lamports(owner.lamports) || owner.lamports < paymentReserve ||
-        !token?.exists || token.executable !== false || token.programAddress !== TOKEN_PROGRAM_ADDRESS ||
-        token.data.length !== getTokenSize()) throw new Error('Check SOL and the USDC account');
-    const data = decodeToken(token).data;
-    if (data.mint !== asset || data.owner !== payer || data.state !== AccountState.Initialized) {
+    if (!owner?.exists || owner.address !== payer || owner.executable !== false ||
+        owner.programAddress !== system || owner.data.length !== 0 || !lamports(owner.lamports) ||
+        owner.lamports < paymentReserve || token?.address !== ata) {
+      throw new Error('Check SOL and the USDC account');
+    }
+
+    let available, rent = 0n;
+    if (token.exists === true) {
+      if (token.executable !== false || token.programAddress !== TOKEN_PROGRAM_ADDRESS ||
+          token.data.length !== getTokenSize()) throw new Error('Check the payer USDC account');
+      const data = decodeToken(token).data;
+      if (data.mint !== asset || data.owner !== payer || data.state !== AccountState.Initialized) {
+        throw new Error('Check the payer USDC account');
+      }
+      available = data.amount;
+    } else if (token.exists === false && kind === 'swap' && lamports(accountRent)) {
+      // The confirmed read found no associated account. Include rent in the
+      // swap reserve before showing a market for a first USDC balance.
+      available = 0n;
+      rent = accountRent;
+    } else {
       throw new Error('Check the payer USDC account');
     }
-    const usdc = { accountId, network, asset, units: data.amount.toString() };
-    if (data.amount >= terms.amount) return { validUntil, usdc };
+    const usdc = { accountId, network, asset, units: available.toString() };
+    if (available >= terms.amount) return { validUntil, usdc };
 
     if (kind === 'bridge') {
       const input = await readBridgeInput(signal);
@@ -65,7 +80,7 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
       source: {
         network, asset: system, amount: amount.toString(),
         gas: { accountId, network, asset: system, units: owner.lamports.toString(),
-          requiredUnits: (swapReserve + paymentReserve).toString() }
+          requiredUnits: (swapReserve + paymentReserve + rent).toString() }
       }
     };
   };

@@ -26,7 +26,7 @@ function fixture() {
     token: { owner: payer, mint, state: AccountState.Initialized, amount: 18000000n,
       delegate: null, isNative: null, delegatedAmount: 0n, closeAuthority: null },
     sol: { owner: system, executable: false, lamports: 120000000n, data: ['', 'base64'] },
-    program: TOKEN_PROGRAM_ADDRESS, calls: [], missing: false, afterRead: () => {}
+    program: TOKEN_PROGRAM_ADDRESS, calls: [], missing: false, truncated: false, afterRead: () => {}
   };
   const options = {
     order, selected: () => account, wallet: { accounts: [account] }, paymentReserve: 5000000n,
@@ -39,6 +39,7 @@ function fixture() {
         state.calls.push(addresses);
         const data = Buffer.from(getTokenEncoder().encode(state.token)).toString('base64');
         state.afterRead();
+        if (state.truncated) return { context: { slot: 1n }, value: [state.sol] };
         return { context: { slot: 1n }, value: [state.sol, state.missing ? null :
           { owner: state.program, executable: false, lamports: 2039280n, data: [data, 'base64'] }] };
       } })
@@ -59,6 +60,36 @@ test('one confirmed read checks the payer and exact associated USDC account, wit
   assert.equal((await review()).url, undefined);
   state.token.amount = 25000000n;
   assert.equal((await review()).state, 'covered');
+});
+
+test('a first SOL swap requires known USDC account rent and a later balance check', async () => {
+  const { options, state, review } = fixture();
+  state.missing = true;
+  options.source.accountRent = 2039280n;
+  state.sol.lamports += options.source.accountRent;
+  const first = await review();
+  assert.equal(first.missingUnits, '25000000');
+  assert.equal(first.url, 'https://www.bitpont.com/swap/sol/usdc/#swap-workspace');
+  state.sol.lamports -= 1n;
+  assert.equal((await review()).url, undefined);
+  state.truncated = true;
+  await assert.rejects(review(), /Check SOL and the USDC account/);
+  state.truncated = false;
+  state.missing = false;
+  state.token.amount = 25000000n;
+  assert.equal((await review()).state, 'covered');
+});
+
+test('a missing Solana account with unknown rent or an EVM source stays blocked', async () => {
+  const { options, state, review } = fixture();
+  state.missing = true;
+  for (const rent of [undefined, 0n, -1n, '2039280']) {
+    options.source.accountRent = rent;
+    await assert.rejects(review(), /Check the payer USDC account/);
+  }
+  options.source = { kind: 'bridge', expiresAt: options.order.expiresAt,
+    readBridgeInput: async () => assert.fail('Unexpected bridge read') };
+  await assert.rejects(review(), /Check the payer USDC account/);
 });
 
 test('check the selected Polygon input only after a shortfall', async () => {
