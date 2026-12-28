@@ -13,35 +13,50 @@ export function sampleRequest(amount = '25000000') {
 // Ignore superseded results, including reads still pending when the user cancels.
 // A click, a tab focus event or a source receipt must never mark the order paid.
 export function checkout() {
-  let generation = 0;
+  let active;
   let state = 'idle';
   const empty = state => ({ state, options: [] });
+
+  async function review(current, readBalance, freshRequest) {
+    let balance;
+    try { balance = await readBalance(); } catch { balance = undefined; }
+    if (active !== current) return empty('superseded');
+    // Re-read the offer as well. A previous payment request may have expired.
+    let context;
+    try { context = await freshRequest(); } catch { context = undefined; }
+    if (active !== current) return empty('superseded');
+    // Restrict the demo to Base. reviewX402 checks the exact USDC contract
+    // using the same EVM address rules as the funding panel.
+    return context?.selectedRequirements?.network === base.network
+      ? reviewX402(context, balance, { nativeBridges: true })
+      : empty('unsupported');
+  }
+
   return {
     get state() { return state; },
     cancel() {
-      generation++;
+      active?.();
+      active = undefined;
       state = 'cancelled';
       return empty(state);
     },
     async check(readBalance, freshRequest) {
       if (state === 'cancelled') return empty(state);
-      const current = ++generation;
+      active?.();
       state = 'checking';
-      let balance;
-      try { balance = await readBalance(); } catch { balance = undefined; }
-      if (current !== generation) return empty('superseded');
-      // Re-read the offer as well. A previous payment request may have expired.
-      let context;
-      try { context = await freshRequest(); } catch { context = undefined; }
-      if (current !== generation) return empty('superseded');
-      const offer = context?.selectedRequirements;
-      if (offer?.network !== base.network || offer.asset !== base.asset) {
-        state = 'unsupported';
-        return empty(state);
+      // Release the caller even when the host never settles a pending read.
+      const superseded = new Promise(resolve => {
+        active = () => resolve(empty('superseded'));
+      });
+      const current = active;
+      try {
+        const result = await Promise.race([review(current, readBalance, freshRequest), superseded]);
+        if (active !== current) return empty('superseded');
+        state = result.state;
+        return result;
+      } finally {
+        if (active === current) active = undefined;
       }
-      const result = reviewX402(context, balance, { nativeBridges: true });
-      state = result.state;
-      return result;
     }
   };
 }
