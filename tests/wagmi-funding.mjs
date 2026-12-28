@@ -5,7 +5,8 @@ import { createConfig, connect, custom, disconnect, mock } from '@wagmi/core';
 import { base, arbitrum } from 'viem/chains';
 import { JSDOM } from 'jsdom';
 import { erc20PaymentOrder } from './erc20-request.mjs';
-import { mountWagmiFunding } from './wagmi.mjs';
+import { x402Client } from '@x402/core/client';
+import { mountWagmiFunding, wagmiX402Order } from './wagmi.mjs';
 
 const payer = '0x' + '1'.repeat(40);
 const recipient = '0x' + '2'.repeat(40);
@@ -139,4 +140,66 @@ test('disconnect during a pending balance check suppresses late results and sour
   await sleep(0);
   assert.equal(root.childElementCount, 0);
   assert.ok(calls.every(([id]) => id === 8453));
+});
+
+function challenge() {
+  const network = 'eip155:8453';
+  const amount = '25000000';
+  const resourceUrl = 'https://example.invalid/report';
+  const invoice = { network, asset, amount, recipient, resourceUrl, accountId: 'private', expiresAt: Date.now() + 60000 };
+  const selectedRequirements = {
+    scheme: 'exact', network, asset, amount, payTo: recipient,
+    maxTimeoutSeconds: 60, extra: { name: 'USD Coin', version: '2' }
+  };
+  const paymentRequired = {
+    x402Version: 2, resource: { url: resourceUrl, description: 'Report', mimeType: 'text/plain' },
+    accepts: [selectedRequirements]
+  };
+  return { invoice, context: { selectedRequirements, paymentRequired } };
+}
+
+test('x402 preview checks the selected invoice before a Wagmi read and never creates a payment', async t => {
+  const { invoice, context } = challenge();
+  const client = new x402Client();
+  let order, attempted = false;
+  client.register(invoice.network, {
+    scheme: 'exact',
+    findDefaultAsset(id, chain) {
+      if (chain === invoice.network && id === asset) return { asset, decimals: 6, symbol: 'USDC' };
+    },
+    async createPaymentPayload() { attempted = true; throw new Error('Unexpected payment'); }
+  });
+  client.onBeforePaymentCreation(async selected => {
+    order = wagmiX402Order(selected, invoice);
+    return { abort: true, reason: 'Funding preview only' };
+  });
+  await assert.rejects(client.createPaymentPayload(context.paymentRequired), /Funding preview only/);
+  assert.equal(attempted, false);
+  assert.deepEqual(order, {
+    network: invoice.network, asset, amount: invoice.amount, accountId: 'private', expiresAt: invoice.expiresAt
+  });
+  const { check, root, calls } = await fixture(t, { override: { order } });
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.equal(attempted, false);
+});
+
+test('rejects detached x402 offers, altered terms and unrelated resources', () => {
+  const { invoice, context } = challenge();
+  const copy = { ...context.selectedRequirements };
+  assert.equal(wagmiX402Order({ ...context, selectedRequirements: copy }, invoice), undefined);
+  for (const change of [
+    { amount: '1' }, { recipient: payer }, { resourceUrl: 'https://example.invalid/another' },
+    { network: 'eip155:42161', asset: arbAsset }, { expiresAt: Date.now() - 1 }
+  ]) assert.equal(wagmiX402Order(context, { ...invoice, ...change }), undefined);
+  for (const change of [{ scheme: 'upto' }, { maxTimeoutSeconds: 0 }, { payTo: null }, { asset: 'USDC' }]) {
+    const data = challenge();
+    Object.assign(data.context.selectedRequirements, change);
+    assert.equal(wagmiX402Order(data.context, invoice), undefined);
+  }
+  for (const url of ['http://example.invalid/', 'https://user@example.invalid/', 'not a URL']) {
+    context.paymentRequired.resource.url = url;
+    assert.equal(wagmiX402Order(context, { ...invoice, resourceUrl: url }), undefined);
+  }
 });

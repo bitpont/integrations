@@ -35,4 +35,22 @@ Amounts and reserves are positive integer strings in atomic units. Use six decim
 - A [connection change](https://wagmi.sh/core/api/actions/watchConnection) removes the panel, including pending results. Call `panel?.destroy()` on unmount or whenever the order, payer, provider configuration, funding choice or estimate changes. Revalidate before mounting again.
 - A balance check does not guarantee spendability or output. Check the recipient, live minimum, fees and gas on Bitpont. After funding, verify settlement and balances again before requesting separate payment approval. Keep the original checkout available.
 
+## Preview an x402 v2 payment
+
+To check a selected `exact` payment, start with the dedicated [offline preview client](x402-preview.mjs). Replace its preview hook with the following code. Keep the signer and payment transport out of this client. Use a fresh preview for each request.
+
+```js
+import { wagmiX402Order } from './wagmi.mjs';
+
+let selectedOrder;
+client.onBeforePaymentCreation(async context => {
+  selectedOrder = wagmiX402Order(context, invoice);
+  return { abort: true, reason: 'Funding preview only' };
+});
+```
+
+Supply the verified invoice fields above plus `recipient` and the exact HTTPS `resourceUrl`. The app must independently authenticate the resource and approve its terms. A match checks the original offer in `accepts`, its network, native USDC contract, amount, recipient and resource. It does not authorize payment.
+
+Only after the expected preview abort, use a matching `selectedOrder` as `order` in the same panel. Discard it on errors or changes. For a small payment the funding costs could exceed the shortfall. Let the customer cancel. Never replay a payment or retry the resource automatically.
+
 Run `bash tests/wagmi-funding.sh` for the isolated Wagmi Core 3 and viem 2 example. The tests use a mock connector, simulated RPC and a local DOM. No private key, real wallet or public chain endpoint is needed.

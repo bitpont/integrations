@@ -2,11 +2,32 @@
 // the request. Never request accounts, change networks or start a payment here.
 import { getConnection, getPublicClient, watchConnection } from '@wagmi/core';
 import { erc20Abi } from 'viem';
-import { markets, parseFundingOrder } from './funding.mjs';
+import { markets, parseFundingOrder, reviewX402 } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const native = '0x' + '0'.repeat(40);
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
+
+// A preview-only x402 v2 client supplies its original, selected offer. The
+// checkout independently verifies the resource, recipient and payment terms.
+export function wagmiX402Order(context, invoice) {
+  const terms = parseFundingOrder(invoice, 'usdc');
+  if (!terms || !terms.to.network.startsWith('eip155:') || invoice.expiresAt <= Date.now()) return;
+  const { resourceUrl, recipient, amount, accountId, expiresAt } = invoice;
+  if (typeof resourceUrl !== 'string' || resourceUrl !== context?.paymentRequired?.resource?.url ||
+      !URL.canParse(resourceUrl) || typeof recipient !== 'string' ||
+      !/^0x[0-9a-fA-F]{40}$/.test(recipient) || recipient === native) return;
+  const url = new URL(resourceUrl);
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash) return;
+
+  // Without a balance, reviewX402 validates the original offer and returns
+  // its market only. Actual balances come from the connected wallet below.
+  const { market } = reviewX402(context);
+  const selected = context.selectedRequirements;
+  if (market !== terms.to || selected.amount !== amount ||
+      selected.payTo.toLowerCase() !== recipient.toLowerCase()) return;
+  return { network: market.network, asset: market.asset, amount, accountId, expiresAt };
+}
 
 export function mountWagmiFunding(root, { config, payer, order, source }) {
   const request = { ...order };

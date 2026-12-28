@@ -8,5 +8,5 @@ cp examples/usdc-funding/{funding,source-panel,erc20-request,wagmi}.mjs "$fixtur
 cp tests/wagmi-funding.mjs "$fixture/check.mjs"
 cd "$fixture"
 printf '{"private":true}\n' > package.json
-npm install --ignore-scripts --no-save --no-audit --no-fund --no-package-lock @wagmi/core@3.6.10 viem@2.58.15 jsdom@26.1.0
+npm install --ignore-scripts --no-save --no-audit --no-fund --no-package-lock @wagmi/core@3.6.10 viem@2.58.15 jsdom@26.1.0 @x402/core@2.35.0
 node --test --test-timeout=10000 check.mjs
