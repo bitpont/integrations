@@ -75,7 +75,10 @@ def check_expiry(page, path):
     assert len(requests)==count
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--disable-dev-shm-usage','--disable-gpu'])
+    def launch_browser():
+        return pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--disable-dev-shm-usage','--disable-gpu'])
+
+    browser = launch_browser()
     p = browser.new_page()
     p.clock.install()
     p.set_default_timeout(4000)
@@ -221,9 +224,11 @@ with sync_playwright() as pw:
     p.locator('bitpont-swap').evaluate("e=>e.setAttribute('route','bad')")
     expect(q('#open')).to_have_count(0)
     assert not errors, errors
-    p.close()
-    preview=root/'Bitpont-Widget-Studio-1.1.3.html'
+    browser.close()
+    preview=root/'Bitpont-Widget-Studio-1.2.0.html'
     if preview.exists():
+        # Isolate the offline file from the mocked network and clock in the Studio test.
+        browser = launch_browser()
         p=browser.new_page(viewport={'width':320,'height':840})
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('request',lambda r: errors.append(r.url) if r.url.startswith('http') else None)
@@ -241,6 +246,6 @@ with sync_playwright() as pw:
             expect(p.locator('#market-id')).to_contain_text('~polygon~')
             expect(p.locator('#out')).to_have_text('—')
             fits(p)
+        browser.close()
     assert not errors, errors
-    browser.close()
     print('Studio browser checks passed. Same-origin requests, mismatch rejection, both pickers, mobile, aliases and offline modes.')

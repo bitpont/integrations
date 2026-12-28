@@ -5,7 +5,7 @@ import zipfile
 
 base = Path(__file__).resolve().parent
 version = json.loads((base / 'package.json').read_text(encoding='utf-8'))['version']
-if version != '1.1.3':
+if version != '1.2.0':
     raise ValueError('Check the partner archive contents before changing the version')
 
 files = {

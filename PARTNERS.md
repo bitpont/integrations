@@ -1,10 +1,10 @@
-# Bitpont Partner Kit 1.1.3
+# Bitpont Partner Kit 1.2.0
 
 ## Connect an AI assistant
 
 Use [hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) for new connections. Choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp?catalog=full`. Keep tool approvals enabled. Public discovery works without a wallet, API key, local process or quote relay.
 
-For clients that accept a server URL in `mcpServers`, review [the hosted example](plugins/mcp.example.json). Check for an existing entry before copying it. Try a discovery request first.
+For clients that accept a server URL in `mcpServers`, review [the hosted example](plugins/mcp.example.json). Update an existing entry in place. Use `tools/list` after initialization and pass each `nextCursor` as `params.cursor` until it disappears. The full catalogue contains 1,253 tools across 32 pages. A client may display fewer. Try a discovery request first.
 
 > Find `bitpont_bridgeQuote` in the listed schemas. Show its required fields without invoking it.
 

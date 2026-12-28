@@ -1,5 +1,13 @@
 # Bitpont Integrations releases
 
+## 1.2.0
+
+- Use the widget and relay together for quotes from Bitpont API 1.36.0 and 1.37.0. The widget keeps the market link available when a quote expires.
+- Check 0x input fees, separate provider costs and Velora gross output fees. Reject inconsistent amounts and partial responses. Fee rates and collection addresses are unchanged.
+- Start hosted MCP discovery with the full catalogue of 1,253 named tools. The six local tools remain available through the existing adapter.
+
+**Upgrade** · Save your old MCP settings if your client reads `plugins/mcp.example.json` directly. The example now uses the hosted URL. Replace the widget and relay together, restart adapters and refresh cached scripts.
+
 ## 1.1.3
 
 - Included the existing Bitpont public integration license in the Partner Kit and linked it from the guides. The standalone widget includes the notice.
