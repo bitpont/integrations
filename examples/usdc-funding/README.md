@@ -16,7 +16,7 @@ If the balance is unknown, refresh it first. If the USDC is already there, skip 
 
 **After funding**, recheck the balance on Base and request separate payment approval. Opening a link or seeing a source transaction does not confirm delivery. If your app needs to verify delivery to a merchant, see [Bitpont’s wallet integration guide](https://www.bitpont.com/business/wallets/).
 
-For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel) or [check an x402 shortfall](#check-an-x402-shortfall).
+For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel), [fund a Solana Pay transfer](#fund-a-solana-pay-transfer) or [check an x402 shortfall](#check-an-x402-shortfall).
 
 ## Simulate a Base checkout
 
@@ -82,6 +82,31 @@ if (route) console.log(route.label, route.url);
 ```
 
 Use `inputSymbol` for the display label. The `asset` field on each market always identifies its USDC issuance, even when the user starts with a native asset. Verify the actual holding independently of its symbol. An unknown destination returns an empty list. Show the link only on request with `rel="noopener noreferrer"`. None of the URLs contains a balance, address, payee, callback or invoice identifier.
+
+## Fund a Solana Pay transfer
+
+A customer owes 25 USDC and has 18 USDC on Solana. If they choose SOL as the source, they can [review a swap](https://www.bitpont.com/swap/sol/usdc/#swap-workspace). If they choose Polygon USDC, they can [review a bridge](https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket). The panel shows one link after it checks a shortfall and a funded source. Bitpont can earn a fee on eligible routes.
+
+Use [solana-pay.mjs](solana-pay.mjs) **before payment**, after your wallet has validated a [Solana Pay transfer request](https://solana.com/developers/docs/tools/solana-pay/quickstart/transfer-requests) and confirmed the merchant. Supply the original URI and independent checkout terms from your app. Never derive the trusted terms from the QR code. This example supports mainnet USDC transfers only. It cannot authenticate a merchant or process transaction request URLs.
+
+```js
+import { solanaPayOrder } from './solana-pay.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
+
+export function offerFunding(root, previousPanel, verifiedUri, checkout, readSnapshot) {
+  previousPanel?.destroy();
+  const order = solanaPayOrder(verifiedUri, checkout);
+  if (order) return mountUsdcReview(root, order, readSnapshot);
+}
+```
+
+Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+Use the [source balance format](#verify-one-source-for-a-usdc-shortfall) for `readSnapshot`. Reserve SOL for the final payment and any account creation. For a bridge, check source gas separately. Ask the customer to confirm the receiving wallet, minimum of at least 7 USDC in this example and [current costs](https://www.bitpont.com/fees/). The customer funds their **own** wallet.
+
+Keep the returned panel for this checkout. Pass it as `previousPanel` whenever the request, wallet or source changes. Call `panel?.destroy()` when the checkout closes. On return, recheck balances, request status and expiry. The customer reviews and approves the original payment separately. Never retry a pending payment automatically.
+
+Run `node --test tests/solana-pay.test.mjs` from the repository root with Node.js 24. The test uses synthetic checkout data and no wallet.
 
 ## Check an x402 shortfall
 
