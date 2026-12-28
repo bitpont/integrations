@@ -1,0 +1,38 @@
+# Review USDC funding with Wagmi Core and viem
+
+A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the panel can open a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). If they choose USDC on Arbitrum, it can open a [bridge to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket). The panel shows one link after checking the selected funds and gas. Bitpont can earn a fee on eligible routes.
+
+## Attach to an existing checkout
+
+Use a dedicated empty element and the app’s existing [Wagmi connection](https://wagmi.sh/core/api/actions/getConnection). Confirm the customer wants to check balances. Verify that the request is unpaid, unexpired and has no pending transfer or approval. Independently validate the merchant, payer and payment terms. For a bridge, confirm the payer controls the same address on both networks, including any contract wallet deployment.
+
+```js
+import { erc20PaymentOrder } from './erc20-request.mjs';
+import { mountWagmiFunding } from './wagmi.mjs';
+
+export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
+  const order = erc20PaymentOrder(verifiedUri, invoice);
+  if (!order || order.network !== 'eip155:8453') return;
+  return mountWagmiFunding(root, {
+    config, payer, order,
+    source: {
+      chainId: 42161,
+      token: 'USDC',
+      amount: choice.usdcUnits,
+      gasReserve: choice.sourceReserveWei,
+      expiresAt: choice.estimateExpiresAt
+    }
+  });
+}
+```
+
+See the [EIP-681 request requirements](THIRDWEB.md) for the invoice fields. A checkout can also supply its own verified order with `network`, `asset`, `amount`, `accountId` and `expiresAt`. Bind the local account ID to the verified payer. For a Base swap use `chainId: 8453`, `token: 'native'` and the selected ETH input in wei.
+
+Amounts and reserves are positive integer strings in atomic units. Use six decimals for USDC and 18 for native inputs. The host supplies a fresh reserve for gas and any additional native source charges. Include payment gas for a local swap and verify destination gas separately for a bridge. Both deadlines are Unix milliseconds.
+
+- Use trusted public RPC transports. The selected providers see the payer address. The hosted link omits the address, invoice and amount.
+- The panel reads balances on demand at one block per network. A covered balance skips source reads. A network mismatch, a failed read or an expired estimate suppresses the link.
+- A [connection change](https://wagmi.sh/core/api/actions/watchConnection) removes the panel, including pending results. Call `panel?.destroy()` on unmount or whenever the order, payer, provider configuration, funding choice or estimate changes. Revalidate before mounting again.
+- A balance check does not guarantee spendability or output. Check the recipient, live minimum, fees and gas on Bitpont. After funding, verify settlement and balances again before requesting separate payment approval. Keep the original checkout available.
+
+Run `bash tests/wagmi-funding.sh` for the isolated Wagmi Core 3 and viem 2 example. The tests use a mock connector, simulated RPC and a local DOM. No private key, real wallet or public chain endpoint is needed.

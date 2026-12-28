@@ -18,6 +18,8 @@ If the balance is unknown, refresh it first. If the USDC is already there, skip 
 
 For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel), [fund a Solana Pay transfer](#fund-a-solana-pay-transfer) or [check an x402 shortfall](#check-an-x402-shortfall).
 
+Using Wagmi Core and viem? [Check the connected payer and selected source at a fixed block per network](WAGMI.md).
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Simulate a Base checkout

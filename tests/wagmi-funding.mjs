@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createConfig, connect, custom, disconnect, mock } from '@wagmi/core';
+import { base, arbitrum } from 'viem/chains';
+import { JSDOM } from 'jsdom';
+import { erc20PaymentOrder } from './erc20-request.mjs';
+import { mountWagmiFunding } from './wagmi.mjs';
+
+const payer = '0x' + '1'.repeat(40);
+const recipient = '0x' + '2'.repeat(40);
+const asset = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const arbAsset = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+const hex = n => '0x' + n.toString(16);
+const input = { chainId: 42161, token: 'USDC', amount: '10000000', gasReserve: '1100000000000000' };
+const local = { ...input, chainId: 8453, token: 'native', amount: '10000000000000000' };
+
+async function fixture(t, options = {}) {
+  const calls = [];
+  const rpc = (chain, tokenAddress, block, tokens) => custom({
+    async request({ method, params }) {
+      calls.push([chain.id, method]);
+      if (method === 'eth_chainId') return hex(options.wrong === chain.id ? 1 : chain.id);
+      if (method === 'eth_blockNumber') return block;
+      if (method === 'eth_getBalance') {
+        assert.deepEqual(params, [payer, block]);
+        return hex(options.gas ?? 20000000000000000n);
+      }
+      if (method === 'eth_call') {
+        const [tx, tag] = params;
+        assert.equal(tag, block);
+        assert.equal(tx.to.toLowerCase(), tokenAddress);
+        assert.equal(tx.data, '0x70a08231' + payer.slice(2).padStart(64, '0'));
+        await options.onCall?.();
+        if (options.empty) return '0x';
+        return '0x' + tokens.toString(16).padStart(64, '0');
+      }
+      throw new Error('Unexpected RPC ' + method);
+    }
+  }, { retryCount: 0 });
+
+  const config = createConfig({
+    chains: [base, arbitrum], connectors: [mock({ accounts: [payer] })],
+    storage: null, multiInjectedProviderDiscovery: false, batch: { multicall: false },
+    transports: {
+      [base.id]: rpc(base, asset, '0x11', options.paid ?? 18000000n),
+      [arbitrum.id]: rpc(arbitrum, arbAsset, '0x22', options.funds ?? 10000000n)
+    }
+  });
+  await connect(config, { connector: config.connectors[0], chainId: base.id });
+  const expiresAt = Date.now() + 60000;
+  const invoice = { network: 'eip155:8453', asset, recipient, amount: '25000000', accountId: 'private', expiresAt };
+  const uri = 'ethereum:' + asset + '@8453/transfer?address=' + recipient + '&uint256=25000000';
+  const order = erc20PaymentOrder(uri, invoice);
+  const { window } = new JSDOM('<main></main>');
+  const root = window.document.querySelector('main');
+  const source = { expiresAt, ...input, ...options.source };
+  const panel = mountWagmiFunding(root, { config, payer, order, source, ...options.override });
+  t.after(() => {
+    panel?.destroy();
+    window.close();
+  });
+  const click = () => root.querySelector('button').click();
+  async function check() {
+    click();
+    for (let i = 0; i < 100 && root.textContent.includes('Checking'); i++) await sleep(5);
+    assert.ok(!root.textContent.includes('Checking'), 'balance request did not settle');
+    return root.querySelector('a')?.href;
+  }
+  return { calls, config, root, check, click, panel };
+}
+
+test('reads only after a click and pins one block per network', async t => {
+  const { calls, root, check, config } = await fixture(t);
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.deepEqual(calls, [
+    [8453, 'eth_chainId'], [8453, 'eth_blockNumber'], [8453, 'eth_call'],
+    [42161, 'eth_chainId'], [42161, 'eth_blockNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call']
+  ]);
+  await disconnect(config);
+  assert.equal(root.childElementCount, 0);
+});
+
+test('reuses the destination block for a swap and reserves native gas', async t => {
+  const ok = await fixture(t, { source: local });
+  assert.equal(await ok.check(), 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+  assert.deepEqual(ok.calls.map(c => c[1]), ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getBalance']);
+  const low = await fixture(t, { source: local, gas: BigInt(local.amount) + BigInt(local.gasReserve) - 1n });
+  assert.equal(await low.check(), undefined);
+  assert.match(low.root.textContent, /Check the funding amount/);
+});
+
+test('skips all source reads when the payment balance is sufficient', async t => {
+  const { calls, root, check } = await fixture(t, { paid: 25000000n });
+  assert.equal(await check(), undefined);
+  assert.match(root.textContent, /covers this amount/);
+  assert.ok(calls.every(([id]) => id === 8453));
+});
+
+test('withholds the market for insufficient bridge input or source gas', async t => {
+  for (const options of [{ funds: 9999999n }, { gas: BigInt(input.gasReserve) - 1n }]) {
+    const { check, root } = await fixture(t, options);
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Check the funding amount/);
+  }
+});
+
+test('rejects stale terms, unsupported sources and another payer before any RPC', async t => {
+  for (const options of [
+    { override: { payer: recipient } }, { source: { chainId: 1 } }, { source: { chainId: 8453 } },
+    { source: { token: 'USDC.e' } }, { source: { amount: '0' } }, { source: { expiresAt: Date.now() - 1 } }
+  ]) {
+    const { panel, calls } = await fixture(t, options);
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('wrong RPC networks and empty contract results are unknown balances', async t => {
+  for (const options of [{ wrong: 8453 }, { wrong: 42161 }, { empty: true }]) {
+    const { check, root } = await fixture(t, options);
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Could not verify/);
+  }
+});
+
+test('disconnect during a pending balance check suppresses late results and source reads', async t => {
+  const start = Promise.withResolvers();
+  const result = Promise.withResolvers();
+  const { click, root, config, calls } = await fixture(t, {
+    onCall() { start.resolve(); return result.promise; }
+  });
+  click();
+  await start.promise;
+  await disconnect(config);
+  result.resolve();
+  await sleep(0);
+  assert.equal(root.childElementCount, 0);
+  assert.ok(calls.every(([id]) => id === 8453));
+});

@@ -1,0 +1,88 @@
+// Public balances only. The checkout already knows the payer and has verified
+// the request. Never request accounts, change networks or start a payment here.
+import { getConnection, getPublicClient, watchConnection } from '@wagmi/core';
+import { erc20Abi } from 'viem';
+import { markets, parseFundingOrder } from './funding.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
+
+const native = '0x' + '0'.repeat(40);
+const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
+
+export function mountWagmiFunding(root, { config, payer, order, source }) {
+  const request = { ...order };
+  const terms = parseFundingOrder(request, 'usdc');
+  const { chainId, token, amount, gasReserve, expiresAt } = source ?? {};
+  const from = markets.find(m => m.network === 'eip155:' + chainId);
+  const wallet = getConnection(config);
+  const targetId = wallet.chainId;
+  const uid = wallet.connector?.uid;
+  if (!terms || !from || !Number.isSafeInteger(chainId) || !Number.isSafeInteger(targetId) ||
+      terms.to.network !== 'eip155:' + targetId || !Number.isSafeInteger(expiresAt) ||
+      !positive(amount) || !positive(gasReserve) || !uid ||
+      typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
+      !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
+
+  const { to, accountId } = terms;
+  const deadline = Math.min(request.expiresAt, expiresAt);
+  function matches(current) {
+    return current.status === 'connected' && current.connector?.uid === uid &&
+      current.chainId === targetId && current.address?.toLowerCase() === payer.toLowerCase();
+  }
+  if (!matches(wallet) || deadline <= Date.now() ||
+      !config.chains.some(c => c.id === chainId) || !config.chains.some(c => c.id === targetId)) return;
+
+  async function read(signal) {
+    const validUntil = Math.min(deadline, Date.now() + 15000);
+    function check() {
+      if (signal.aborted || Date.now() >= validUntil || !matches(getConnection(config))) {
+        throw new Error('Refresh the wallet and checkout');
+      }
+    }
+
+    // One block per network, including both balances for a local swap.
+    async function atBlock(id, market) {
+      check();
+      const client = getPublicClient(config, { chainId: id });
+      if (client?.chain?.id !== id || await client.getChainId() !== id) {
+        throw new Error('Incorrect RPC network');
+      }
+      check();
+      const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
+      if (typeof blockNumber !== 'bigint' || blockNumber <= 0n) throw new Error('Missing block');
+      return async asset => {
+        check();
+        const value = asset === native
+          ? await client.getBalance({ address: payer, blockNumber })
+          : await client.readContract({
+              address: market.asset, abi: erc20Abi, functionName: 'balanceOf', args: [payer], blockNumber
+            });
+        check();
+        if (typeof value !== 'bigint' || value < 0n || value >= (1n << 256n)) {
+          throw new Error('Unexpected balance');
+        }
+        return { accountId, network: market.network, asset, units: String(value) };
+      };
+    }
+
+    const destination = await atBlock(targetId, to);
+    const usdc = await destination(to.asset);
+    if (BigInt(usdc.units) >= terms.amount) return { validUntil, usdc };
+    const balance = from === to ? destination : await atBlock(chainId, from);
+    const gas = await balance(native);
+    const input = {
+      network: from.network, amount, asset: token === 'native' ? native : from.asset,
+      gas: { ...gas, requiredUnits: gasReserve }
+    };
+    if (token === 'USDC') input.usdc = await balance(from.asset);
+    check();
+    return { validUntil, usdc, source: input };
+  }
+
+  const panel = mountUsdcReview(root, request, read);
+  const unwatch = watchConnection(config, { onChange: destroy });
+  function destroy() {
+    unwatch();
+    panel.destroy();
+  }
+  return { destroy };
+}
