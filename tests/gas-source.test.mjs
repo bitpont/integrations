@@ -78,7 +78,7 @@ test('require the active account and exact native and USDC identities on the req
   }
   const f = fixture();
   f.snapshot.usdc.units = '24999999';
-  assert.deepEqual(check(f), { state: 'payment-shortfall' });
+  assert.deepEqual(check(f), { state: 'payment-shortfall', validUntil: f.snapshot.validUntil });
 });
 
 test('unknown, unsafe and out of range balances never become known zero', () => {
@@ -124,18 +124,31 @@ test('a later snapshot deadline cannot revive an expired source or destination r
   }
 });
 
+test('gas warnings expire with the earliest supporting read, even without a route', () => {
+  const f = fixture();
+  const deadline = Date.now() + 5000;
+  f.snapshot.usdc.expiresAt = deadline;
+  delete f.snapshot.source;
+  for (const [balance, state] of [['1', 'payment-shortfall'], [f.order.amount, 'check-source']]) {
+    f.snapshot.usdc.units = balance;
+    assert.deepEqual(check(f), { state, validUntil: deadline });
+  }
+  f.snapshot.usdc.expiresAt = Date.now();
+  assert.deepEqual(check(f), { state: 'expired' });
+});
+
 test('reject same-chain inputs and insufficient native ETH after reserving source gas', () => {
-  const blocked = { state: 'check-source' };
-  assert.deepEqual(check(fixture(base, base)), blocked);
+  const blocked = f => assert.deepEqual(check(f), { state: 'check-source', validUntil: f.snapshot.validUntil });
+  blocked(fixture(base, base));
   for (const override of [{ amount: '101' }, { amount: '0' }, { amount: 1 }, { network: 'eip155:10' },
     { asset: 'ETH' }, { gas: gas(ethereum, '120', '0') }, { gas: null }]) {
     const f = fixture();
     Object.assign(f.snapshot.source, override);
-    assert.deepEqual(check(f), blocked);
+    blocked(f);
   }
   const f = fixture();
   delete f.snapshot.source;
-  assert.deepEqual(check(f), blocked);
+  blocked(f);
 });
 
 test('source USDC needs its own confirmed token balance and a separate ETH gas budget', () => {
@@ -147,8 +160,8 @@ test('source USDC needs its own confirmed token balance and a separate ETH gas b
     ['usdc', { accountId: other }], ['gas', { accountId: other }], ['gas', { units: '19' }]]) {
     const copy = structuredClone(f);
     Object.assign(copy.snapshot.source[key], override);
-    assert.deepEqual(check(copy), { state: 'check-source' });
+    assert.deepEqual(check(copy), { state: 'check-source', validUntil: copy.snapshot.validUntil });
   }
   delete source.usdc;
-  assert.deepEqual(check(f), { state: 'check-source' });
+  assert.deepEqual(check(f), { state: 'check-source', validUntil: f.snapshot.validUntil });
 });
