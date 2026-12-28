@@ -18,6 +18,8 @@ If the balance is unknown, refresh it first. If the USDC is already there, skip 
 
 For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel), [fund a Solana Pay transfer](#fund-a-solana-pay-transfer) or [check an x402 shortfall](#check-an-x402-shortfall).
 
+Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
+
 ## Simulate a Base checkout
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
