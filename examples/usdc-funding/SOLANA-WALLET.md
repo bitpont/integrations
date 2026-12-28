@@ -1,0 +1,46 @@
+# Check a Solana Pay balance with Wallet Standard
+
+A customer owes 25 USDC and has 18 USDC in the associated account that [Solana Pay uses for transfers](https://github.com/solana-foundation/pay/blob/664cfa741fcea1b35f6ad810665d55b43910b9f1/typescript/packages/solana-pay/core/src/createTransfer.ts#L139-L162). Other token accounts can make the portfolio total look sufficient. Check the paying account directly.
+
+Use this optional example before payment with a connected [Wallet Standard](https://github.com/wallet-standard/wallet-standard) account. The customer may select a [SOL swap on Solana](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) or [a bridge from Polygon USDC](https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket). The panel shows one link after the check. Bitpont can earn fees on eligible routes.
+
+## Connect the existing checkout
+
+Use the modules in this folder with `@solana/kit` 8.6.0 and `@solana-program/token` 0.19.0. Supply your trusted mainnet Kit RPC, the already authorized wallet and a `selected()` callback that returns the current account object from `wallet.accounts`. The app must independently verify the merchant, invoice, recipient account, payment status and [transfer terms](README.md#fund-a-solana-pay-transfer). Never start a funding review for a pending or completed transfer.
+
+```js
+import { solanaPayOrder } from './solana-pay.mjs';
+import { solanaWalletReader } from './solana-wallet.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
+
+export function offerFunding(root, { uri, checkout, wallet, selected, rpc, paymentReserve, source }) {
+  const order = solanaPayOrder(uri, checkout);
+  const events = wallet.features['standard:events'];
+  if (!order || !events || !selected()) return;
+  const read = solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source });
+  if (!read) return;
+  const panel = mountUsdcReview(root, order, read);
+  const unsubscribe = events.on('change', () => panel.destroy());
+  return () => {
+    unsubscribe();
+    panel.destroy();
+  };
+}
+```
+
+Call the returned cleanup function before changing the selected account, invoice, wallet, input or network, on payment start and on unmount. Mount a fresh panel after checking the new terms.
+
+## Choose a funding source
+
+Always pass `paymentReserve` as a positive bigint in lamports for the final payment, including any required account costs. Use independently estimated costs and spendable funds. Withhold funding help if funds are reserved elsewhere or fees are unknown.
+
+- For a swap, use `{ kind: 'swap', amount, swapReserve, expiresAt }`. Both `amount` and `swapReserve` are positive bigints in lamports. The SOL balance must cover the selected input and both reserves. Use `swapReserve` for swap costs excluding associated account rent. To offer a first swap when a confirmed read shows the USDC account does not exist, also pass `accountRent` as a positive bigint in lamports. Use a current rent estimate for the exact USDC token account. The reader reserves it only for a first swap.
+- For a bridge, use `{ kind: 'bridge', readBridgeInput, expiresAt }`. Confirm that the customer controls the EVM source wallet and the receiving Solana wallet. The app supplies an abortable `readBridgeInput(signal)` that returns the [source object](README.md#verify-one-source-for-a-usdc-shortfall) with a fresh `expiresAt`, the shared local account ID on each balance, the selected token and enough source gas. The reader calls it only after confirming a USDC shortfall.
+
+Deadlines are Unix milliseconds. The panel expires results after at most 15 seconds. The selected wallet and mainnet genesis are checked before the [batched balance read](https://solana.com/docs/rpc/http/getmultipleaccounts). An unavailable balance response or a frozen or mismatched USDC account stops the review. A confirmed absent account can qualify for the SOL swap with the extra rent reserve. A bridge still requires an existing account. On Bitpont, check whether the fresh route can deliver to your wallet and review any account creation cost. After return, check that the associated account exists and that its spendable balance covers the invoice.
+
+Balance reads use your RPC. The hosted link omits the payer, merchant, amount and invoice details. Check the destination, minimum output and [current costs](https://www.bitpont.com/fees/) on Bitpont. For the example above, the minimum needs to cover 7 USDC. Fund the customer's own wallet. Refresh balances and invoice status before separately approving the original payment.
+
+## Test without a wallet
+
+Run `bash tests/solana-wallet.sh` from the repository root with Node.js 24 and npm. The script installs the SDKs in a temporary directory and uses synthetic token account data and simulated RPC responses. No RPC credentials, wallet connection or transaction are required.

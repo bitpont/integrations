@@ -87,6 +87,8 @@ Use `inputSymbol` for the display label. The `asset` field on each market always
 
 ## Fund a Solana Pay transfer
 
+For [Wallet Standard accounts with Solana Kit](SOLANA-WALLET.md), read the payer’s SOL and associated USDC account together before offering a market.
+
 A customer owes 25 USDC and has 18 USDC on Solana. If they choose SOL as the source, they can [review a swap](https://www.bitpont.com/swap/sol/usdc/#swap-workspace). If they choose Polygon USDC, they can [review a bridge](https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket). The panel shows one link after it checks a shortfall and a funded source. Bitpont can earn a fee on eligible routes.
 
 Use [solana-pay.mjs](solana-pay.mjs) **before payment**, after your wallet has validated a [Solana Pay transfer request](https://solana.com/developers/docs/tools/solana-pay/quickstart/transfer-requests) and confirmed the merchant. Supply the original URI and independent checkout terms from your app. Never derive the trusted terms from the QR code. This example supports mainnet USDC transfers only. It cannot authenticate a merchant or process transaction request URLs.
