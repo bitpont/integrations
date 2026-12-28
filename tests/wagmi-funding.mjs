@@ -88,6 +88,31 @@ test('reads only after a click and pins one block per network', async t => {
   assert.equal(root.childElementCount, 0);
 });
 
+test('Cancel releases the Wagmi subscription exactly once, even before a balance read', async t => {
+  const { config, root, panel } = await fixture(t);
+  panel.destroy();
+  const subscribe = config.subscribe;
+  let active = 0;
+  let stops = 0;
+  const tracked = Object.create(config, {
+    subscribe: { value(...args) {
+      const stop = subscribe(...args);
+      active++;
+      return () => { active--; stops++; stop(); };
+    } }
+  });
+  const expiresAt = Date.now() + 60000;
+  const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
+  const review = mountWagmiFunding(root, { config: tracked, payer, order, source: { ...input, expiresAt } });
+  assert.equal(active, 1);
+  root.querySelectorAll('button')[1].click();
+  assert.equal(root.childElementCount, 0);
+  assert.equal(active, 0);
+  review.destroy();
+  await disconnect(config);
+  assert.equal(stops, 1);
+});
+
 test('reuses the destination block for a swap and reserves native gas', async t => {
   const ok = await fixture(t, { source: local });
   assert.equal(await ok.check(), 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');

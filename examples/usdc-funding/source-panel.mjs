@@ -44,11 +44,11 @@ export function mountGasReview(root, order, read) {
   return mountReview(root, order, read, gasReview);
 }
 
-export function mountUsdcReview(root, order, read) {
-  return mountReview(root, order, read, usdcReview);
+export function mountUsdcReview(root, order, read, options) {
+  return mountReview(root, order, read, usdcReview, options);
 }
 
-function mountReview(root, order, read, config) {
+function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}) {
   const terms = { ...order };
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
@@ -139,6 +139,7 @@ function mountReview(root, order, read, config) {
     doc.defaultView.removeEventListener('pagehide', hide);
     doc.defaultView.removeEventListener('focus', hide);
     root.replaceChildren();
+    onDestroy?.();
   }
   doc.addEventListener('visibilitychange', hide);
   doc.defaultView.addEventListener('pagehide', hide);

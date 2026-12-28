@@ -107,11 +107,8 @@ export function mountWagmiFunding(root, { config, payer, order, source }) {
     return { validUntil, usdc, source: input };
   }
 
-  const panel = mountUsdcReview(root, request, read);
-  const unwatch = watchConnection(config, { onChange: destroy });
-  function destroy() {
-    unwatch();
-    panel.destroy();
-  }
-  return { destroy };
+  // The panel also destroys itself on Cancel, so all exits must detach the watcher.
+  const panel = mountUsdcReview(root, request, read, { onDestroy: () => unwatch() });
+  const unwatch = watchConnection(config, { onChange: panel.destroy });
+  return { destroy: panel.destroy };
 }
