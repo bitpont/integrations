@@ -1,0 +1,225 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { BrowserProvider } from 'ethers';
+import { JSDOM } from 'jsdom';
+import { erc20PaymentOrder } from './erc20-request.mjs';
+import { mountEthersGas } from './ethers-gas.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
+
+const payer = '0x' + '1'.repeat(40);
+const recipient = '0x' + '2'.repeat(40);
+const asset = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const arbAsset = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+const accountId = 'private-session';
+const network = 'eip155:8453';
+const amount = '25000000';
+const requiredWei = '150000000000000';
+const reserveWei = '1100000000000000';
+const sourceAmount = '10000000000000000';
+const hex = n => '0x' + n.toString(16);
+const launch = root => root.querySelector('a[href^="https://link.metamask.io/"],a[href^="https://phantom.com/"]');
+
+function page(t, url = 'https://checkout.example/private/123?invoice=secret#receipt') {
+  const { window } = new JSDOM('<main></main>', { url });
+  const root = window.document.querySelector('main');
+  t.after(() => window.close());
+  return root;
+}
+
+function transport(chain, block, contract, tokens, balance, opts = {}) {
+  const rpc = new EventEmitter();
+  rpc.calls = [];
+  rpc.request = async ({ method, params }) => {
+    rpc.calls.push(method);
+    if (method === 'eth_accounts') return opts.accounts ?? [payer];
+    if (method === 'eth_chainId') return hex(chain);
+    if (method === 'eth_blockNumber') return hex(block);
+    if (method === 'eth_getBalance') {
+      assert.deepEqual(params, [payer, hex(block)]);
+      return hex(balance);
+    }
+    if (method === 'eth_call') {
+      const [tx, tag] = params;
+      assert.equal(tag, hex(block));
+      assert.equal(tx.to.toLowerCase(), contract);
+      assert.equal(tx.data, '0x70a08231' + payer.slice(2).padStart(64, '0'));
+      await opts.onToken?.();
+      return opts.empty ? '0x' : '0x' + tokens.toString(16).padStart(64, '0');
+    }
+    throw new Error('Unexpected request ' + method);
+  };
+  return rpc;
+}
+
+function setup(t, opts = {}) {
+  const root = page(t);
+  const wallet = transport(opts.chain ?? 8453, 17, asset, opts.usdc ?? 25000000n, opts.eth ?? 0n, opts);
+  const rpc = transport(opts.sourceId ?? 42161, 34, arbAsset, opts.tokens ?? 50000000n, opts.funds ?? 30000000000000000n);
+  const provider = new BrowserProvider(rpc, undefined, { cacheTimeout: -1 });
+  const expiresAt = Date.now() + 60000;
+  const invoice = { asset, network, recipient, amount, accountId, expiresAt };
+  const order = erc20PaymentOrder('ethereum:' + asset + '@8453/transfer?address=' + recipient + '&uint256=' + amount, invoice);
+  const gas = { paidBy: 'payer', requiredWei, accountId, network, amount, expiresAt, ...opts.gas };
+  const source = { provider, chainId: 42161, amount: sourceAmount, token: 'ETH', reserveWei, expiresAt, ...opts.source };
+  const panel = mountEthersGas(root, { wallet, payer, order, gas, source, mobileWallet: opts.mobileWallet });
+  t.after(() => {
+    panel?.destroy();
+    provider.destroy();
+    for (const method of [...wallet.calls, ...rpc.calls]) {
+      assert.ok(['eth_chainId', 'eth_accounts', 'eth_blockNumber', 'eth_call', 'eth_getBalance'].includes(method));
+    }
+  });
+  return { root, wallet, rpc, panel };
+}
+
+async function check(root) {
+  root.querySelector('button').click();
+  for (let i = 0; i < 200 && root.textContent.includes('Checking'); i++) await sleep(5);
+  assert.ok(!root.textContent.includes('Checking'), 'request did not finish');
+  return root.querySelector('a')?.href;
+}
+
+test('reads on demand at one block per network and offers only a direct ETH bridge by default', async t => {
+  const { root, wallet, rpc } = setup(t);
+  assert.deepEqual(wallet.calls, []);
+  assert.deepEqual(rpc.calls, []);
+  assert.equal(await check(root), 'https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket');
+  assert.match(root.textContent, /0\.00015 ETH needed/);
+  assert.equal(launch(root), null);
+  for (const p of [wallet, rpc]) assert.equal(p.calls.filter(m => m === 'eth_blockNumber').length, 1);
+  assert.ok(!rpc.calls.includes('eth_call'));
+});
+
+test('one wei short can use verified Arbitrum USDC with an optional MetaMask browser link', async t => {
+  const { root, rpc } = setup(t, {
+    eth: BigInt(requiredWei) - 1n, source: { token: 'USDC', amount: '50000000' }, mobileWallet: 'metamask'
+  });
+  const url = 'https://www.bitpont.com/bridge/arbitrum/usdc/base/eth/#bridgeTicket';
+  assert.equal(await check(root), url);
+  assert.ok(rpc.calls.includes('eth_call'));
+  const mobile = launch(root);
+  assert.equal(mobile.href, 'https://link.metamask.io/dapp/' + url.slice(8));
+  assert.equal(mobile.rel, 'noopener noreferrer');
+  assert.match(root.textContent, /MetaMask receives/);
+  const direct = root.querySelector('a');
+  mobile.addEventListener('click', event => event.preventDefault());
+  mobile.click();
+  assert.equal(root.querySelector('a'), null);
+  assert.equal(direct.dispatchEvent(new root.ownerDocument.defaultView.Event('click', { cancelable: true })), false);
+});
+
+test('no source RPC for a USDC shortfall or enough ETH', async t => {
+  for (const [opts, message] of [
+    [{ usdc: 24999999n }, /needs USDC/],
+    [{ eth: BigInt(requiredWei) }, /gas is covered/]
+  ]) {
+    const { root, rpc } = setup(t, opts);
+    assert.equal(await check(root), undefined);
+    assert.match(root.textContent, message);
+    assert.deepEqual(rpc.calls, []);
+  }
+});
+
+test('holds back source gas and extra charges for both input types', async t => {
+  for (const opts of [
+    { funds: BigInt(sourceAmount) + BigInt(reserveWei) - 1n },
+    { funds: BigInt(reserveWei) - 1n, source: { token: 'USDC', amount: '50000000' } },
+    { tokens: 49999999n, source: { token: 'USDC', amount: '50000000' } }
+  ]) {
+    const { root } = setup(t, opts);
+    assert.equal(await check(root), undefined);
+    assert.match(root.textContent, /Check the funding amount/);
+  }
+});
+
+test('rejects sponsored payments, stale or mismatched estimates, invalid units and same-chain sources', t => {
+  for (const opts of [
+    { gas: { paidBy: 'sponsor' } }, { gas: { accountId: 'other' } }, { gas: { network: 'eip155:1' } },
+    { gas: { amount: '42' } }, { gas: { expiresAt: Date.now() - 1 } }, { gas: { requiredWei: '0' } },
+    { source: { amount: '1.2' } }, { source: { chainId: 8453 } }, { source: { chainId: 137 } },
+    { source: { token: 'USDC.e' } }, { source: { expiresAt: 0 } }
+  ]) {
+    const { panel, wallet, rpc } = setup(t, opts);
+    assert.equal(panel, undefined);
+    assert.deepEqual([...wallet.calls, ...rpc.calls], []);
+  }
+});
+
+test('wrong networks, unavailable accounts and malformed token reads show no market', async t => {
+  for (const opts of [{ chain: 1 }, { accounts: [] }, { accounts: [recipient, payer] }, { empty: true }, { sourceId: 1 }]) {
+    const { root, rpc } = setup(t, opts);
+    assert.equal(await check(root), undefined);
+    assert.match(root.textContent, /Could not verify/);
+    assert.ok(!rpc.calls.includes('eth_getBalance'));
+  }
+});
+
+test('wallet changes and Cancel clear both links and remove all wallet listeners', async t => {
+  for (const event of ['accountsChanged', 'chainChanged', 'disconnect', 'cancel']) {
+    const { root, wallet } = setup(t, { mobileWallet: 'metamask' });
+    await check(root);
+    assert.ok(launch(root));
+    if (event === 'cancel') root.querySelectorAll('button')[1].click();
+    else wallet.emit(event);
+    assert.equal(root.childElementCount, 0);
+    assert.deepEqual(wallet.eventNames(), []);
+  }
+});
+
+test('an account change while reading cannot revive the old offer', async t => {
+  const started = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  const { root, wallet, rpc } = setup(t, { onToken() { started.resolve(); return gate.promise; } });
+  root.querySelector('button').click();
+  await started.promise;
+  wallet.emit('accountsChanged', [recipient]);
+  gate.resolve();
+  await sleep(20);
+  assert.equal(root.childElementCount, 0);
+  assert.deepEqual(rpc.calls, []);
+  assert.deepEqual(wallet.eventNames(), []);
+});
+
+function solana(t, mobileWallet, pageUrl) {
+  const root = page(t, pageUrl);
+  const expiresAt = Date.now() + 60000;
+  const network = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+  const asset = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+  const sol = '1'.repeat(32);
+  const order = { network, asset, accountId, expiresAt, amount: '25000000' };
+  const panel = mountUsdcReview(root, order, async () => ({
+    validUntil: expiresAt,
+    usdc: { accountId, network, asset, units: '18000000' },
+    source: { network, asset: sol, amount: '100000000',
+      gas: { network, asset: sol, accountId, units: '110000000', requiredUnits: '10000000' } }
+  }), { mobileWallet });
+  t.after(() => panel.destroy());
+  return { root, panel };
+}
+
+test('Phantom opens only the fixed SOL market with the HTTPS app origin', async t => {
+  const { root, panel } = solana(t, 'phantom');
+  const url = 'https://www.bitpont.com/swap/sol/usdc/#swap-workspace';
+  assert.equal(await check(root), url);
+  const link = launch(root);
+  assert.equal(link.href, 'https://phantom.com/ul/browse/' + encodeURIComponent(url) +
+    '?ref=' + encodeURIComponent('https://checkout.example'));
+  assert.equal(link.rel, 'noopener noreferrer');
+  assert.match(root.textContent, /Phantom receives/);
+  panel.invalidate();
+  assert.equal(root.querySelector('a'), null);
+  assert.equal(link.dispatchEvent(new root.ownerDocument.defaultView.Event('auxclick', { cancelable: true })), false);
+});
+
+test('unsupported combinations keep only the direct market and fee links', async t => {
+  for (const [wallet, url] of [['metamask'], ['phantom', 'http://example.test/'], ['https://other.invalid/']]) {
+    const { root } = solana(t, wallet, url);
+    await check(root);
+    assert.deepEqual([...root.querySelectorAll('a')].map(a => a.host), ['www.bitpont.com', 'www.bitpont.com']);
+  }
+  const { root } = setup(t, { mobileWallet: 'phantom' });
+  assert.ok(await check(root));
+  assert.equal(launch(root), null);
+});
