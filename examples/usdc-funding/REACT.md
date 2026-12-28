@@ -1,5 +1,7 @@
 # Funding review in React
 
+For a single funding option, [choose a Bitpont.com market link](README.md#review-funding-on-bitpont). The customer reviews the quote and fees on Bitpont. Use this component when your app also needs to check balances before offering a route.
+
 Serve the three source modules in your React app. Use `react.mjs`, `source-panel.mjs` and `funding.mjs` from the same commit.
 
 ```jsx

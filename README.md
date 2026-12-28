@@ -2,9 +2,9 @@
 
 [Swap SOL to USDC on Solana](https://www.bitpont.com/swap/sol/usdc/?utm_source=github&utm_medium=repository&utm_campaign=swap&utm_content=integrations#swap-workspace) · [Bridge SOL to USDC on Base](https://www.bitpont.com/bridge/solana/sol/base/usdc/?utm_source=github&utm_medium=repository&utm_campaign=sol_to_base&utm_content=integrations#bridgeTicket) · [Bridge USDC from Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/?utm_source=github&utm_medium=repository&utm_campaign=usdc_to_base&utm_content=integrations#bridgeTicket)
 
-Choose where the customer needs the funds. These links open the selected market on Bitpont.com. The customer enters an amount and reviews the minimum received and [route fees](https://www.bitpont.com/fees/).
+Use a market link to send the customer to Bitpont.com for a fresh quote and wallet review. No installation or quote relay is required for these links. Check the destination, minimum received and [route fees](https://www.bitpont.com/fees/).
 
-**Building a wallet or an x402 checkout?** When the customer needs USDC on Base, offer a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a bridge from [SOL](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) or [USDC on Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Add the USDC funding panel](examples/usdc-funding/README.md) for seven destination networks or [show a single link](examples/usdc-funding/README.md#show-a-single-link-in-a-wallet-or-bot) when a checked balance falls short.
+**Building a wallet or an x402 checkout?** When a customer needs USDC on Base, offer a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [USDC bridge from Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Choose a route for a confirmed shortfall](examples/usdc-funding/README.md#review-funding-on-bitpont) or [explore partner checkout options](https://www.bitpont.com/business/wallets/).
 
 ## Connect an AI agent to Bitpont
 
@@ -68,6 +68,8 @@ Use the fees returned with each quote. The 0.40% Bitpont fee on eligible LI.FI E
 The integrations do not receive private keys, sign transactions or execute trades. Ask for consent before passing a public address to an estimate service. A review click records interest. Confirm completed transactions and any fee transfers separately.
 
 ## Add a widget to your site
+
+[Preview a swap or bridge on Bitpont.com](https://www.bitpont.com/developers/widgets/) before adding the widget. A plain market link works without a relay. Live quotes inside the widget require a relay on your site.
 
 [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 

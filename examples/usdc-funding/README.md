@@ -1,8 +1,22 @@
 # Get USDC on the network your app needs
 
-If a checkout needs USDC on Base, a customer with ETH on Base can [review a swap on Bitpont](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). Someone funding from Solana can start with [SOL](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) or [USDC](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Skip funding if the customer already has enough USDC on Base.
+## Review funding on Bitpont
 
-Use the **funding panel** on a deposit screen or [check an x402 shortfall](#check-an-x402-shortfall) before showing any link. Both use the same seven mainnets. The user chooses whether to leave your app. No API key, wallet connection or relay is needed to show the options.
+Suppose a customer needs 25 USDC on Base and has 18 USDC there. The gap is 7 USDC **on Base**. Check whether the quoted minimum covers that gap after fees. Show a link only after checking the balance and asking which asset the customer wants to use.
+
+| Customer has | Open on Bitpont.com |
+| --- | --- |
+| ETH on Base | [Swap ETH for USDC on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) |
+| SOL on Solana | [Bridge SOL to USDC on Base](https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket) |
+| USDC on Solana | [Bridge USDC to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket) |
+
+These links open the market without a local installation. Leave the wallet address, order ID and amount out of the URL. Ask the customer to check the destination, minimum received, gas and [fees](https://www.bitpont.com/fees/) in a fresh quote.
+
+If the balance is unknown, refresh it first. If the USDC is already there, skip the USDC offer. For a transfer where the sender pays gas, check ETH separately. A customer who needs ETH on Base can [review an ETH bridge from Arbitrum](https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket) if they have enough ETH there for the input and source gas.
+
+**After funding**, recheck the balance on Base and request separate payment approval. Opening a link or seeing a source transaction does not confirm delivery. If your app needs to verify delivery to a merchant, see [Bitpont’s wallet integration guide](https://www.bitpont.com/business/wallets/).
+
+For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel) or [check an x402 shortfall](#check-an-x402-shortfall).
 
 ## Simulate a Base checkout
 
