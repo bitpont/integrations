@@ -1,4 +1,4 @@
-import { reviewGasSource, reviewUsdcSource } from './funding.mjs';
+import { parseFundingOrder, reviewGasSource, reviewUsdcSource } from './funding.mjs';
 
 const messages = {
   idle: 'Check the current balances and gas estimate.',
@@ -18,6 +18,7 @@ function atomicDecimal(value, places) {
 }
 
 const gasReview = {
+  mode: 'gas',
   inspect: reviewGasSource,
   missing: result => atomicDecimal(result.missingWei, 18) + ' ETH needed for estimated gas.',
   output: 'ETH',
@@ -26,6 +27,7 @@ const gasReview = {
 };
 
 const usdcReview = {
+  mode: 'usdc',
   inspect: reviewUsdcSource,
   missing: result => atomicDecimal(result.missingUnits, 6) + ' USDC needed for this payment.',
   output: 'USDC',
@@ -112,6 +114,7 @@ function mountReview(root, order, read, config) {
     if (destroyed) return;
     reset('checking');
     if (!Number.isSafeInteger(terms.expiresAt) || terms.expiresAt <= Date.now()) return reset('expired');
+    if (!parseFundingOrder(terms, config.mode)) return reset('unsupported');
     const current = pending = new AbortController();
     timer = setTimeout(() => reset('expired'), Math.min(terms.expiresAt - Date.now(), 2147483647));
     try {

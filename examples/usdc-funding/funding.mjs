@@ -112,14 +112,24 @@ export function reviewGas(reserve, balance) {
     expiresAt: Math.min(reserve.expiresAt, balance.expiresAt), options};
 }
 
+// The panel checks the request before asking the wallet for balances. Reuse
+// the same parsing rules when a snapshot arrives or a host calls us directly.
+export function parseFundingOrder(order, mode) {
+  const to = identify(order);
+  if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
+  if (mode === 'gas' && to.native !== 'ETH') return;
+  const amount = units(order.amount, to);
+  const { accountId, expiresAt } = order;
+  if (!amount || typeof accountId !== 'string' || !accountId.trim() || !Number.isSafeInteger(expiresAt)) return;
+  return { to, amount, accountId };
+}
+
 // Opt in when the host can verify one particular source as well as the
 // destination. Use the same local account ID and the earliest read deadline.
 export function reviewGasSource(order, snapshot) {
-  const to = identify(order);
-  const amount = to && units(order.amount, to);
-  const accountId = order?.accountId;
-  if (to?.native !== 'ETH' || !amount || typeof accountId !== 'string' || !accountId.trim() ||
-      !Number.isSafeInteger(order.expiresAt)) return { state: 'unsupported' };
+  const terms = parseFundingOrder(order, 'gas');
+  if (!terms) return { state: 'unsupported' };
+  const { to, amount, accountId } = terms;
   if (!Number.isSafeInteger(snapshot?.validUntil)) return { state: 'expired' };
   let expiresAt = Math.min(order.expiresAt, snapshot.validUntil);
   // A combined snapshot cannot extend the lifetime of an individual read.
@@ -178,12 +188,9 @@ function coversFundingInput(from, source, accountId, requiredGas) {
 // Offer one reviewed market after checking the exact USDC shortfall and a
 // selected input. A market link cannot establish a quote, a credit or consent.
 export function reviewUsdcSource(order, snapshot) {
-  const to = identify(order);
-  const amount = to && units(order.amount, to);
-  const accountId = order?.accountId;
-  if (!amount || typeof accountId !== 'string' || !accountId.trim() || !Number.isSafeInteger(order.expiresAt)) {
-    return { state: 'unsupported' };
-  }
+  const terms = parseFundingOrder(order, 'usdc');
+  if (!terms) return { state: 'unsupported' };
+  const { to, amount, accountId } = terms;
 
   const { usdc, source } = snapshot ?? {};
   if (!Number.isSafeInteger(snapshot?.validUntil)) return { state: 'expired' };
