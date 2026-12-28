@@ -1,0 +1,72 @@
+// Optional Wallet Standard reader for a verified, unpaid Solana Pay order.
+// Use the wallet app's trusted RPC. No connection request or signing method.
+import { fetchEncodedAccounts, getAddressDecoder } from '@solana/kit';
+import {
+  AccountState, TOKEN_PROGRAM_ADDRESS, decodeToken, findAssociatedTokenPda, getTokenSize
+} from '@solana-program/token';
+import { parseFundingOrder } from './funding.mjs';
+
+const genesis = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+const system = '11111111111111111111111111111111';
+const lamports = n => typeof n === 'bigint' && n > 0n && n < (1n << 64n);
+
+export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source }) {
+  const terms = parseFundingOrder(order, 'usdc');
+  const { kind, amount, swapReserve, readBridgeInput, expiresAt } = source ?? {};
+  if (terms?.to.native !== 'SOL' || !Number.isSafeInteger(expiresAt) || !lamports(paymentReserve) ||
+      !(kind === 'swap' ? lamports(amount) && lamports(swapReserve)
+        : kind === 'bridge' && typeof readBridgeInput === 'function')) return;
+  const { accountId, to } = terms;
+  const { asset, network } = to;
+  const payer = selected()?.address;
+  const deadline = Math.min(order.expiresAt, expiresAt);
+
+  return async function read(signal) {
+    const validUntil = Math.min(deadline, Date.now() + 15000);
+    function check() {
+      const account = selected();
+      if (signal?.aborted || Date.now() >= validUntil || !payer || account?.address !== payer ||
+          !wallet.accounts.includes(account) || !account.chains.includes('solana:mainnet') ||
+          account.publicKey.length !== 32 || getAddressDecoder().decode(account.publicKey) !== payer) {
+        throw new Error('Refresh the active wallet and checkout');
+      }
+    }
+
+    check();
+    if (await rpc.getGenesisHash().send({ abortSignal: signal }) !== genesis) {
+      throw new Error('Expected Solana mainnet');
+    }
+    const [ata] = await findAssociatedTokenPda({ owner: payer, mint: asset, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    check();
+    const [owner, token] = await fetchEncodedAccounts(rpc, [payer, ata], {
+      commitment: 'confirmed', abortSignal: signal
+    });
+    check();
+    if (!owner?.exists || owner.executable !== false || owner.programAddress !== system ||
+        owner.data.length !== 0 || !lamports(owner.lamports) || owner.lamports < paymentReserve ||
+        !token?.exists || token.executable !== false || token.programAddress !== TOKEN_PROGRAM_ADDRESS ||
+        token.data.length !== getTokenSize()) throw new Error('Check SOL and the USDC account');
+    const data = decodeToken(token).data;
+    if (data.mint !== asset || data.owner !== payer || data.state !== AccountState.Initialized) {
+      throw new Error('Check the payer USDC account');
+    }
+    const usdc = { accountId, network, asset, units: data.amount.toString() };
+    if (data.amount >= terms.amount) return { validUntil, usdc };
+
+    if (kind === 'bridge') {
+      const input = await readBridgeInput(signal);
+      check();
+      if (!input?.network?.startsWith('eip155:') || !Number.isSafeInteger(input.expiresAt) ||
+          input.expiresAt <= Date.now()) throw new Error('Refresh the bridge input');
+      return { validUntil, usdc, source: input };
+    }
+    return {
+      validUntil, usdc,
+      source: {
+        network, asset: system, amount: amount.toString(),
+        gas: { accountId, network, asset: system, units: owner.lamports.toString(),
+          requiredUnits: (swapReserve + paymentReserve).toString() }
+      }
+    };
+  };
+}

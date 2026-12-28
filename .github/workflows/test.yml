@@ -23,6 +23,8 @@ jobs:
       - run: npm test
       - name: Check the Vue funding review in an isolated project
         run: bash tests/vue-funding.sh
+      - name: Check Solana wallet funding with simulated RPC responses
+        run: bash tests/solana-wallet.sh
       - run: python3 -B -m unittest trading.test_trading
       - run: node examples/markets.mjs
       - run: sha256sum --strict -c PUBLIC.sha256
