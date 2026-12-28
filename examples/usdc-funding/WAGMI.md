@@ -51,6 +51,8 @@ client.onBeforePaymentCreation(async context => {
 
 Supply the verified invoice fields above plus `recipient` and the exact HTTPS `resourceUrl`. The app must independently authenticate the resource and approve its terms. A match checks the original offer in `accepts`, its network, native USDC contract, amount, recipient and resource. It does not authorize payment.
 
+Keep the client’s spend controls enabled. The isolated test previews 0.25 USDC against 0.10 USDC available. It also checks that the default client rejects a 25 USDC request before the preview runs.
+
 Only after the expected preview abort, use a matching `selectedOrder` as `order` in the same panel. Discard it on errors or changes. For a small payment the funding costs could exceed the shortfall. Let the customer cancel. Never replay a payment or retry the resource automatically.
 
 Run `bash tests/wagmi-funding.sh` for the isolated Wagmi Core 3 and viem 2 example. The tests use a mock connector, simulated RPC and a local DOM. No private key, real wallet or public chain endpoint is needed.

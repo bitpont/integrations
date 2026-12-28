@@ -144,7 +144,7 @@ test('disconnect during a pending balance check suppresses late results and sour
 
 function challenge() {
   const network = 'eip155:8453';
-  const amount = '25000000';
+  const amount = '250000';
   const resourceUrl = 'https://example.invalid/report';
   const invoice = { network, asset, amount, recipient, resourceUrl, accountId: 'private', expiresAt: Date.now() + 60000 };
   const selectedRequirements = {
@@ -158,17 +158,35 @@ function challenge() {
   return { invoice, context: { selectedRequirements, paymentRequired } };
 }
 
-test('x402 preview checks the selected invoice before a Wagmi read and never creates a payment', async t => {
-  const { invoice, context } = challenge();
-  const client = new x402Client();
-  let order, attempted = false;
+function registerPreview(client, invoice, onAttempt) {
   client.register(invoice.network, {
     scheme: 'exact',
     findDefaultAsset(id, chain) {
       if (chain === invoice.network && id === asset) return { asset, decimals: 6, symbol: 'USDC' };
     },
-    async createPaymentPayload() { attempted = true; throw new Error('Unexpected payment'); }
+    async createPaymentPayload() { onAttempt(); throw new Error('Unexpected payment'); }
   });
+}
+
+test('x402 client spend limits take precedence over a funding preview', async () => {
+  const { invoice, context } = challenge();
+  const client = new x402Client();
+  let called = false;
+  registerPreview(client, invoice, () => { called = true; });
+  client.onBeforePaymentCreation(async () => {
+    called = true;
+    return { abort: true, reason: 'Unexpected preview' };
+  });
+  context.selectedRequirements.amount = '25000000';
+  await assert.rejects(client.createPaymentPayload(context.paymentRequired), /spendControls\.maxAmountPerPayment/);
+  assert.equal(called, false);
+});
+
+test('x402 preview checks the selected invoice before a Wagmi read and never creates a payment', async t => {
+  const { invoice, context } = challenge();
+  const client = new x402Client();
+  let order, attempted = false;
+  registerPreview(client, invoice, () => { attempted = true; });
   client.onBeforePaymentCreation(async selected => {
     order = wagmiX402Order(selected, invoice);
     return { abort: true, reason: 'Funding preview only' };
@@ -178,10 +196,10 @@ test('x402 preview checks the selected invoice before a Wagmi read and never cre
   assert.deepEqual(order, {
     network: invoice.network, asset, amount: invoice.amount, accountId: 'private', expiresAt: invoice.expiresAt
   });
-  const { check, root, calls } = await fixture(t, { override: { order } });
+  const { check, root, calls } = await fixture(t, { paid: 100000n, override: { order } });
   assert.deepEqual(calls, []);
   assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
-  assert.match(root.textContent, /7 USDC needed/);
+  assert.match(root.textContent, /0\.15 USDC needed/);
   assert.equal(attempted, false);
 });
 
