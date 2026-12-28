@@ -1,5 +1,7 @@
 # Funding review in Vue 3
 
+For a single funding option, [choose a Bitpont.com market link](README.md#review-funding-on-bitpont). The customer reviews the quote and fees on Bitpont. Use this component when your app also needs to check balances before offering a route.
+
 Copy `vue.mjs`, `source-panel.mjs` and `funding.mjs` from the same commit into your Vue app. The example uses your existing Vue 3 installation. These source examples are outside the Partner Kit 1.2.0 ZIP.
 
 ```vue
