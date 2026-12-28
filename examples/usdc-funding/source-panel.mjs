@@ -1,0 +1,119 @@
+import { reviewGasSource } from './funding.mjs';
+
+const messages = {
+  idle: 'Check the current balances and gas estimate.',
+  checking: 'Checking balances and gas…',
+  expired: 'The estimate or transfer expired. Refresh the terms before continuing.',
+  unsupported: 'Check the account, transfer amount, network and USDC contract.',
+  unknown: 'Could not verify balances and gas. Try again.',
+  'payment-shortfall': 'The destination wallet needs USDC. Review the transfer first.',
+  'check-source': 'Check the funding amount, asset and gas available on the source network.',
+  covered: 'The estimated gas is covered. Review and approve any transfer separately.',
+  returned: 'Recheck balances and gas before continuing. Opening a market does not confirm a deposit.'
+};
+
+function formatETH(wei) {
+  const digits = wei.padStart(19, '0');
+  return digits.slice(0, -18) + ('.' + digits.slice(-18)).replace(/\.?0+$/, '');
+}
+
+// Mount once per account and order. The host supplies fresh reads on demand.
+// Destroy on account, network or order change, and before removing the panel.
+export function mountGasReview(root, order, read) {
+  const terms = { ...order };
+  const doc = root.ownerDocument;
+  const status = doc.createElement('p');
+  status.setAttribute('role', 'status');
+  const check = doc.createElement('button');
+  check.type = 'button';
+  check.textContent = 'Check balances and gas';
+  const review = doc.createElement('div');
+  const cancel = doc.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel';
+  root.replaceChildren(status, check, review, cancel);
+
+  let pending, timer, destroyed = false;
+  function reset(state = 'idle') {
+    if (destroyed) return;
+    const previous = pending;
+    pending = undefined;
+    clearTimeout(timer);
+    review.replaceChildren();
+    status.textContent = messages[state];
+    previous?.abort();
+  }
+
+  function show(result, until) {
+    if (Number.isSafeInteger(until) && until <= Date.now()) return reset('expired');
+    status.textContent = messages[result.state];
+    if (result.state === 'shortfall') {
+      status.textContent = formatETH(result.missingWei) + ' ETH needed for estimated gas.';
+      const link = doc.createElement('a');
+      link.textContent = result.label;
+      link.href = result.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      function open(event) {
+        if (destroyed || !review.contains(link) || Date.now() >= until) {
+          event.preventDefault();
+          if (review.contains(link)) reset('expired');
+          return;
+        }
+        reset('returned');
+      }
+      link.addEventListener('click', open);
+      link.addEventListener('auxclick', open);
+      const note = doc.createElement('p');
+      note.textContent = 'Opens Bitpont in a new tab. Check the recipient, minimum ETH received, source gas and ';
+      const fees = doc.createElement('a');
+      fees.href = 'https://www.bitpont.com/fees/';
+      fees.rel = link.rel;
+      fees.target = link.target;
+      fees.textContent = 'fees';
+      note.append(fees, '. Funding and payment require separate approvals.');
+      review.append(link, note);
+    }
+    // Timers can be delayed in background tabs. Check again on link activation.
+    if (Number.isSafeInteger(until)) {
+      timer = setTimeout(() => reset('expired'), Math.min(until - Date.now(), 2147483647));
+    }
+  }
+
+  async function refresh() {
+    if (destroyed) return;
+    reset('checking');
+    if (!Number.isSafeInteger(terms.expiresAt) || terms.expiresAt <= Date.now()) return reset('expired');
+    const current = pending = new AbortController();
+    timer = setTimeout(() => reset('expired'), Math.min(terms.expiresAt - Date.now(), 2147483647));
+    try {
+      const snapshot = await read(current.signal);
+      if (current !== pending) return;
+      clearTimeout(timer);
+      const result = reviewGasSource(terms, snapshot);
+      show(result, result.validUntil);
+    } catch {
+      if (current === pending) reset('unknown');
+    } finally {
+      if (current === pending) pending = undefined;
+    }
+  }
+
+  function hide() { reset('returned'); }
+  function destroy() {
+    if (destroyed) return;
+    reset();
+    destroyed = true;
+    doc.removeEventListener('visibilitychange', hide);
+    doc.defaultView.removeEventListener('pagehide', hide);
+    doc.defaultView.removeEventListener('focus', hide);
+    root.replaceChildren();
+  }
+  doc.addEventListener('visibilitychange', hide);
+  doc.defaultView.addEventListener('pagehide', hide);
+  doc.defaultView.addEventListener('focus', hide);
+  check.addEventListener('click', refresh);
+  cancel.addEventListener('click', destroy);
+  reset();
+  return { destroy, invalidate: () => reset() };
+}
