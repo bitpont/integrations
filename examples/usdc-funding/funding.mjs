@@ -135,7 +135,7 @@ export function reviewGasSource(order, snapshot) {
   }
   const available = usdc(snapshot.usdc, to);
   if (available === undefined) return { state: 'unknown' };
-  if (available < amount) return { state: 'payment-shortfall' };
+  if (available < amount) return { state: 'payment-shortfall', validUntil: expiresAt };
 
   const gas = snapshot.gas;
   const reserve = { network: to.network, accountId, asset: gasAsset(to).asset, units: gas?.requiredWei, expiresAt };
@@ -145,7 +145,7 @@ export function reviewGasSource(order, snapshot) {
 
   const source = snapshot.source;
   const option = result.options.find(o => o.from.network === source?.network && o.inputSymbol === 'ETH');
-  const blocked = { state: 'check-source' };
+  const blocked = { state: 'check-source', validUntil: expiresAt };
   if (!option) return blocked;
   const from = markets.find(m => m.network === option.from.network);
   if (!coversFundingInput(from, source, accountId, source.gas?.requiredWei)) return blocked;

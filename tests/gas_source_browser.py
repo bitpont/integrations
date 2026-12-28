@@ -21,6 +21,11 @@ window.calls = [];
 window.panel = mountGasReview(document.querySelector('main'),
   { ...usdc, amount: '1000000', expiresAt: Date.now() + 180000 },
   signal => new Promise(resolve => calls.push({ signal, resolve })));
+window.warn = units => calls.at(-1).resolve({
+  validUntil: Date.now() + 30000,
+  usdc: { ...usdc, units, expiresAt: Date.now() + 5000 },
+  gas: { accountId, network, asset: native, units: '1', requiredWei: '2' }
+});
 window.finish = (i, units = '1') => calls[i].resolve({
   validUntil: Date.now() + 30000, usdc: { ...usdc, units: ##USDC_UNITS## },
   gas: { accountId, network, asset: native, units, requiredWei: '2' },
@@ -97,6 +102,15 @@ with sync_playwright() as pw:
     page.clock.fast_forward(31000)
     expect(status).to_contain_text('expired')
     expect(link).to_have_count(0)
+    if not usdc_review:
+        # The balance expires well before the combined snapshot and order.
+        for units, warning in [('1', 'needs USDC'), ('1000000', 'source network')]:
+            check.click()
+            page.evaluate('units => window.warn(units)', units)
+            expect(status).to_contain_text(warning)
+            expect(link).to_have_count(0)
+            page.clock.fast_forward(5100)
+            expect(status).to_contain_text('expired')
     check.click()
     page.get_by_role('button', name='Cancel').click()
     assert page.evaluate('calls.at(-1).signal.aborted')
