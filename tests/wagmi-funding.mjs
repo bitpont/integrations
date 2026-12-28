@@ -22,7 +22,11 @@ async function fixture(t, options = {}) {
     async request({ method, params }) {
       calls.push([chain.id, method]);
       if (method === 'eth_chainId') return hex(options.wrong === chain.id ? 1 : chain.id);
-      if (method === 'eth_blockNumber') return block;
+      if (method === 'eth_getBlockByNumber') {
+        assert.deepEqual(params, ['latest', false]);
+        const age = options.blockAge?.[chain.id];
+        return { number: block, timestamp: age === null ? undefined : hex(Math.floor((Date.now() - (age ?? 0)) / 1000)) };
+      }
       if (method === 'eth_getBalance') {
         assert.deepEqual(params, [payer, block]);
         return hex(options.gas ?? 20000000000000000n);
@@ -77,8 +81,8 @@ test('reads only after a click and pins one block per network', async t => {
   assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
   assert.match(root.textContent, /7 USDC needed/);
   assert.deepEqual(calls, [
-    [8453, 'eth_chainId'], [8453, 'eth_blockNumber'], [8453, 'eth_call'],
-    [42161, 'eth_chainId'], [42161, 'eth_blockNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call']
+    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'],
+    [42161, 'eth_chainId'], [42161, 'eth_getBlockByNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call']
   ]);
   await disconnect(config);
   assert.equal(root.childElementCount, 0);
@@ -87,7 +91,7 @@ test('reads only after a click and pins one block per network', async t => {
 test('reuses the destination block for a swap and reserves native gas', async t => {
   const ok = await fixture(t, { source: local });
   assert.equal(await ok.check(), 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
-  assert.deepEqual(ok.calls.map(c => c[1]), ['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_getBalance']);
+  assert.deepEqual(ok.calls.map(c => c[1]), ['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance']);
   const low = await fixture(t, { source: local, gas: BigInt(local.amount) + BigInt(local.gasReserve) - 1n });
   assert.equal(await low.check(), undefined);
   assert.match(low.root.textContent, /Check the funding amount/);
@@ -125,6 +129,41 @@ test('wrong RPC networks and empty contract results are unknown balances', async
     assert.equal(await check(), undefined);
     assert.match(root.textContent, /Could not verify/);
   }
+});
+
+test('rejects stale, future and missing block times before reading balances on that chain', async t => {
+  for (const [chainId, age] of [[8453, 31000], [42161, 31000], [8453, -6100], [8453, null]]) {
+    const { check, root, calls } = await fixture(t, { blockAge: { [chainId]: age } });
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Could not verify/);
+    assert.deepEqual(calls.filter(([id]) => id === chainId).map(([, method]) => method),
+      ['eth_chainId', 'eth_getBlockByNumber']);
+  }
+});
+
+test('rejects a balance that arrives after its block deadline', async t => {
+  let now = Math.floor(Date.now() / 1000) * 1000;
+  t.mock.method(Date, 'now', () => now);
+  const { check, root, calls } = await fixture(t, {
+    blockAge: { 8453: 29000 },
+    onCall() { now += 1000; }
+  });
+  assert.equal(await check(), undefined);
+  assert.match(root.textContent, /Could not verify/);
+  assert.ok(calls.every(([id]) => id === 8453));
+});
+
+test('withholds a market when the source block expires before link activation', async t => {
+  let now = Math.floor(Date.now() / 1000) * 1000;
+  t.mock.method(Date, 'now', () => now);
+  const { check, root } = await fixture(t, { blockAge: { 42161: 29000 } });
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  const link = root.querySelector('a');
+  now += 1000;
+  const event = new link.ownerDocument.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
+  assert.equal(link.dispatchEvent(event), false);
+  assert.equal(root.querySelector('a'), null);
+  assert.match(root.textContent, /expired/);
 });
 
 test('disconnect during a pending balance check suppresses late results and source reads', async t => {

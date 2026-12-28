@@ -5,6 +5,8 @@ import { erc20Abi } from 'viem';
 import { markets, parseFundingOrder, reviewX402 } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
+const maxBlockAgeMs = 30_000;
+const maxFutureBlockMs = 5_000;
 const native = '0x' + '0'.repeat(40);
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
 
@@ -53,7 +55,7 @@ export function mountWagmiFunding(root, { config, payer, order, source }) {
       !config.chains.some(c => c.id === chainId) || !config.chains.some(c => c.id === targetId)) return;
 
   async function read(signal) {
-    const validUntil = Math.min(deadline, Date.now() + 15000);
+    let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
       if (signal.aborted || Date.now() >= validUntil || !matches(getConnection(config))) {
         throw new Error('Refresh the wallet and checkout');
@@ -68,8 +70,14 @@ export function mountWagmiFunding(root, { config, payer, order, source }) {
         throw new Error('Incorrect RPC network');
       }
       check();
-      const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
-      if (typeof blockNumber !== 'bigint' || blockNumber <= 0n) throw new Error('Missing block');
+      const { number: blockNumber, timestamp } = await client.getBlock({ blockTag: 'latest' });
+      const blockTime = typeof timestamp === 'bigint' ? Number(timestamp * 1000n) : NaN;
+      if (typeof blockNumber !== 'bigint' || blockNumber <= 0n ||
+          !Number.isSafeInteger(blockTime) || blockTime <= 0 || blockTime > Date.now() + maxFutureBlockMs) {
+        throw new Error('Invalid public block');
+      }
+      validUntil = Math.min(validUntil, blockTime + maxBlockAgeMs);
+      check();
       return async asset => {
         check();
         const value = asset === native
