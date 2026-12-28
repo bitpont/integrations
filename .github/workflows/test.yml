@@ -6,10 +6,14 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.kit.outputs.version }}
+      digest: ${{ steps.kit.outputs.digest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -29,3 +33,64 @@ jobs:
           grep -Fq 'Public integration materials license' dist/bitpont.js
           node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs
           python3 -B -m unittest trading.test_trading
+      - name: Check the release archive when the version changes
+        id: kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse --verify --quiet HEAD^ >/dev/null || exit 0
+          previous=$(git show HEAD^:package.json | jq -er .version)
+          version=$(jq -er .version package.json)
+          [[ "$previous" != "$version" ]] || exit 0
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          expected=$(awk -v tag="v$version)" '$1==tag {print $2}' .github/workflows/verify-release.yml)
+          digest=${expected#expected=}
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          grep -Fxq "## $version" CHANGELOG.md
+          printf '%s  %s\n' "$digest" "Bitpont-Partner-Kit-$version.zip" | sha256sum --strict -c -
+          printf 'version=%s\ndigest=%s\n' "$version" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Stage the tested ZIP on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'bitpont/integrations' && steps.kit.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: partner-kit-${{ github.sha }}
+          path: Bitpont-Partner-Kit-${{ steps.kit.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'bitpont/integrations' && needs.verify.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: partner-kit-${{ github.sha }}
+      - name: Attach the checked archive to a new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          file="Bitpont-Partner-Kit-$VERSION.zip"
+          printf '%s  %s\n' "$DIGEST" "$file" | sha256sum --strict -c -
+          tag="v$VERSION"
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg t "refs/tags/$tag" 'all(.[]; .ref != $t)'
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" --jq .content | base64 -d > "$RUNNER_TEMP/log.md"
+          awk -v heading="## $VERSION" '/^## / {if (print_it) exit; print_it=($0==heading)} print_it' "$RUNNER_TEMP/log.md" > "$RUNNER_TEMP/notes.md"
+          grep -Fxq "## $VERSION" "$RUNNER_TEMP/notes.md"
+          printf '\n[Partner guide](https://github.com/%s/blob/%s/PARTNERS.md) · [Test run](https://github.com/%s/actions/runs/%s)\n\n### SHA-256\n\n    %s  %s\n' "$GH_REPO" "$tag" "$GH_REPO" "$GITHUB_RUN_ID" "$DIGEST" "$file" >> "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$file" --target "$GITHUB_SHA" --title "Bitpont Integrations $tag" --notes-file "$RUNNER_TEMP/notes.md"
+
+  verify-published:
+    needs: [verify, publish]
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      tag: v${{ needs.verify.outputs.version }}
