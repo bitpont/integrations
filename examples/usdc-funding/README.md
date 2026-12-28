@@ -171,6 +171,39 @@ Opening the market, changing tabs or returning to the window clears the result. 
 
 Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Playwright and Chromium installed, run `python3 tests/gas_source_browser.py` for the browser checks. Set `CHROMIUM_PATH` to use an existing executable.
 
+## Verify one source for a USDC shortfall
+
+Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network.
+
+```js
+import { mountUsdcReview } from './source-panel.mjs';
+
+const accountId = 'local-session';
+const network = 'eip155:8453';
+const asset = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const native = '0x' + '0'.repeat(40);
+const order = { accountId, network, asset, amount: '25000000', expiresAt: Date.now() + 60000 };
+
+// Synthetic reads for this example. In a checkout, re-read each value.
+const panel = mountUsdcReview(container, order, async () => ({
+  validUntil: Date.now() + 15000,
+  usdc: { accountId, network, asset, units: '20000000' },
+  source: {
+    network, asset: native, amount: '3000000000000000',
+    gas: { accountId, network, asset: native, units: '5000000000000000',
+      requiredUnits: '100000000000000' }
+  }
+}));
+```
+
+This example shows a 5 USDC shortfall and a Base ETH swap link. The user enters an amount and reviews minimum output, source gas and fees on Bitpont. The source check cannot predict how much USDC will arrive or whether the route is available. If the selected input is USDC, supply its balance as `source.usdc`. For native balances, use the zero address on EVM and `11111111111111111111111111111111` on Solana. Use decimal strings in atomic units. `source.gas.requiredUnits` is the gas budget in wei or lamports, including applicable approvals and network data fees.
+
+On each manual check, verify the host account and selected network before and after the reads. Bind the results to the same local account ID. Pass the earliest read deadline as `validUntil`, and pass individual deadlines as `expiresAt` where available. In a React or Next.js client component, mount the panel in an effect and return `panel.destroy` for cleanup. Destroy and remount on account, network or payment-request changes. Call `panel.invalidate()` when the selected funding source changes. The host can use the callback’s abort signal to discard superseded reads.
+
+The panel clears the offer after opening a market or losing focus. On return, a manual check uses current balances. A covered balance only removes the funding offer. The checkout needs a fresh payment request and separate wallet approval.
+
+Run `node --test tests/usdc-source.test.mjs` for the balances and route checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
+
 ## When the user returns
 
 1. On Bitpont, review a fresh quote, the destination wallet, minimum received, gas and [Bitpont and provider fees](https://www.bitpont.com/fees/). Availability can change. A shortfall is an output target, never a suggested swap input.

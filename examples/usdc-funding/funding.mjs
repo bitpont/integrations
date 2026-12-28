@@ -148,20 +148,67 @@ export function reviewGasSource(order, snapshot) {
   const blocked = { state: 'check-source' };
   if (!option) return blocked;
   const from = markets.find(m => m.network === option.from.network);
-  const input = units(source.amount, from);
-  const fee = units(source.gas?.requiredWei, from);
-  const eth = units(source.gas?.units, from);
-  if (!input || !fee || eth === undefined || eth < fee || source.gas.accountId !== accountId ||
-      source.gas.network !== from.network || source.gas.asset !== option.from.asset) return blocked;
+  if (!coversFundingInput(from, source, accountId, source.gas?.requiredWei)) return blocked;
 
   const shortfall = { state: 'shortfall', missingWei: result.missingUnits, validUntil: expiresAt };
-  if (source.asset === option.from.asset) {
-    // The bridge amount and source gas draw from the same ETH balance.
-    if (eth < input + fee) return blocked;
-    return { ...shortfall, label: option.label, url: option.url };
-  }
-  const tokens = usdc(source.usdc, from);
-  if (identify(source) !== from || tokens === undefined || tokens < input) return blocked;
+  if (source.asset === option.from.asset) return { ...shortfall, label: option.label, url: option.url };
   return { ...shortfall, label: 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name,
     url: 'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket' };
+}
+
+// A source check needs its asset balance and enough native gas for the chosen
+// input. Both reads belong to this order's account and have a shared deadline.
+function coversFundingInput(from, source, accountId, requiredGas) {
+  const native = gasAsset(from);
+  const input = units(source.amount, from);
+  const gas = source.gas;
+  if (!input || gas?.accountId !== accountId || gas.network !== from.network || gas.asset !== native.asset) {
+    return false;
+  }
+  const fee = units(requiredGas, from);
+  const available = units(gas.units, from);
+  if (!fee || available === undefined || available < fee) return false;
+  if (source.asset === native.asset) return available >= input + fee;
+  const balance = source.usdc;
+  if (identify(source) !== from || identify(balance) !== from || balance.accountId !== accountId) return false;
+  const tokens = units(balance.units, from);
+  return tokens !== undefined && tokens >= input;
+}
+
+// Offer one reviewed market after checking the exact USDC shortfall and a
+// selected input. A market link cannot establish a quote, a credit or consent.
+export function reviewUsdcSource(order, snapshot) {
+  const to = identify(order);
+  const amount = to && units(order.amount, to);
+  const accountId = order?.accountId;
+  if (!amount || typeof accountId !== 'string' || !accountId.trim() || !Number.isSafeInteger(order.expiresAt)) {
+    return { state: 'unsupported' };
+  }
+
+  const { usdc, source } = snapshot ?? {};
+  if (!Number.isSafeInteger(snapshot?.validUntil)) return { state: 'expired' };
+  let validUntil = Math.min(order.expiresAt, snapshot.validUntil);
+  for (const row of [usdc, source, source?.gas, source?.usdc]) {
+    if (row?.expiresAt === undefined) continue;
+    if (!Number.isSafeInteger(row.expiresAt)) return { state: 'expired' };
+    validUntil = Math.min(validUntil, row.expiresAt);
+  }
+  if (validUntil <= Date.now()) return { state: 'expired' };
+
+  const available = identify(usdc) === to && usdc.accountId === accountId ? units(usdc.units, to) : undefined;
+  if (available === undefined) return { state: 'unknown' };
+  if (available >= amount) return { state: 'covered', validUntil };
+
+  const from = markets.find(m => m.network === source?.network);
+  const blocked = { state: 'check-source', validUntil };
+  if (!from) return blocked;
+  const inputSymbol = source.asset === gasAsset(from).asset ? from.native : 'USDC';
+  const option = fundingOptions(to, { nativeBridges: true }).find(
+    o => o.from === from && o.inputSymbol === inputSymbol
+  );
+  if (!option || !coversFundingInput(from, source, accountId, source.gas?.requiredUnits)) return blocked;
+  return {
+    state: 'shortfall', validUntil, missingUnits: String(amount - available),
+    label: option.label, url: option.url
+  };
 }
