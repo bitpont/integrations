@@ -11,7 +11,8 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
 1. With 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
 2. Select a missing balance or another network and recheck. Both cases hide all funding links.
 3. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
-4. Cancel to discard the result. Reload to start again.
+4. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
+5. The links expire after one minute. Cancel to discard the result. Reload to start again.
 
 Starting another check or cancelling the [checkout](checkout.mjs) immediately releases the previous check with `state: "superseded"` and no links. The host may still finish its read. The example ignores that result. Both the offer and the balance must identify Base USDC. Hexadecimal address casing may differ. In production, bind the refreshed balance to the correct payer and chain, validate a new merchant request, and obtain separate approval for payment. Run `node --test tests/checkout.test.mjs` for offline regression tests.
 
@@ -94,6 +95,27 @@ In your app, use the original `onBeforePaymentCreation` context. Supply a fresh 
 | `unsupported` | Skip the panel. Check the selected offer and asset. Only v2 `exact` with a listed USDC issuance is supported. |
 
 To include native bridge inputs, call `reviewX402(context, balance, {nativeBridges: true})` as in the preview. Only a confirmed shortfall returns links. Use the option selected by the client. The helper checks that the original object is present in `accepts` and rejects detached copies. It checks funding fields only. It cannot verify a merchant or authorize payment.
+
+## Check native gas separately
+
+A wallet can hold enough USDC and still lack the native asset for network fees. For a payment where the payer covers gas, use the wallet’s current native fee estimate and a fresh spendable balance for the same payer. Skip this step when gas is sponsored. This optional helper is in the repository example.
+
+```js
+import { reviewGas } from './funding.mjs';
+
+// Synthetic Base snapshots in wei. Supply independent expiries from the host.
+const identity = {network: 'eip155:8453', asset: '0x' + '0'.repeat(40), accountId: 'local-session'};
+const estimate = {...identity, units: '100000000000000', expiresAt: Date.now() + 30000};
+const available = {...identity, units: '0', expiresAt: Date.now() + 15000};
+const gas = reviewGas(estimate, available);
+if (gas.state === 'shortfall') console.log(gas.missingUnits, gas.options);
+```
+
+Supply an opaque local account identifier. Use decimal strings for atomic units and Unix milliseconds for expiry. For the six supported EVM networks the native bridge identifier is the zero address. For Solana use `11111111111111111111111111111111` and lamports. Wrapped tokens, tickers and USDC addresses do not identify native balances. A missing, expired or mismatched balance returns `balance-unknown`. Invalid or expired estimates return `unsupported`. A sufficient balance returns `covered`. All three results have no links.
+
+On a confirmed shortfall, offer only incoming bridges from another network. A local swap can itself require gas. Check source gas, minimum output, any destination claim requirements and [fees](https://www.bitpont.com/fees/) before proceeding. A directory entry cannot guarantee a quote or delivery without destination gas. Costs may exceed the shortfall. No payer, balance or order data goes into the links.
+
+Discard the options at `gas.expiresAt` or earlier on an account, network or order change, cancellation or return from a route. Recheck both balances, the gas estimate and payment terms before a separate wallet approval. Never resubmit the original payment automatically. Run `node --test tests/gas-funding.test.mjs` to check the native asset identities and 42 paths against the bundled catalogue.
 
 ## When the user returns
 

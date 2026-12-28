@@ -69,3 +69,45 @@ export function reviewX402(context, balance, settings) {
     options: fundingOptions(market, settings)
   };
 }
+
+// Bitpont bridge identifiers for native balances. A wrapped token cannot pay gas.
+function gasAsset(market) {
+  const solana = market.native === 'SOL';
+  return {
+    network: market.network, name: market.name, symbol: market.native,
+    asset: solana ? '1'.repeat(32) : '0x' + '0'.repeat(40),
+    decimals: solana ? 9 : 18
+  };
+}
+
+// The host supplies an independent gas estimate and spendable native balance,
+// both bound to the same local account and expiring in Unix milliseconds.
+export function reviewGas(reserve, balance) {
+  const now = Date.now();
+  const fresh = value => Number.isSafeInteger(value) && value > now;
+  const market = markets.find(m => m.network === reserve?.network);
+  const needed = market && units(reserve.units, market);
+  if (!needed || !fresh(reserve.expiresAt) || typeof reserve.accountId !== 'string' ||
+      !reserve.accountId.trim() || reserve.asset !== gasAsset(market).asset) {
+    return {state: 'unsupported', options: []};
+  }
+  const available = balance?.network === market.network && balance.asset === reserve.asset &&
+    balance.accountId === reserve.accountId && fresh(balance.expiresAt)
+    ? units(balance.units, market) : undefined;
+  if (available === undefined) return {state: 'balance-unknown', options: []};
+  if (available >= needed) return {state: 'covered', options: []};
+
+  // A local swap could itself need the gas the payer is missing.
+  const to = gasAsset(market);
+  const options = markets.filter(m => m !== market).map(m => {
+    const from = gasAsset(m);
+    const path = [from.name, from.symbol, to.name, to.symbol].join('/').toLowerCase();
+    return {
+      kind: 'bridge', from, to, inputSymbol: from.symbol,
+      label: 'Bridge ' + from.symbol + ' from ' + from.name + ' to ' + to.symbol + ' on ' + to.name,
+      url: 'https://www.bitpont.com/bridge/' + path + '/#bridgeTicket'
+    };
+  });
+  return {state: 'shortfall', missingUnits: String(needed - available),
+    expiresAt: Math.min(reserve.expiresAt, balance.expiresAt), options};
+}

@@ -48,6 +48,13 @@
         <option value="unknown">Balance unavailable</option>
         <option value="other">25 USDC on another network</option>
       </select>
+      <label for="gas">ETH for gas on Base</label>
+      <select id="gas">
+        <option value="100000000000000">0.0001 ETH available</option>
+        <option value="0">No ETH on Base</option>
+        <option value="unknown">ETH balance unavailable</option>
+      </select>
+      <small>This example reserves 0.0001 ETH. Actual gas costs vary.</small>
       <button id="check">Check balance and terms</button>
       <button id="cancel">Cancel checkout</button>
       <a href="./index.html">Explore all seven destinations</a>
@@ -69,11 +76,16 @@
 </main>
 <script type="module">
   import { base, checkout, sampleRequest } from './checkout.mjs';
+  import { reviewGas } from './funding.mjs';
   const get = id => document.getElementById(id);
   const session = checkout();
   const funds = get('funds');
+  const gas = get('gas');
   const route = get('route');
+  let expiresAt, timer;
   function show(title, explanation) {
+    clearTimeout(timer);
+    expiresAt = undefined;
     get('amount').textContent = title;
     get('message').textContent = explanation;
     get('options').hidden = true;
@@ -86,29 +98,60 @@
     return { ...base, units: funds.value };
   }
   route.onchange = () => { get('open').href = route.value; };
-  funds.onchange = () => show('Check again', 'The sample balance changed. Refresh the balance and terms.');
+  function expire() {
+    show('Check again', 'The sample review expired. Refresh both balances and the payment terms.');
+  }
+  get('open').onclick = event => {
+    if (!expiresAt || Date.now() >= expiresAt) {
+      event.preventDefault();
+      expire();
+      return;
+    }
+    // Let the browser open the chosen link before clearing the old review.
+    const current = timer;
+    setTimeout(() => {
+      if (expiresAt && timer === current) {
+        show('Check again', 'After funding, refresh both balances and review new payment terms. Opening a route does not confirm delivery.');
+      }
+    }, 0);
+  };
+  funds.onchange = gas.onchange = () => show('Check again', 'The sample balance changed. Refresh the balance and terms.');
   async function check() {
     show('Checking', 'Reading sample data.');
     const result = await session.check(balance, () => sampleRequest());
     if (result.state === 'superseded' || result.state === 'cancelled') return;
-    if (result.state === 'covered') {
+    if (!['covered', 'shortfall'].includes(result.state)) {
+      show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
+      return;
+    }
+    const reserve = {network: base.network, asset: '0x' + '0'.repeat(40),
+      accountId: 'demo', units: '100000000000000', expiresAt: Date.now() + 60000};
+    const gasReview = reviewGas(reserve, {...reserve, units: gas.value});
+    if (gasReview.state === 'shortfall') {
+      show('ETH needed on Base', 'Check an incoming bridge from a network where you have gas. Fees may exceed the gap. Recheck both balances after delivery.');
+    } else if (gasReview.state !== 'covered') {
+      show('Unable to verify gas', 'Refresh the ETH balance before choosing a funding route.');
+      return;
+    } else if (result.state === 'covered') {
       show('Balance sufficient', 'No funding needed. A real checkout still requires a separate review of the merchant, gas and payment terms. No payment was made.');
-    } else if (result.state === 'shortfall') {
+      return;
+    } else {
       const decimal = result.missingUnits.padStart(7, '0');
       const amount = decimal.slice(0, -6) + ('.' + decimal.slice(-6)).replace(/\.?0+$/, '');
       show(amount + ' USDC short', 'This is the amount missing on Base. Actual swap input depends on the quote and fees.');
-      for (const option of result.options) route.add(new Option(option.label, option.url));
-      route.onchange();
-      get('options').hidden = false;
-    } else {
-      show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
     }
+    const review = gasReview.state === 'shortfall' ? gasReview : result;
+    for (const option of review.options) route.add(new Option(option.label, option.url));
+    expiresAt = review.expiresAt ?? reserve.expiresAt;
+    timer = setTimeout(expire, expiresAt - Date.now());
+    route.onchange();
+    get('options').hidden = false;
   }
   get('check').onclick = check;
   get('cancel').onclick = () => {
     session.cancel();
     show('Checkout cancelled', 'No payment was made. Reload this page to start a new simulation.');
-    for (const control of [funds, get('check'), get('cancel')]) control.disabled = true;
+    for (const control of [funds, gas, get('check'), get('cancel')]) control.disabled = true;
   };
   check();
 </script>
