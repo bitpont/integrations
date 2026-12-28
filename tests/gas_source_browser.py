@@ -1,12 +1,15 @@
 """Offline gas review in Chromium. Intercept the host, modules and new tab."""
 import os
+import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
 examples = Path(__file__).resolve().parents[1] / 'examples'
 origin = 'https://wallet.example/'
-market = 'https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket'
+usdc_review = '--usdc' in sys.argv
+output = 'usdc' if usdc_review else 'eth'
+market = f'https://www.bitpont.com/bridge/arbitrum/eth/base/{output}/#bridgeTicket'
 modules = ('usdc-funding/source-panel.mjs', 'usdc-funding/funding.mjs')
 opened, errors = [], []
 html = """<!doctype html><meta charset="utf-8"><main></main><script type="module">
@@ -19,12 +22,15 @@ window.panel = mountGasReview(document.querySelector('main'),
   { ...usdc, amount: '1000000', expiresAt: Date.now() + 180000 },
   signal => new Promise(resolve => calls.push({ signal, resolve })));
 window.finish = (i, units = '1') => calls[i].resolve({
-  validUntil: Date.now() + 30000, usdc: { ...usdc, units: '1000000' },
+  validUntil: Date.now() + 30000, usdc: { ...usdc, units: ##USDC_UNITS## },
   gas: { accountId, network, asset: native, units, requiredWei: '2' },
   source: { network: source, asset: native, amount: '100',
-    gas: { accountId, network: source, asset: native, units: '105', requiredWei: '5' } }
+    gas: { accountId, network: source, asset: native, units: '105', requiredWei: '5', requiredUnits: '5' } }
 });
 </script>"""
+html = html.replace('##USDC_UNITS##', "units" if usdc_review else "'1000000'")
+if usdc_review:
+    html = html.replace('mountGasReview', 'mountUsdcReview')
 
 
 def handle(route):
@@ -51,14 +57,14 @@ with sync_playwright() as pw:
     });""")
     page.clock.install()
     page.goto(origin)
-    check = page.get_by_role('button', name='Check balances and gas')
+    check = page.get_by_role('button', name='Check funding balances' if usdc_review else 'Check balances and gas')
     status = page.get_by_role('status')
-    link = page.get_by_role('link', name='Bridge ETH from Arbitrum to ETH on Base')
+    link = page.get_by_role('link', name=f'Bridge ETH from Arbitrum to {output.upper()} on Base')
     expect(check).to_be_visible()
     assert page.evaluate('calls.length') == 0
     check.click()
     page.evaluate('finish(0)')
-    expect(status).to_contain_text('0.000000000000000001 ETH')
+    expect(status).to_contain_text('0.999999 USDC' if usdc_review else '0.000000000000000001 ETH')
     fees = page.get_by_role('link', name='fees')
     expect(fees).to_be_visible()
     expect(fees).to_have_attribute('href', 'https://www.bitpont.com/fees/')
@@ -72,8 +78,8 @@ with sync_playwright() as pw:
     expect(link).to_have_count(0)
     assert page.evaluate("calls.length === 1 && !previous.dispatchEvent(new MouseEvent('click', {cancelable: true}))")
     check.click()
-    page.evaluate("finish(1, '2')")
-    expect(status).to_contain_text('gas is covered')
+    page.evaluate("finish(1, '1000000')" if usdc_review else "finish(1, '2')")
+    expect(status).to_contain_text('fresh payment request' if usdc_review else 'gas is covered')
     expect(link).to_have_count(0)
     for event in ('window.focus', 'document.visibilitychange', 'window.pagehide'):
         check.click()

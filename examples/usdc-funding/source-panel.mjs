@@ -1,4 +1,4 @@
-import { reviewGasSource } from './funding.mjs';
+import { reviewGasSource, reviewUsdcSource } from './funding.mjs';
 
 const messages = {
   idle: 'Check the current balances and gas estimate.',
@@ -12,21 +12,48 @@ const messages = {
   returned: 'Recheck balances and gas before continuing. Opening a market does not confirm a deposit.'
 };
 
-function formatETH(wei) {
-  const digits = wei.padStart(19, '0');
-  return digits.slice(0, -18) + ('.' + digits.slice(-18)).replace(/\.?0+$/, '');
+function atomicDecimal(value, places) {
+  const digits = value.padStart(places + 1, '0');
+  return digits.slice(0, -places) + ('.' + digits.slice(-places)).replace(/\.?0+$/, '');
 }
+
+const gasReview = {
+  inspect: reviewGasSource,
+  missing: result => atomicDecimal(result.missingWei, 18) + ' ETH needed for estimated gas.',
+  output: 'ETH',
+  messages,
+  check: 'Check balances and gas'
+};
+
+const usdcReview = {
+  inspect: reviewUsdcSource,
+  missing: result => atomicDecimal(result.missingUnits, 6) + ' USDC needed for this payment.',
+  output: 'USDC',
+  messages: {
+    ...messages,
+    covered: 'The USDC balance covers this amount. Check gas and review a fresh payment request before approving.'
+  },
+  check: 'Check funding balances'
+};
 
 // Mount once per account and order. The host supplies fresh reads on demand.
 // Destroy on account, network or order change, and before removing the panel.
 export function mountGasReview(root, order, read) {
+  return mountReview(root, order, read, gasReview);
+}
+
+export function mountUsdcReview(root, order, read) {
+  return mountReview(root, order, read, usdcReview);
+}
+
+function mountReview(root, order, read, config) {
   const terms = { ...order };
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
   const check = doc.createElement('button');
   check.type = 'button';
-  check.textContent = 'Check balances and gas';
+  check.textContent = config.check;
   const review = doc.createElement('div');
   const cancel = doc.createElement('button');
   cancel.type = 'button';
@@ -40,15 +67,15 @@ export function mountGasReview(root, order, read) {
     pending = undefined;
     clearTimeout(timer);
     review.replaceChildren();
-    status.textContent = messages[state];
+    status.textContent = config.messages[state];
     previous?.abort();
   }
 
   function show(result, until) {
     if (Number.isSafeInteger(until) && until <= Date.now()) return reset('expired');
-    status.textContent = messages[result.state];
+    status.textContent = config.messages[result.state];
     if (result.state === 'shortfall') {
-      status.textContent = formatETH(result.missingWei) + ' ETH needed for estimated gas.';
+      status.textContent = config.missing(result);
       const link = doc.createElement('a');
       link.textContent = result.label;
       link.href = result.url;
@@ -65,7 +92,8 @@ export function mountGasReview(root, order, read) {
       link.addEventListener('click', open);
       link.addEventListener('auxclick', open);
       const note = doc.createElement('p');
-      note.textContent = 'Opens Bitpont in a new tab. Check the recipient, minimum ETH received, source gas and ';
+      note.textContent = 'Opens Bitpont in a new tab. Check the recipient, minimum ' + config.output +
+        ' received, source gas and ';
       const fees = doc.createElement('a');
       fees.href = 'https://www.bitpont.com/fees/';
       fees.rel = link.rel;
@@ -90,7 +118,7 @@ export function mountGasReview(root, order, read) {
       const snapshot = await read(current.signal);
       if (current !== pending) return;
       clearTimeout(timer);
-      const result = reviewGasSource(terms, snapshot);
+      const result = config.inspect(terms, snapshot);
       show(result, result.validUntil);
     } catch {
       if (current === pending) reset('unknown');
