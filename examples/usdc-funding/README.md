@@ -13,7 +13,7 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
 3. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 4. Cancel to discard the result. Reload to start again.
 
-The [checkout example](checkout.mjs) discards stale responses if a later check or cancellation wins. In production, bind the refreshed balance to the correct payer and chain, validate a new merchant request, and obtain separate approval for payment. Run `node --test tests/checkout.test.mjs` for offline regression tests.
+Starting another check or cancelling the [checkout](checkout.mjs) immediately releases the previous check with `state: "superseded"` and no links. The host may still finish its read. The example ignores that result. Both the offer and the balance must identify Base USDC. Hexadecimal address casing may differ. In production, bind the refreshed balance to the correct payer and chain, validate a new merchant request, and obtain separate approval for payment. Run `node --test tests/checkout.test.mjs` for offline regression tests.
 
 ## Add the funding panel
 

@@ -67,3 +67,45 @@ test('an older response cannot overwrite a more recent balance check', async () 
   assert.equal((await old).state, 'superseded');
   assert.equal(session.state, 'covered');
 });
+
+test('Base USDC comparisons use the same address rules as funding review', async () => {
+  const session = checkout();
+  const offer = sampleRequest();
+  offer.selectedRequirements.asset = '0x' + base.asset.slice(2).toUpperCase();
+  const missing = await session.check(read('18000000'), () => offer);
+  assert.equal(missing.state, 'shortfall');
+  assert.equal(missing.missingUnits, '7000000');
+  for (const asset of [base.asset + '0', 'USDC', '0x' + '1'.repeat(40), null]) {
+    offer.selectedRequirements.asset = asset;
+    assert.deepEqual(await session.check(read('0'), () => offer), {state: 'unsupported', options: []});
+  }
+});
+
+test('cancel settles a stalled balance check without requesting an offer', async () => {
+  let calls = 0;
+  const session = checkout();
+  const pending = session.check(() => new Promise(() => {}), () => { calls++; });
+  session.cancel();
+  const result = await Promise.race([pending, new Promise(done => setImmediate(done, 'stalled'))]);
+  assert.deepEqual(result, {state: 'superseded', options: []});
+  assert.equal(session.state, 'cancelled');
+  assert.equal(calls, 0);
+});
+
+test('a new check releases a stalled offer refresh and ignores its later failure', async () => {
+  const session = checkout();
+  let rejectOffer;
+  const started = Promise.withResolvers();
+  const pending = session.check(read('0'), () => new Promise((_, reject) => {
+    rejectOffer = reject;
+    started.resolve();
+  }));
+  await started.promise;
+  const next = session.check(read('25000000'), request);
+  const result = await Promise.race([pending, new Promise(done => setImmediate(done, 'stalled'))]);
+  assert.deepEqual(result, {state: 'superseded', options: []});
+  assert.equal((await next).state, 'covered');
+  rejectOffer(Error('expired'));
+  await new Promise(done => setImmediate(done));
+  assert.equal(session.state, 'covered');
+});
