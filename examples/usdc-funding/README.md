@@ -117,6 +117,60 @@ On a confirmed shortfall, offer only incoming bridges from another network. A lo
 
 Discard the options at `gas.expiresAt` or earlier on an account, network or order change, cancellation or return from a route. Recheck both balances, the gas estimate and payment terms before a separate wallet approval. Never resubmit the original payment automatically. Run `node --test tests/gas-funding.test.mjs` to check the native asset identities and 42 paths against the bundled catalogue.
 
+## Verify a specific funding source
+
+Use [the optional source panel](source-panel.mjs) when your wallet can check the selected input and source gas as well as the destination. It supports USDC transfers where the payer needs ETH on Ethereum, Base, Arbitrum or Optimism. Skip it for sponsored transfers. The sender must control the same account on both networks.
+
+For example, a wallet holds 25 USDC on Base but has only 0.000008 ETH against an estimated 0.00002 ETH cost. The example below checks whether the proposed Arbitrum input and source gas fit the wallet’s balances. All values are synthetic.
+
+```js
+import { markets, reviewGasSource } from './funding.mjs';
+
+const base = markets.find(m => m.network === 'eip155:8453');
+const arb = markets.find(m => m.network === 'eip155:42161');
+const native = '0x' + '0'.repeat(40);
+const accountId = 'local-session';
+const order = { accountId, network: base.network, asset: base.asset,
+  amount: '25000000', expiresAt: Date.now() + 60000 };
+const snapshot = {
+  validUntil: Date.now() + 15000,
+  usdc: { accountId, network: base.network, asset: base.asset, units: '25000000' },
+  gas: { accountId, network: base.network, asset: native, units: '8000000000000',
+    requiredWei: '20000000000000' },
+  source: {
+    network: arb.network, asset: native, amount: '1000000000000000',
+    gas: { accountId, network: arb.network, asset: native, units: '2000000000000000',
+      requiredWei: '100000000000000' }
+  }
+};
+const result = reviewGasSource(order, snapshot);
+// result.missingWei === '12000000000000'
+
+// Alternatively, check a proposed 5 USDC input with separate source gas.
+snapshot.source.asset = arb.asset;
+snapshot.source.amount = '5000000';
+snapshot.source.usdc = { accountId, network: arb.network, asset: arb.asset, units: '5000000' };
+const alternative = reviewGasSource(order, snapshot);
+```
+
+Serve [source-panel.mjs](source-panel.mjs) beside [funding.mjs](funding.mjs) from your own site. Both are repository examples, outside the 1.2.0 ZIP. Give the panel an empty container and supply your own read-only callback.
+
+```js
+import { mountGasReview } from './source-panel.mjs';
+
+const panel = mountGasReview(container, order, signal => wallet.readFundingSnapshot(order, { signal }));
+// Call panel.invalidate() when the funding source changes.
+// Call panel.destroy() when the account, network or order changes or the view closes.
+```
+
+Your host implements `readFundingSnapshot`. Verify the active account and chain before and after each read. Use a local session identifier, the exact contracts and spendable balances. All amounts are unsigned decimal strings in wei or USDC atomic units (six decimals). Include approvals and applicable network data fees in the gas budgets. Set `validUntil` to the earliest expiry of all balances and estimates, in Unix milliseconds. Individual `expiresAt` fields can shorten the deadline.
+
+Only a verified gas shortfall with sufficient USDC on the destination and funds on the source produces a link. The URL carries only public network and asset names. The proposed input is a balance check. On Bitpont the user still needs to enter an amount and check availability, recipient, minimum ETH received and [fees](https://www.bitpont.com/fees/).
+
+Opening the market, changing tabs or returning to the window clears the result. The user must check again. Cancel removes the panel. Keep payment approval separate. This example cannot initiate a payment.
+
+Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Playwright and Chromium installed, run `python3 tests/gas_source_browser.py` for the browser checks. Set `CHROMIUM_PATH` to use an existing executable.
+
 ## When the user returns
 
 1. On Bitpont, review a fresh quote, the destination wallet, minimum received, gas and [Bitpont and provider fees](https://www.bitpont.com/fees/). Availability can change. A shortfall is an output target, never a suggested swap input.

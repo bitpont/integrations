@@ -111,3 +111,57 @@ export function reviewGas(reserve, balance) {
   return {state: 'shortfall', missingUnits: String(needed - available),
     expiresAt: Math.min(reserve.expiresAt, balance.expiresAt), options};
 }
+
+// Opt in when the host can verify one particular source as well as the
+// destination. Use the same local account ID and the earliest read deadline.
+export function reviewGasSource(order, snapshot) {
+  const to = identify(order);
+  const amount = to && units(order.amount, to);
+  const accountId = order?.accountId;
+  if (to?.native !== 'ETH' || !amount || typeof accountId !== 'string' || !accountId.trim() ||
+      !Number.isSafeInteger(order.expiresAt)) return { state: 'unsupported' };
+  if (!Number.isSafeInteger(snapshot?.validUntil)) return { state: 'expired' };
+  let expiresAt = Math.min(order.expiresAt, snapshot.validUntil);
+  // A combined snapshot cannot extend the lifetime of an individual read.
+  for (const row of [snapshot.gas, snapshot.usdc, snapshot.source, snapshot.source?.gas, snapshot.source?.usdc]) {
+    if (row?.expiresAt === undefined) continue;
+    if (!Number.isSafeInteger(row.expiresAt)) return { state: 'expired' };
+    expiresAt = Math.min(expiresAt, row.expiresAt);
+  }
+  if (expiresAt <= Date.now()) return { state: 'expired' };
+
+  function usdc(row, market) {
+    if (identify(row) === market && row.accountId === accountId) return units(row.units, market);
+  }
+  const available = usdc(snapshot.usdc, to);
+  if (available === undefined) return { state: 'unknown' };
+  if (available < amount) return { state: 'payment-shortfall' };
+
+  const gas = snapshot.gas;
+  const reserve = { network: to.network, accountId, asset: gasAsset(to).asset, units: gas?.requiredWei, expiresAt };
+  const result = reviewGas(reserve, { ...gas, expiresAt });
+  if (result.state === 'covered') return { state: 'covered', validUntil: expiresAt };
+  if (result.state !== 'shortfall') return { state: 'unknown' };
+
+  const source = snapshot.source;
+  const option = result.options.find(o => o.from.network === source?.network && o.inputSymbol === 'ETH');
+  const blocked = { state: 'check-source' };
+  if (!option) return blocked;
+  const from = markets.find(m => m.network === option.from.network);
+  const input = units(source.amount, from);
+  const fee = units(source.gas?.requiredWei, from);
+  const eth = units(source.gas?.units, from);
+  if (!input || !fee || eth === undefined || eth < fee || source.gas.accountId !== accountId ||
+      source.gas.network !== from.network || source.gas.asset !== option.from.asset) return blocked;
+
+  const shortfall = { state: 'shortfall', missingWei: result.missingUnits, validUntil: expiresAt };
+  if (source.asset === option.from.asset) {
+    // The bridge amount and source gas draw from the same ETH balance.
+    if (eth < input + fee) return blocked;
+    return { ...shortfall, label: option.label, url: option.url };
+  }
+  const tokens = usdc(source.usdc, from);
+  if (identify(source) !== from || tokens === undefined || tokens < input) return blocked;
+  return { ...shortfall, label: 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name,
+    url: 'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket' };
+}
