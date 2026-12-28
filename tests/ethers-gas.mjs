@@ -35,7 +35,11 @@ function transport(chain, block, contract, tokens, balance, opts = {}) {
     rpc.calls.push(method);
     if (method === 'eth_accounts') return opts.accounts ?? [payer];
     if (method === 'eth_chainId') return hex(chain);
-    if (method === 'eth_blockNumber') return hex(block);
+    if (method === 'eth_getBlockByNumber') {
+      assert.deepEqual(params, ['latest', false]);
+      const now = Math.floor(Date.now() / 1000);
+      return { number: hex(block), timestamp: hex(now - (opts.age ?? 0)), ...opts.head };
+    }
     if (method === 'eth_getBalance') {
       assert.deepEqual(params, [payer, hex(block)]);
       return hex(balance);
@@ -56,7 +60,7 @@ function transport(chain, block, contract, tokens, balance, opts = {}) {
 function setup(t, opts = {}) {
   const root = page(t);
   const wallet = transport(opts.chain ?? 8453, 17, asset, opts.usdc ?? 25000000n, opts.eth ?? 0n, opts);
-  const rpc = transport(opts.sourceId ?? 42161, 34, arbAsset, opts.tokens ?? 50000000n, opts.funds ?? 30000000000000000n);
+  const rpc = transport(opts.sourceId ?? 42161, 34, arbAsset, opts.tokens ?? 50000000n, opts.funds ?? 30000000000000000n, opts.sourceRpc);
   const provider = new BrowserProvider(rpc, undefined, { cacheTimeout: -1 });
   const expiresAt = Date.now() + 60000;
   const invoice = { asset, network, recipient, amount, accountId, expiresAt };
@@ -68,7 +72,7 @@ function setup(t, opts = {}) {
     panel?.destroy();
     provider.destroy();
     for (const method of [...wallet.calls, ...rpc.calls]) {
-      assert.ok(['eth_chainId', 'eth_accounts', 'eth_blockNumber', 'eth_call', 'eth_getBalance'].includes(method));
+      assert.ok(['eth_chainId', 'eth_accounts', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance'].includes(method));
     }
   });
   return { root, wallet, rpc, panel };
@@ -88,7 +92,7 @@ test('reads on demand at one block per network and offers only a direct ETH brid
   assert.equal(await check(root), 'https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket');
   assert.match(root.textContent, /0\.00015 ETH needed/);
   assert.equal(launch(root), null);
-  for (const p of [wallet, rpc]) assert.equal(p.calls.filter(m => m === 'eth_blockNumber').length, 1);
+  for (const p of [wallet, rpc]) assert.equal(p.calls.filter(m => m === 'eth_getBlockByNumber').length, 1);
   assert.ok(!rpc.calls.includes('eth_call'));
 });
 
@@ -222,4 +226,37 @@ test('unsupported combinations keep only the direct market and fee links', async
   const { root } = setup(t, { mobileWallet: 'phantom' });
   assert.ok(await check(root));
   assert.equal(launch(root), null);
+});
+
+test('unusable payment blocks stop before the payer balance or source is read', async t => {
+  for (const opts of [{ age: 30 }, { age: -10 }, { head: { timestamp: null } }, { head: { number: '0x0' } }]) {
+    const { root, wallet, rpc } = setup(t, opts);
+    assert.equal(await check(root), undefined);
+    assert.match(root.textContent, /Could not verify/);
+    assert.ok(!wallet.calls.includes('eth_call'));
+    assert.deepEqual(rpc.calls, []);
+  }
+});
+
+test('stale or future source blocks never lead to a market', async t => {
+  for (const age of [90, -15]) {
+    const { root, rpc } = setup(t, { sourceRpc: { age } });
+    assert.equal(await check(root), undefined);
+    assert.ok(rpc.calls.includes('eth_getBlockByNumber'));
+    assert.ok(!rpc.calls.includes('eth_getBalance'));
+  }
+});
+
+test('the older block expires regular and mobile links before the 15 second review window', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { root } = setup(t, { sourceRpc: { age: 25 }, mobileWallet: 'metamask' });
+  assert.ok(await check(root));
+  const links = [root.querySelector('a'), launch(root)];
+  now += 6000;
+  for (const link of links) {
+    assert.equal(link.dispatchEvent(new root.ownerDocument.defaultView.Event('click', { cancelable: true })), false);
+  }
+  assert.equal(root.querySelector('a'), null);
+  assert.match(root.textContent, /expired/);
 });

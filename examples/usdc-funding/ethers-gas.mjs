@@ -30,7 +30,7 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
   const targetId = Number(to.network.slice('eip155:'.length));
 
   async function read(signal) {
-    const validUntil = Math.min(deadline, Date.now() + 15000);
+    let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
       if (signal.aborted || Date.now() >= validUntil) throw new Error('Refresh the funding review');
     }
@@ -54,9 +54,16 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
       if (!Array.isArray(accounts) || getAddress(accounts[0]) !== owner) throw new Error('Check the payer');
     }
     async function block(rpc) {
-      const height = await rpc.getBlockNumber();
+      const head = await rpc.send('eth_getBlockByNumber', ['latest', false]);
+      const quantity = value => typeof value === 'string' && /^0x[1-9a-f][0-9a-f]{0,13}$/i.test(value)
+        ? Number(value) : NaN;
+      const height = quantity(head?.number);
+      const time = quantity(head?.timestamp) * 1000;
+      if (!Number.isSafeInteger(height) || !Number.isSafeInteger(time) || time > Date.now() + 5000) {
+        throw new Error('Check the latest block');
+      }
+      validUntil = Math.min(validUntil, time + 30000);
       check();
-      if (!Number.isSafeInteger(height) || height <= 0) throw new Error('Missing block');
       return height;
     }
     async function usdc(rpc, market, blockTag) {
@@ -72,7 +79,7 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
     try {
       await verifyWallet();
       const height = await block(destination);
-      const snapshot = { validUntil, usdc: await usdc(destination, to, height) };
+      const snapshot = { usdc: await usdc(destination, to, height) };
       if (BigInt(snapshot.usdc.units) >= terms.amount) {
         snapshot.gas = await eth(destination, to, height, requiredWei);
         if (BigInt(snapshot.gas.units) < BigInt(requiredWei)) {
@@ -89,7 +96,7 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
         }
       }
       await verifyWallet();
-      return snapshot;
+      return { ...snapshot, validUntil };
     } finally {
       destination.destroy();
     }
