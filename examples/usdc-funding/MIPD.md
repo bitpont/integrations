@@ -32,4 +32,6 @@ const panel = mountMipdFunding(container, {
 
 Call `panel?.destroy()` **before** changing the selected wallet, source or payment, when the request is no longer payable and on unmount. An account change, chain change, disconnect or removal from the store also clears the panel. On return, recheck the Base credit and payment status before requesting separate payment approval. An opened link provides no proof of delivery.
 
+For bridges, the panel also listens for network changes and disconnects on Base readers with `on` and `removeListener`. Use a fixed Base endpoint for request-only clients. Destroy the panel before replacing the Base client.
+
 Run `node --test tests/mipd-funding.test.mjs` from the repository root with Node.js 24. Tests use synthetic wallet, store and RPC fixtures.

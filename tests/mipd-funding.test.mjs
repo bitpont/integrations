@@ -64,6 +64,7 @@ function setup(t, bridge = false) {
       panel?.destroy();
       assert.equal(listeners.size, 0);
       assert.deepEqual(wallet.eventNames(), []);
+      assert.deepEqual(baseRpc.eventNames(), []);
       assert.deepEqual(other.calls, []);
     });
     return panel;
@@ -189,4 +190,37 @@ test('a provider that cannot subscribe to network changes leaves no usable panel
   assert.equal(mount(), undefined);
   assert.equal(root.children.length, 0);
   assert.deepEqual(wallet.calls, []);
+});
+
+test('a Base RPC network change or disconnect immediately withdraws the bridge link', async t => {
+  for (const event of ['chainChanged', 'disconnect']) {
+    const { root, baseRpc, mount, check } = setup(t, true);
+    mount();
+    const link = await check();
+    assert.ok(link);
+    baseRpc.emit(event);
+    assert.equal(root.children.length, 0);
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  }
+});
+
+test('a Base RPC change during the read stops the source balance check', async t => {
+  const { root, wallet, baseRpc, mount, check } = setup(t, true);
+  const pending = Promise.withResolvers();
+  baseRpc.balance = pending.promise;
+  mount();
+  await check();
+  assert.equal(baseRpc.calls.at(-1)[0], 'eth_call');
+  baseRpc.emit('chainChanged', '0x1');
+  pending.resolve(word(18000000));
+  await setImmediate();
+  assert.equal(root.children.length, 0);
+  assert.deepEqual(wallet.calls.map(([method]) => method), ['eth_accounts', 'eth_chainId']);
+});
+
+test('a fixed request-only Base reader still supports bridge checks', async t => {
+  const { options, baseRpc, mount, check } = setup(t, true);
+  options.baseRpc = { request: baseRpc.request.bind(baseRpc) };
+  mount();
+  assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
 });

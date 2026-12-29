@@ -96,8 +96,8 @@ export function mountMipdFunding(root, { store, selected, payer, order, source, 
   const panel = mountUsdcReview(root, request, read, {
     onDestroy() {
       unsubscribe?.();
-      for (const event of attached) {
-        try { wallet.removeListener(event, panel.destroy); } catch { /* Continue cleanup. */ }
+      for (const [provider, event] of attached) {
+        try { provider.removeListener(event, panel.destroy); } catch { /* Continue cleanup. */ }
       }
     }
   });
@@ -105,9 +105,14 @@ export function mountMipdFunding(root, { store, selected, payer, order, source, 
     unsubscribe = store.subscribe(entries => {
       if (!entries.includes(selected) || selected.provider !== wallet) panel.destroy();
     });
-    for (const event of events) {
-      attached.push(event);
-      wallet.on(event, panel.destroy);
+    function watch(provider, event) {
+      attached.push([provider, event]);
+      provider.on(event, panel.destroy);
+    }
+    for (const event of events) watch(wallet, event);
+    if (bridge && typeof destination.on === 'function' && typeof destination.removeListener === 'function') {
+      watch(destination, 'chainChanged');
+      watch(destination, 'disconnect');
     }
   } catch {
     panel.destroy();
