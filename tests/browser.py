@@ -53,12 +53,49 @@ def fits(page):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     assert page.locator('.card').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
 
-def check_link(page, path):
+def destination(path):
+    anchor = '#swap-workspace' if path.startswith('/swap/') else '#bridgeTicket'
+    return 'https://www.bitpont.com' + path + anchor
+
+def check_link(page, path, caution=''):
     action = 'Swap' if path.startswith('/swap/') else 'Bridge'
-    link = f'<a href="https://www.bitpont.com{path}">{action} on Bitpont</a>'
+    link = f'<a href="{destination(path)}" target="_blank" rel="noopener noreferrer">{action} on Bitpont{caution}</a>'
     expect(page.locator('#direct-link')).to_have_text(link)
+    expect(page.locator('#open')).to_have_attribute('href',destination(path))
     page.locator('#copy-link').click()
     assert page.evaluate('copied.pop()') == link
+    page.locator('#copy[aria-label="Copy embed code"]').click()
+    code = page.evaluate('copied.pop()')
+    assert code == page.locator('#snippet').text_content()
+    assert code.count(link) == 1
+    return code
+
+def check_embed(browser, code, path):
+    # Load exactly what a publisher copied, without following a link or calling a relay.
+    for state_name in ['disabled', 'blocked', 'working']:
+        fetched=[]
+        def intercept(route):
+            fetched.append(route.request.url)
+            if route.request.url == origin+'bitpont.js' and state_name == 'working':
+                return route.fulfill(path=root/'dist/bitpont.js')
+            route.abort()
+        page=browser.new_page(java_script_enabled=state_name!='disabled',
+                              viewport={'width':320,'height':640})
+        try:
+            page.route('**/*',intercept)
+            page.set_content(f'<base href="{origin}">'+code)
+            fallback=page.locator('bitpont-swap > a, bitpont-bridge > a')
+            expect(fallback).to_have_count(1)
+            expect(fallback).to_have_attribute('href',destination(path))
+            if state_name=='working':
+                expect(page.locator('#open')).to_have_attribute('href',destination(path))
+                expect(fallback).to_be_hidden()
+            else:
+                expect(fallback).to_be_visible()
+                expect(page.locator('a:visible')).to_have_count(1)
+            assert fetched==([] if state_name=='disabled' else [origin+'bitpont.js'])
+        finally:
+            page.close()
 
 def check_expiry(page, path):
     q=page.locator
@@ -71,7 +108,7 @@ def check_expiry(page, path):
     expect(q('#timer')).to_have_text('')
     expect(q('#breakdown')).to_have_text('')
     expect(q('#open')).to_be_visible()
-    expect(q('#open')).to_have_attribute('href','https://www.bitpont.com'+path)
+    expect(q('#open')).to_have_attribute('href',destination(path))
     assert len(requests)==count
 
 with sync_playwright() as pw:
@@ -92,7 +129,13 @@ with sync_playwright() as pw:
     expect(q('#download')).to_be_visible()
     expect(q('#download')).to_have_attribute('download','bitpont.js')
     expect(q('#download')).to_have_attribute('href','./bitpont.js')
-    check_link(p, '/swap/base/usdc/weth/')
+    for kind,path in [('swap','/swap/base/usdc/weth/'), ('bridge','/bridge/base/usdc/ethereum/usdc/')]:
+        q('.tabs [value='+kind+']').click()
+        for mode in ['relay','link']:
+            q('#mode').select_option(mode)
+            check_embed(browser,check_link(p,path),path)
+    q('.tabs [value=swap]').click()
+    q('#mode').select_option('relay')
     assert not requests
     # No wallet transmitted unless the user enters one and asks for a quote.
     q('#amount').fill('100')
@@ -117,7 +160,8 @@ with sync_playwright() as pw:
     expect(q('#open')).to_be_visible()
     assert requests[-1]['wallet']==public and requests[-1]['slippageBps']==100
     assert public not in q('#snippet').text_content()
-    check_link(p, '/swap/base/usdc/weth/')
+    code=check_link(p, '/swap/base/usdc/weth/')
+    assert public not in code and 'amount=' not in code and 'slippage' not in code
     check_expiry(p, '/swap/base/usdc/weth/')
     q('#price').click()
     expect(q('#cost')).to_contain_text('0.40%')
@@ -127,6 +171,7 @@ with sync_playwright() as pw:
         q('#price').click()
         expect(q('#open')).to_be_visible()
         expect(q('#out')).to_have_text('—')
+        expect(q('#open')).to_have_attribute('href',destination('/swap/base/usdc/weth/'))
         if mode=='wait':
             expect(q('#price')).to_be_disabled()
             expect(q('#price')).to_be_enabled(timeout=2200)
@@ -205,18 +250,41 @@ with sync_playwright() as pw:
         p.set_viewport_size({'width':width,'height':920})
         fits(p)
     assert len(requests)==count
+    # Neither a modified snippet nor a mismatched button can reach the clipboard.
+    q('#snippet').evaluate("e => e.textContent += 'extra'")
+    q('#copy[aria-label="Copy embed code"]').click()
+    expect(q('#copy[aria-label="Copy embed code"]')).to_be_disabled()
+    assert p.evaluate('copied.length') == 0
+    q('#mode').select_option('relay')
+    check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
+    q('#mode').select_option('link')
+    check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
     # A changed host, wrong pair, or added user data must never reach the clipboard.
     for bad in ('https://www.bitpont.com.example/bridge/base/usdc/evm-56/wbnb/',
                 'https://www.bitpont.com/bridge/base/usdc/ethereum/usdc/',
+                'https://www.bitpont.com/bridge/base/usdc/evm-56/wbnb/#swap-workspace',
                 'https://www.bitpont.com/bridge/base/usdc/evm-56/wbnb/?wallet='+public):
         q('#open').evaluate("(e,url)=>e.href=url", bad)
         q('#copy-link').click()
         expect(q('#copy-link')).to_be_disabled()
+        expect(q('#copy[aria-label="Copy embed code"]')).to_be_disabled()
         assert p.evaluate('copied.length') == 0
         q('#mode').select_option('relay')
         check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
         q('#mode').select_option('link')
         check_link(p, '/bridge/base/usdc/evm-56/wbnb/')
+    assert len(requests)==count
+    # A same-symbol Solana token must not silently look like Circle's USDC.
+    impostor='F3UfckxLPtCmFQZ8WDkDsYiwDHFzpdFrC1sfNkEofJH1'
+    official='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    for mint,slug,caution in [(impostor,impostor,' · Verify token addresses'),(official,'usdc','')]:
+        q('#to').click()
+        q('#network').select_option('solana')
+        q('#query').fill(mint)
+        expect(q('.token')).to_have_count(1)
+        q('.token').first.click()
+        expect(q('#market-id')).to_contain_text(mint)
+        check_link(p, '/bridge/base/usdc/solana/'+slug+'/',caution)
     assert len(requests)==count
     # Old embedders retain their aliases. Wrong kinds and malformed IDs are rejected.
     p.evaluate("""()=>{document.body.innerHTML='<bitpont-swap route="swap-sol-usdc"></bitpont-swap>'}""")
@@ -236,6 +304,7 @@ with sync_playwright() as pw:
         expect(p.locator('#cost')).to_contain_text('0.40%')
         expect(p.locator('#timer')).to_contain_text('Expired')
         expect(p.locator('#download')).not_to_be_visible()
+        expect(p.locator('#install-script')).to_contain_text('matching bitpont.js')
         for kind in ['swap','bridge']:
             p.locator('.tabs [value='+kind+']').click()
             expect(p.locator('#open')).to_be_visible()
