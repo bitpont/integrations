@@ -1,7 +1,7 @@
 // Keep HTML on stdout so callers can redirect it without including diagnostics.
 import { networks, resolveMarket, tokensFor } from '../core/catalogue.mjs';
 
-// Abstract and Zircuit need a new support check before we recommend a preset.
+// Neither network has a widget preset. Abstract's ETH exit uses a hosted link only.
 const excluded = new Set(['evm-2741', 'evm-48900']);
 const offline = 'Offline catalogue only. Check availability on Bitpont.';
 
@@ -54,6 +54,14 @@ async function main(kind, args) {
   }
   const source = lookup ? args[1] : args[0];
   const destination = lookup || swap ? source : args[2];
+  if (kind === 'bridge' && !lookup && source === 'evm-2741' && destination === 'ethereum' &&
+      args[1] === 'native' && args[3] === 'native') {
+    console.error('Estimate only. Check availability on Bitpont before publishing.');
+    console.log('<a href="https://www.bitpont.com/bridge/evm-2741/eth/ethereum/eth/" rel="noreferrer">' +
+      'Estimate gas for an Abstract ETH withdrawal to Ethereum</a>');
+    console.log('<p>Submit on Abstract’s native bridge and finalize on Ethereum. Both steps require wallet approval.</p>');
+    return;
+  }
   if (excluded.has(source) || excluded.has(destination)) {
     throw Error('Confirm current support for this network before embedding a market.');
   }
