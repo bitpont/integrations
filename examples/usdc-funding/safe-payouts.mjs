@@ -15,12 +15,12 @@ function transfer(tx, safe) {
   const { data, contractMethod: method, contractInputsValues: values } = tx;
   let recipient, amount;
   if (data != null) {
-    // Refuse conflicting representations, padding errors and trailing bytes.
-    if (method != null || values != null || typeof data !== 'string' ||
+    if (typeof data !== 'string' ||
         !/^0xa9059cbb0{24}[0-9a-f]{104}$/i.test(data)) return;
     recipient = address('0x' + data.slice(34, 74));
     amount = BigInt('0x' + data.slice(74));
-  } else {
+  }
+  if (method != null || values != null) {
     if (!record(method) || method.name !== 'transfer' || method.payable !== false ||
         !Array.isArray(method.inputs) || method.inputs.length !== 2 ||
         !record(values) || Object.keys(values).length !== 2) return;
@@ -28,8 +28,13 @@ function transfer(tx, safe) {
     if (to?.type !== 'address' || value?.type !== 'uint256' || to.name === value.name ||
         ![to, value].every(input => typeof input.name === 'string' &&
           /^[A-Za-z_][A-Za-z0-9_]*$/.test(input.name) && Object.hasOwn(values, input.name))) return;
-    recipient = address(values[to.name]);
-    amount = units(values[value.name]);
+    // Safe's Custom data view can retain the original form fields.
+    // Count one transfer only when both representations agree exactly.
+    const decodedRecipient = address(values[to.name]);
+    const decodedAmount = units(values[value.name]);
+    if (data != null && (recipient !== decodedRecipient || amount !== decodedAmount)) return;
+    recipient = decodedRecipient;
+    amount = decodedAmount;
   }
   if (recipient && recipient !== safe && recipient !== base.asset && amount) return amount;
 }
