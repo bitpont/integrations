@@ -13,7 +13,7 @@ const reply=data=>async()=>({ok:true,json:async()=>({data})});
 test('one distinct Bitpont pair URL per direction, no trackers or wallet information',()=>{
   assert.equal(routes.filter(r=>r.kind==='swap').length,16);
   assert.equal(routes.filter(r=>r.kind==='bridge').length,14);
-  assert.equal(new Set(routes.map(r=>r.url)).size,18);
+  assert.equal(new Set(routes.map(r=>r.url)).size,30);
   for(const r of routes){
     const u=new URL(r.url);
     assert.equal(u.origin,'https://www.bitpont.com');
@@ -39,7 +39,7 @@ for(const r of routes){
 }
 test('Base credit offers only Base native USDC as input',()=>{
   const result=nextMarkets(check(read('base')));
-  assert.equal(result.length,4);
+  assert.equal(result.length,7);
   assert.deepEqual(result.map(r=>r.to.name),['Base','Ethereum','Solana','Arbitrum','Optimism','Polygon','Avalanche']);
 });
 test('the expanded EVM funding markets retain reviewed chain and token identities',()=>{
