@@ -40,6 +40,13 @@
   <div class="grid">
     <section>
       <h2>Sample order on Base</h2>
+      <label for="invoice">Invoice status</label>
+      <select id="invoice">
+        <option value="open">Open for payment</option>
+        <option value="pending">Payment pending</option>
+        <option value="settled">Already paid</option>
+        <option value="unknown">Status unavailable</option>
+      </select>
       <label for="funds">Spendable balance</label>
       <select id="funds">
         <option value="18000000">18 USDC on Base</option>
@@ -57,7 +64,7 @@
       <small>This example reserves 0.0001 ETH. Actual gas costs vary.</small>
       <button id="check">Check balance and terms</button>
       <button id="cancel">Cancel checkout</button>
-      <a href="./index.html">Explore all seven destinations</a>
+      <a id="explore" hidden href="./index.html">Explore all seven destinations</a>
     </section>
     <section>
       <h2>Funding review</h2>
@@ -75,10 +82,12 @@
   <noscript>Enable JavaScript to run the simulation.</noscript>
 </main>
 <script type="module">
-  import { base, checkout, sampleRequest } from './checkout.mjs';
+  import { base, invoiceCheckout, sampleRequest } from './checkout.mjs';
   import { reviewGas } from './funding.mjs';
   const get = id => document.getElementById(id);
-  const session = checkout();
+  const invoice = get('invoice');
+  const readInvoice = () => ({ id: 'demo-order', status: invoice.value });
+  let session = invoiceCheckout(readInvoice);
   const funds = get('funds');
   const gas = get('gas');
   const route = get('route');
@@ -89,8 +98,20 @@
     get('amount').textContent = title;
     get('message').textContent = explanation;
     get('options').hidden = true;
+    get('explore').hidden = true;
     route.replaceChildren();
     get('open').removeAttribute('href');
+  }
+  function hold(status) {
+    if (status === 'open') return false;
+    if (status === 'pending') {
+      show('Payment pending', 'Check the existing attempt before funding or paying again.');
+    } else if (status === 'settled') {
+      show('Already paid', 'This sample invoice needs no further payment.');
+    } else {
+      show('Status unavailable', 'Confirm the invoice status with the merchant before continuing.');
+    }
+    return true;
   }
   function balance() {
     if (funds.value === 'unknown') return undefined;
@@ -102,6 +123,10 @@
     show('Check again', 'The sample review expired. Refresh both balances and the payment terms.');
   }
   get('open').onclick = event => {
+    if (hold(invoice.value)) {
+      event.preventDefault();
+      return;
+    }
     if (!expiresAt || Date.now() >= expiresAt) {
       event.preventDefault();
       expire();
@@ -115,11 +140,17 @@
       }
     }, 0);
   };
-  funds.onchange = gas.onchange = () => show('Check again', 'The sample balance changed. Refresh the balance and terms.');
+  invoice.onchange = funds.onchange = gas.onchange = () => {
+    session.cancel();
+    session = invoiceCheckout(readInvoice);
+    if (!hold(invoice.value)) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
+  };
   async function check() {
     show('Checking', 'Reading sample data.');
-    const result = await session.check(balance, () => sampleRequest());
-    if (result.state === 'superseded' || result.state === 'cancelled') return;
+    const current = session;
+    const result = await current.check(balance, () => sampleRequest());
+    if (current !== session || result.state === 'superseded' || result.state === 'cancelled') return;
+    if (hold(result.state.startsWith('invoice-') ? result.state.slice(8) : invoice.value)) return;
     if (!['covered', 'shortfall'].includes(result.state)) {
       show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
       return;
@@ -146,12 +177,13 @@
     timer = setTimeout(expire, expiresAt - Date.now());
     route.onchange();
     get('options').hidden = false;
+    get('explore').hidden = false;
   }
   get('check').onclick = check;
   get('cancel').onclick = () => {
     session.cancel();
     show('Checkout cancelled', 'No payment was made. Reload this page to start a new simulation.');
-    for (const control of [funds, gas, get('check'), get('cancel')]) control.disabled = true;
+    for (const control of [invoice, funds, gas, get('check'), get('cancel')]) control.disabled = true;
   };
   check();
 </script>
