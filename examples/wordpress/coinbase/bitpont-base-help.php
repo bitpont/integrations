@@ -35,6 +35,7 @@ function before_template( $name, $path, $file, $args ) {
     if ( ! is_checkout() || is_wc_endpoint_url() || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
         || 'USD' !== get_woocommerce_currency() || ! WC()->session || ! WC()->cart
         || WC()->session->get( 'order_awaiting_payment' ) || ! WC()->cart->needs_payment()
+        || ( function_exists( 'wcs_cart_contains_renewal' ) && wcs_cart_contains_renewal() )
         || ( is_callable( 'WC_Subscriptions_Cart::cart_contains_subscription' ) && \WC_Subscriptions_Cart::cart_contains_subscription() ) ) {
         return;
     }
