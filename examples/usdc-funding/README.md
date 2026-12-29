@@ -158,6 +158,10 @@ Keep the returned panel for this checkout. Pass it as `previousPanel` whenever t
 
 Run `node --test tests/solana-pay.test.mjs` from the repository root with Node.js 24. The test uses synthetic checkout data and no wallet.
 
+## Check a Solana MPP charge
+
+For a one-time USDC charge in an HTTP 402 response, use the [Solana MPP wallet panel](SOLANA-MPP.md). It checks the selected challenge against an unpaid invoice before reading the payer’s balance. The owner can review a SOL swap or an incoming bridge without retrying the paid request.
+
 ## Check an x402 shortfall
 
 Suppose the selected payment requires 0.25 USDC and the payer has 0.10 USDC on the same network. The gap is 150,000 atomic units, or 0.15 USDC. **The cost to fund the wallet could exceed the gap.** Give the user a way to cancel.
