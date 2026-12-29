@@ -31,7 +31,7 @@ export function wagmiX402Order(context, invoice) {
   return { network: market.network, asset: market.asset, amount, accountId, expiresAt };
 }
 
-export function mountWagmiFunding(root, { config, payer, order, source }) {
+export function mountWagmiFunding(root, { config, payer, order, source, mobileWallet }) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { chainId, token, amount, gasReserve, expiresAt } = source ?? {};
@@ -108,7 +108,10 @@ export function mountWagmiFunding(root, { config, payer, order, source }) {
   }
 
   // The panel also destroys itself on Cancel, so all exits must detach the watcher.
-  const panel = mountUsdcReview(root, request, read, { onDestroy: () => unwatch() });
+  const panel = mountUsdcReview(root, request, read, {
+    mobileWallet: mobileWallet === 'metamask' ? mobileWallet : undefined,
+    onDestroy: () => unwatch()
+  });
   const unwatch = watchConnection(config, { onChange: panel.destroy });
   return { destroy: panel.destroy };
 }

@@ -88,6 +88,36 @@ test('reads only after a click and pins one block per network', async t => {
   assert.equal(root.childElementCount, 0);
 });
 
+const walletLink = root => root.querySelector('a[href^="https://link.metamask.io/"]');
+
+test('explicit MetaMask choice opens the same bridge or swap without checkout data', async t => {
+  for (const [source, path] of [
+    [input, '/bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    [local, '/swap/base/eth/usdc/#swap-workspace']
+  ]) {
+    const { root, check, config } = await fixture(t, { source, override: { mobileWallet: 'metamask' } });
+    assert.equal(root.querySelector('a'), null);
+    assert.equal(await check(), 'https://www.bitpont.com' + path);
+    const mobile = walletLink(root);
+    assert.equal(mobile.href, 'https://link.metamask.io/dapp/www.bitpont.com' + path);
+    assert.equal(mobile.rel, 'noopener noreferrer');
+    assert.equal(mobile.target, '_blank');
+    assert.match(root.textContent, /MetaMask receives the market path/);
+    await disconnect(config);
+    assert.equal(root.childElementCount, 0);
+    const event = new root.ownerDocument.defaultView.Event('click', { cancelable: true });
+    assert.equal(mobile.dispatchEvent(event), false);
+  }
+});
+
+test('missing or unsupported wallet choices keep only the direct market and fee links', async t => {
+  for (const mobileWallet of [undefined, 'phantom', 'https://example.invalid/']) {
+    const { root, check } = await fixture(t, { override: { mobileWallet } });
+    assert.ok(await check());
+    assert.deepEqual([...root.querySelectorAll('a')].map(a => a.host), ['www.bitpont.com', 'www.bitpont.com']);
+  }
+});
+
 test('Cancel releases the Wagmi subscription exactly once, even before a balance read', async t => {
   const { config, root, panel } = await fixture(t);
   panel.destroy();
@@ -181,12 +211,16 @@ test('rejects a balance that arrives after its block deadline', async t => {
 test('withholds a market when the source block expires before link activation', async t => {
   let now = Math.floor(Date.now() / 1000) * 1000;
   t.mock.method(Date, 'now', () => now);
-  const { check, root } = await fixture(t, { blockAge: { 42161: 29000 } });
+  const { check, root } = await fixture(t, {
+    blockAge: { 42161: 29000 }, override: { mobileWallet: 'metamask' }
+  });
   assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
-  const link = root.querySelector('a');
+  const links = [walletLink(root), root.querySelector('a')];
   now += 1000;
-  const event = new link.ownerDocument.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
-  assert.equal(link.dispatchEvent(event), false);
+  for (const link of links) {
+    const event = new link.ownerDocument.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
+    assert.equal(link.dispatchEvent(event), false);
+  }
   assert.equal(root.querySelector('a'), null);
   assert.match(root.textContent, /expired/);
 });
