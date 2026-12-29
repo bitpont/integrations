@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import { mountMipdFunding } from '../examples/usdc-funding/mipd-funding.mjs';
+import { coinbaseFundingOrder, mountCoinbaseWallet } from '../examples/usdc-funding/coinbase-checkout.mjs';
 
 const payer = '0x' + 'ab'.repeat(20);
 const base = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
@@ -223,4 +224,71 @@ test('a fixed request-only Base reader still supports bridge checks', async t =>
   options.baseRpc = { request: baseRpc.request.bind(baseRpc) };
   mount();
   assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
+});
+
+function merchant(t, bridge) {
+  const { root, wallet, options, check, listeners, baseRpc } = setup(t, bridge);
+  const invoice = { ...options.order, status: 'open', reviewId: 'version-1',
+    checkoutId: 'a'.repeat(24), recipient: '0x' + '1'.repeat(40) };
+  const checkout = { id: invoice.checkoutId, status: 'ACTIVE', address: invoice.recipient,
+    network: 'base', tokenAddress: base, currency: 'USDC', amount: '25.00',
+    expiresAt: new Date(invoice.expiresAt).toISOString() };
+  options.accountId = 'private';
+  const session = { accountId: invoice.accountId, reviewId: invoice.reviewId,
+    environment: 'production', paymentMethod: 'base-usdc' };
+  const read = () => coinbaseFundingOrder(checkout, invoice, { ...session, requestedAt: Date.now() });
+  const initial = read();
+  // A stale local target must not replace the independently verified amount.
+  options.order.amount = '1';
+  const panel = mountCoinbaseWallet(root, initial, read, options);
+  t.after(() => {
+    panel.destroy();
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(wallet.eventNames(), []);
+    assert.deepEqual(baseRpc.eventNames(), []);
+  });
+  return { root, wallet, check, checkout, listeners };
+}
+
+test('Coinbase Business uses the selected provider for either funding source and cleans up on disconnect', async t => {
+  for (const bridge of [false, true]) {
+    const { root, wallet, check, listeners } = merchant(t, bridge);
+    assert.deepEqual(wallet.calls, []);
+    const link = await check();
+    assert.match(root.children[0].textContent, /7 USDC/);
+    assert.equal(link.href, bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket'
+      : 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+    wallet.emit('disconnect');
+    assert.equal(listeners.size, 0);
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  }
+});
+
+test('Coinbase Business suppresses wallet reads after settlement and links if payment starts during a read', async t => {
+  const paid = merchant(t, false);
+  paid.checkout.status = 'COMPLETED';
+  assert.equal(await paid.check(), undefined);
+  assert.deepEqual(paid.wallet.calls, []);
+  const current = merchant(t, true);
+  const pending = Promise.withResolvers();
+  current.wallet.balance = pending.promise;
+  assert.equal(await current.check(), undefined);
+  assert.equal(current.wallet.calls.at(-1)[0], 'eth_call');
+  current.checkout.status = 'PROCESSING';
+  pending.resolve(word(8000000));
+  await setImmediate();
+  assert.equal(current.root.children[2].children.length, 0);
+  assert.match(current.root.children[0].textContent, /Could not verify/);
+});
+
+test('missing review or mismatched connected account leaves no wallet listeners or funding button', t => {
+  const { root, options, wallet, listeners } = setup(t);
+  for (const [reviewId, accountId] of [[undefined, 'private'], ['a', 'other'], ['a', undefined]]) {
+    const initial = { ...options.order, reviewId };
+    assert.equal(mountCoinbaseWallet(root, initial, () => initial, { ...options, accountId }), undefined);
+    assert.equal(root.children.length, 0);
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(wallet.eventNames(), []);
+    assert.deepEqual(wallet.calls, []);
+  }
 });
