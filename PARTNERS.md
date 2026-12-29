@@ -1,4 +1,4 @@
-# Bitpont Partner Kit 1.2.0
+# Bitpont Partner Kit 1.3.0
 
 ## Connect an AI assistant
 
