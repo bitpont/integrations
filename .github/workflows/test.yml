@@ -47,8 +47,14 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           unzip -q "Bitpont-Partner-Kit-$version.zip" -d "$RUNNER_TEMP/partner"
-          cmp LICENSE "$RUNNER_TEMP/partner/Bitpont-Partner-Kit/LICENSE"
-          cd "$RUNNER_TEMP/partner/Bitpont-Partner-Kit"
+          kit="$RUNNER_TEMP/partner/Bitpont-Partner-Kit"
+          for file in LICENSE tests/safe-payouts.test.mjs examples/usdc-funding/{funding,safe-payouts}.mjs \
+            examples/wordpress/coinbase/{README.md,bitpont-base-help.php,package.php,test.php}; do
+            cmp "$file" "$kit/$file"
+          done
+          cd "$kit"
+          php examples/wordpress/coinbase/package.php "$RUNNER_TEMP/from-kit.zip"
+          cmp "$RUNNER_TEMP/bitpont-base-help.zip" "$RUNNER_TEMP/from-kit.zip"
           grep -Fq 'Public integration materials license' dist/bitpont.js
           node --test core/*.test.mjs bot/*.test.mjs plugins/*.test.mjs relay/*.test.mjs tests/*.test.mjs
           python3 -B -m unittest trading.test_trading
