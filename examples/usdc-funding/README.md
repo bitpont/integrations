@@ -145,6 +145,8 @@ To include native bridge inputs, call `reviewX402(context, balance, {nativeBridg
 
 ## Check native gas separately
 
+[Check payment gas with ethers v6](ETHERS.md) or [offer MetaMask and Phantom browser links](ETHERS.md#offer-an-optional-wallet-browser) after a balance check.
+
 A wallet can hold enough USDC and still lack the native asset for network fees. For a payment where the payer covers gas, use the wallet’s current native fee estimate and a fresh spendable balance for the same payer. Skip this step when gas is sponsored. This optional helper is in the repository example.
 
 ```js

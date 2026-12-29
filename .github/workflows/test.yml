@@ -21,6 +21,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - name: Check ethers gas and mobile wallet links with simulated RPC
+        run: bash tests/ethers-gas.sh
       - name: Check the Vue funding review in an isolated project
         run: bash tests/vue-funding.sh
       - name: Check Solana wallet funding with simulated RPC responses

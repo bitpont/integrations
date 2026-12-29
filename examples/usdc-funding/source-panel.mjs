@@ -38,10 +38,31 @@ const usdcReview = {
   check: 'Check funding balances'
 };
 
+// Only called with the static market produced by a successful funding review.
+// Never pass a request URI, wallet address, payment amount or host page path.
+function browserLink(wallet, market, doc) {
+  if (wallet === 'metamask' && market.startsWith('https://www.bitpont.com/') &&
+      !market.includes('?') && !market.includes('/solana/') && !market.includes('/swap/sol/')) {
+    return {
+      name: 'MetaMask',
+      href: 'https://link.metamask.io/dapp/' + market.slice('https://'.length),
+      disclosure: 'MetaMask receives the market path.'
+    };
+  }
+  if (wallet === 'phantom' && market === 'https://www.bitpont.com/swap/sol/usdc/#swap-workspace') {
+    const origin = doc.location?.origin;
+    if (origin?.startsWith('https://')) return {
+      name: 'Phantom',
+      href: 'https://phantom.com/ul/browse/' + encodeURIComponent(market) + '?ref=' + encodeURIComponent(origin),
+      disclosure: 'Phantom receives the market and this site’s origin.'
+    };
+  }
+}
+
 // Mount once per account and order. The host supplies fresh reads on demand.
 // Destroy on account, network or order change, and before removing the panel.
-export function mountGasReview(root, order, read) {
-  return mountReview(root, order, read, gasReview);
+export function mountGasReview(root, order, read, options) {
+  return mountReview(root, order, read, gasReview, options);
 }
 
 export function mountUsdcReview(root, order, read, options) {
@@ -78,21 +99,25 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
     status.textContent = config.messages[result.state];
     if (result.state === 'shortfall') {
       status.textContent = config.missing(result);
-      const link = doc.createElement('a');
-      link.textContent = result.label;
-      link.href = result.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      function open(event) {
-        if (destroyed || !review.contains(link) || Date.now() >= until) {
-          event.preventDefault();
-          if (review.contains(link)) reset('expired');
-          return;
+      function marketLink(label, href) {
+        const link = doc.createElement('a');
+        link.textContent = label;
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        function open(event) {
+          if (destroyed || !review.contains(link) || Date.now() >= until) {
+            event.preventDefault();
+            if (review.contains(link)) reset('expired');
+            return;
+          }
+          reset('returned');
         }
-        reset('returned');
+        link.addEventListener('click', open);
+        link.addEventListener('auxclick', open);
+        return link;
       }
-      link.addEventListener('click', open);
-      link.addEventListener('auxclick', open);
+      const link = marketLink(result.label, result.url);
       const note = doc.createElement('p');
       note.textContent = 'Opens Bitpont in a new tab. Check the recipient, minimum ' + config.output +
         ' received, source gas and ';
@@ -103,6 +128,12 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
       fees.textContent = 'fees';
       note.append(fees, '. Funding and payment require separate approvals.');
       review.append(link, note);
+      const mobile = browserLink(mobileWallet, result.url, doc);
+      if (mobile) {
+        const info = doc.createElement('p');
+        info.textContent = mobile.disclosure + ' Verify the wallet and network again in the app.';
+        review.append(info, marketLink('Open Bitpont in ' + mobile.name, mobile.href));
+      }
     }
     // Timers can be delayed in background tabs. Check again on link activation.
     if (Number.isSafeInteger(until)) {
