@@ -1,0 +1,47 @@
+{%- if request.page_type == 'cart' and section.settings.enable_help == true and cart.currency.iso_code == 'USD' -%}
+  {%- if cart.total_price > 0 and cart.item_count > 0 and cart.item_count <= 50 and cart.items.size > 0 -%}
+    {%- assign show_usdc_help = true -%}
+    {%- for item in cart.items -%}
+      {%- if item.selling_plan_allocation or item.gift_card -%}
+        {%- assign show_usdc_help = false -%}
+        {%- break -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- if show_usdc_help -%}
+      <details>
+        <summary>Need USDC on Base?</summary>
+        <p>Check that checkout offers USDC for your wallet first. If you have enough on
+          a supported network, you can pay there without moving funds to Base.</p>
+        <p>If you choose Base and need more USDC, review a market on Bitpont in a new tab.
+          Bitpont may earn fees. Check the destination wallet, gas, fees and minimum received
+          before approving anything in your wallet.</p>
+        <ul>
+          <li><a href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace"
+            target="_blank" rel="noopener noreferrer">Swap ETH on Base for USDC</a></li>
+          <li><a href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket"
+            target="_blank" rel="noopener noreferrer">Bridge USDC from Solana to Base</a></li>
+        </ul>
+        <p>Funding your wallet does not pay for this order. Check your Base balance,
+          return to checkout and review the final total before approving payment separately.</p>
+      </details>
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Base USDC help",
+  "limit": 1,
+  "enabled_on": { "templates": ["cart"] },
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_help",
+      "default": false,
+      "label": "Show optional Bitpont links",
+      "info": "Enable only after confirming USDC on Base is available through Shopify Payments for your customers."
+    }
+  ],
+  "presets": [{ "name": "Base USDC help" }]
+}
+{% endschema %}

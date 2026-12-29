@@ -1,0 +1,7 @@
+{
+  "name": "bitpont-cart-fixtures",
+  "private": true,
+  "devDependencies": {
+    "liquidjs": "10.31.2"
+  }
+}
