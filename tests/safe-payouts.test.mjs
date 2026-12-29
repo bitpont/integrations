@@ -36,6 +36,33 @@ test('total the whole batch and return only the selected market, without financi
   }
 });
 
+test('Safe Custom data mode can retain matching decoded inputs without adding a second payout', () => {
+  const b = batch();
+  const tx = b.transactions[0];
+  tx.data = '0xa9059cbb' + '0'.repeat(24) + '2'.repeat(40) + word(12000001);
+  const review = reviewPayouts(b, opts);
+  assert.deepEqual(review, reviewPayouts(batch(), opts));
+  assert.equal(review.count, 2);
+  assert.equal(review.missingUnits, '7000000');
+});
+
+test('reject incomplete or conflicting Custom data before querying the Safe', async () => {
+  for (const change of [
+    tx => tx.contractInputsValues.to = '0x' + '4'.repeat(40),
+    tx => tx.contractInputsValues.value = '12000002',
+    tx => delete tx.contractMethod, tx => delete tx.contractInputsValues,
+    tx => tx.contractMethod.name = 'approve', tx => tx.data += '00'
+  ]) {
+    const b = batch();
+    const tx = b.transactions[0];
+    tx.data = '0xa9059cbb' + '0'.repeat(24) + '2'.repeat(40) + word(12000001);
+    change(tx);
+    const { sdk, calls } = mock();
+    assert.deepEqual(await readSafePayouts(sdk, b, opts), { state: 'unsupported' });
+    assert.deepEqual(calls, []);
+  }
+});
+
 test('one atomic unit makes a difference, including above safe integer precision', () => {
   const b = batch();
   const amount = (1n << 128n) + 1n;
