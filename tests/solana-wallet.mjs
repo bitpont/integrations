@@ -4,7 +4,7 @@ import { getAddressDecoder } from '@solana/kit';
 import { AccountState, TOKEN_PROGRAM_ADDRESS, findAssociatedTokenPda, getTokenEncoder } from '@solana-program/token';
 import { solanaWalletReader } from './solana-wallet.mjs';
 import { solanaPayOrder } from './solana-pay.mjs';
-import { reviewUsdcSource } from './funding.mjs';
+import { fundingOptions, parseFundingOrder, reviewUsdcSource } from './funding.mjs';
 
 const system = '1'.repeat(32);
 const mint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -148,4 +148,52 @@ test('invalid input amounts or a different payment network do not create a reade
   }
   assert.equal(solanaWalletReader({ ...options, paymentReserve: 0n }), undefined);
   assert.equal(solanaWalletReader({ ...options, order: { ...options.order, network: 'eip155:8453' } }), undefined);
+});
+
+test('use Binance-Peg USDC only as a checked input for a Solana USDC shortfall', async () => {
+  const { options, state, review } = fixture();
+  const bnb = { network: 'eip155:56', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 };
+  const amount = '1000000000000000000000';
+  const expiresAt = Date.now() + 15000;
+  const input = {
+    ...bnb, amount, expiresAt,
+    usdc: { ...bnb, accountId, units: amount },
+    gas: { accountId, network: bnb.network, asset: '0x' + '0'.repeat(40),
+      units: '1000000000000000', requiredUnits: '1000000000000000', expiresAt: expiresAt - 1000 }
+  };
+  let reads = 0;
+  let selected = input;
+  options.source = { kind: 'bridge', expiresAt: options.order.expiresAt,
+    readBridgeInput: async () => { reads++; return selected; } };
+  const result = await review();
+  assert.deepEqual(result, {
+    state: 'shortfall', validUntil: input.gas.expiresAt, missingUnits: '7000000',
+    label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Solana',
+    url: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+  });
+  assert.equal(parseFundingOrder({ ...options.order, ...bnb }, 'usdc'), undefined);
+  assert.deepEqual(fundingOptions(bnb), []);
+  assert.ok(!fundingOptions(options.order).some(o => o.from.network === bnb.network));
+
+  const other = { network: 'eip155:137', asset: polygon };
+  const checked = { ...options.order, ...other };
+  const snapshot = { validUntil: expiresAt, usdc: { ...other, accountId, units: '1' }, source: input };
+  assert.equal(reviewUsdcSource(checked, snapshot).state, 'check-source');
+  for (const change of [
+    { decimals: undefined }, { decimals: 6 }, { asset: polygon }, { asset: input.gas.asset },
+    { amount: '0' }, { amount: String(1n << 256n) }, { amount: String(BigInt(amount) + 1n) },
+    { usdc: undefined }, { usdc: { ...input.usdc, accountId: 'other' } },
+    { usdc: { ...input.usdc, decimals: 6 } }, { usdc: { ...input.usdc, asset: polygon } },
+    { usdc: { ...input.usdc, network: other.network } }, { usdc: { ...input.usdc, expiresAt: 0 } },
+    { gas: { ...input.gas, network: other.network } }, { gas: { ...input.gas, accountId: 'other' } },
+    { gas: { ...input.gas, units: String(BigInt(input.gas.units) - 1n) } },
+    { gas: { ...input.gas, asset: bnb.asset } }, { gas: { ...input.gas, requiredUnits: '0' } }
+  ]) {
+    selected = { ...input, ...change };
+    assert.equal((await review()).url, undefined);
+  }
+  const before = reads;
+  state.token.amount = 25000000n;
+  assert.equal((await review()).state, 'covered');
+  assert.equal(reads, before);
 });
