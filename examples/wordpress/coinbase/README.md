@@ -10,7 +10,7 @@ When shoppers select the gateway, they can expand **Need USDC on Base?** before 
 2. Place only [bitpont-base-help.php](bitpont-base-help.php) inside a new `wp-content/plugins/bitpont-base-help/` folder. Keep the [license](../../../LICENSE) with your copy. Activate **Bitpont Base USDC help for classic checkout** under Plugins. No API credentials or payment settings are needed by the add-on.
 3. Preview a normal paid cart. With the gateway in sandbox mode, the help stays hidden. Use the offline test below to exercise live-mode rendering without switching a real store to production. Verify your theme, mobile layout and updated checkout fragments before enabling the add-on for customers. Deactivate the add-on to remove the links.
 
-The panel uses the [classic payment template](https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/templates/checkout/payment-method.php) and does not support Checkout Blocks. A different gateway version, sandbox mode, a non-USD cart, an order awaiting payment or a WooCommerce endpoint hides the panel. Recheck the gateway's currency, network and sandbox behavior before extending support to other versions.
+The panel uses the [classic payment template](https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/templates/checkout/payment-method.php) and does not support Checkout Blocks. A different gateway version, sandbox mode, a non-USD cart, an order awaiting payment or a WooCommerce endpoint hides the panel. The panel also stays hidden when WooCommerce Subscriptions reports a subscription or a renewal cart. Recheck the gateway's currency, network and sandbox behavior before extending support to other versions.
 
 ## Payment stays with the merchant
 
@@ -18,4 +18,4 @@ Each link opens a fixed market in a new tab without referrer, order data, custom
 
 ## Offline check
 
-Run `php test.php` in this folder. It exercises 20 simulated gateway and checkout cases and verifies the three fixed destinations, no duplicate offer and removal of the temporary filter. It does not process a payment.
+Run `php test.php` in this folder. It exercises 21 simulated gateway and checkout cases and verifies the three fixed destinations, no duplicate offer and removal of the temporary filter. It does not process a payment.
