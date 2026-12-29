@@ -252,7 +252,7 @@ Before using external chain metadata, [compare native gas symbols and decimals o
 2. In the same folder, send **Bridge tokens (evm:5042)**. The bridge endpoint uses a chain ID. A token can appear in the swap catalogue without appearing in the bridge response.
 3. Before embedding a pair, check the exact contract or mint and request a fresh estimate. Token lists can be partial and do not establish a live route.
 
-The file groups 26 swap lookups and 52 bridge lookups into 58 network folders. Abstract and Zircuit are excluded pending support checks. Each request is a public GET to Bitpont. Send one request at a time to stay within the [shared request budget](https://www.bitpont.com/developers/free-access/). If the service returns HTTP 429, follow `Retry-After`.
+The file groups 26 swap lookups and 52 bridge lookups into 58 network folders. The collection excludes Abstract and Zircuit. For native ETH on Abstract, use the [withdrawal estimate link](#estimate-gas-for-an-abstract-eth-withdrawal). Each request is a public GET to Bitpont. Send one request at a time to stay within the [shared request budget](https://www.bitpont.com/developers/free-access/). If the service returns HTTP 429, follow `Retry-After`.
 
 To export one network offline, pass a chain ID such as `evm:5042` or `solana:mainnet` to the generator in a checkout of `main`. For example, the first command exports Arc and the second rebuilds the full collection.
 
@@ -318,9 +318,19 @@ node examples/bridge.mjs ethereum native evm-99901 native > bridge.html
 
 The first command lists network IDs and whether each accepts `native`. The second lists both HYPE identifiers. The third writes an HTML fragment and prints the market ID and review URL in your terminal. You can also supply a full contract address or mint in either token position. Keep the case of Solana mints.
 
-Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit are excluded from this example pending support checks.
+Serve `/bitpont.js` on your site and load it once. The example works offline, so check the current route on Bitpont before publishing. Abstract and Zircuit have no widget presets.
 
 **When to use a market link.** The example opens the [Ethereum to Elysium pair](https://www.bitpont.com/bridge/ethereum/eth/evm-99901/hype/) for review. The [bridge quote adapter](core/market-quote.mjs) accepts deBridge estimates. The full bridge page can also return routes from other providers, including Relay. The `quotes="relay"` setting refers to your own HTTP relay. It does not select a bridge provider. Keep the default market link when the route depends on another provider.
+
+### Estimate gas for an Abstract ETH withdrawal
+
+For a wallet showing native ETH on Abstract, generate a link to [estimate withdrawal gas on Bitpont](https://www.bitpont.com/bridge/evm-2741/eth/ethereum/eth/). This command writes a plain link and an explanation. It needs no script, quote relay, address or amount.
+
+```sh
+node examples/bridge.mjs evm-2741 native ethereum native > abstract-withdrawal.html
+```
+
+The user enters the amount on Bitpont, reviews the gas estimate and opens Abstract’s native bridge to request the withdrawal. Keep the transaction hash to check when the claim is available. Finalization on Ethereum requires a separate wallet approval and ETH for gas. The example accepts only this outbound native ETH pair. Inbound transfers to Abstract are disabled.
 
 ## Using the Partner Kit
 

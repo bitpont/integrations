@@ -53,6 +53,25 @@ test('rejects missing native flags, same-chain pairs and networks on hold', () =
   }
 });
 
+test('Abstract ETH withdrawals offer only a hosted gas estimate and explain where to execute', () => {
+  const result = run('evm-2741', 'native', 'ethereum', 'native');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '<a href="https://www.bitpont.com/bridge/evm-2741/eth/ethereum/eth/" rel="noreferrer">' +
+    'Estimate gas for an Abstract ETH withdrawal to Ethereum</a>\n' +
+    '<p>Submit on Abstract’s native bridge and finalize on Ethereum. Both steps require wallet approval.</p>\n');
+  assert.match(result.stderr, /Estimate only/);
+  assert.doesNotMatch(result.stderr, /Market ID/);
+});
+
+test('the withdrawal link cannot be used for other tokens, networks or directions', () => {
+  rejects('ethereum', 'native', 'evm-2741', 'native');
+  rejects('evm-2741', 'native', 'base', 'native');
+  rejects('evm-2741', zero, 'ethereum', 'native');
+  rejects('evm-2741', 'native', 'ethereum', 'ETH');
+  rejects('evm-2741', 'native', 'ethereum', 'native', 'extra');
+  rejects('evm-48900', 'native', 'ethereum', 'native');
+});
+
 test('invalid input never produces an HTML fragment', () => {
   rejects('ethereum', 'native', elysium);
   rejects('ethereum', 'native', elysium, 'native', 'extra');
