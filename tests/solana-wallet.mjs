@@ -1,3 +1,7 @@
+import { Challenge } from 'mppx';
+import { JSDOM } from 'jsdom';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { mountSolanaCharge, solanaChargeOrder } from './solana-mpp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getAddressDecoder } from '@solana/kit';
@@ -12,7 +16,7 @@ const network = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const polygon = '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359';
 const accountId = 'local-session';
 
-function fixture() {
+function fixture({ panel = false } = {}) {
   const publicKey = new Uint8Array(32).fill(10);
   const payer = getAddressDecoder().decode(publicKey);
   const recipient = getAddressDecoder().decode(new Uint8Array(32).fill(11));
@@ -34,7 +38,8 @@ function fixture() {
     rpc: {
       getGenesisHash: () => ({ send: async () => state.genesis }),
       getMultipleAccounts: (addresses, config) => ({ async send({ abortSignal }) {
-        assert.equal(abortSignal, controller.signal);
+        if (panel) assert.equal(abortSignal.aborted, false);
+        else assert.equal(abortSignal, controller.signal);
         assert.deepEqual(config, { commitment: 'confirmed', encoding: 'base64' });
         state.calls.push(addresses);
         const data = Buffer.from(getTokenEncoder().encode(state.token)).toString('base64');
@@ -196,4 +201,143 @@ test('use Binance-Peg USDC only as a checked input for a Solana USDC shortfall',
   state.token.amount = 25000000n;
   assert.equal((await review()).state, 'covered');
   assert.equal(reads, before);
+});
+
+// HTTP 402 fixtures use the same Wallet Standard account and RPC bytes as Solana Pay.
+function mpp(t) {
+  const { options, state, account, controller } = fixture({ panel: true });
+  const { window } = new JSDOM('<main></main>', { url: 'https://wallet.example/order/private' });
+  const root = window.document.querySelector('main');
+  const recipient = getAddressDecoder().decode(new Uint8Array(32).fill(11));
+  const terms = { ...options.order, recipient, challengeId: 'approved-1', status: 'unpaid',
+    resource: 'https://api.example.com/data?user=private' };
+  const details = { network: 'mainnet', decimals: 6, tokenProgram: TOKEN_PROGRAM_ADDRESS };
+  const request = { amount: terms.amount, currency: mint, recipient, methodDetails: details };
+  const charge = { id: terms.challengeId, method: 'solana', intent: 'charge', realm: 'api.example.com',
+    expires: new Date(terms.expiresAt).toISOString(), request };
+  function response(challenges = [charge], overrides = {}) {
+    const header = challenges.map(c => Challenge.serialize(Challenge.from(c))).join(', ');
+    const result = new Response(null, { status: 402, headers: { 'WWW-Authenticate': header } });
+    Object.defineProperties(result, { url: { value: overrides.url ?? terms.resource },
+      redirected: { value: !!overrides.redirected } });
+    return result;
+  }
+  let change;
+  options.wallet.features = { 'standard:events': { on(event, listener) {
+    assert.equal(event, 'change');
+    change = listener;
+    return () => { change = undefined; };
+  } } };
+  const mount = () => mountSolanaCharge(root, response(), terms, {
+    ...options, signal: controller.signal, accountId, mobileWallet: 'phantom'
+  });
+  t.after(() => { controller.abort(); window.close(); });
+  async function check() {
+    root.querySelector('button').click();
+    for (let i = 0; i < 100 && root.textContent.includes('Checking'); ++i) await sleep(5);
+    assert.ok(!root.textContent.includes('Checking'));
+    return root.querySelector('a')?.href;
+  }
+  return { root, account, state, options, response, terms, details, request, charge, mount, check,
+    controller, listener: () => change };
+}
+
+test('MPP selects the approved charge and strips the URL, merchant and challenge metadata', t => {
+  const { terms, charge, response, options } = mpp(t);
+  const end = Date.now() + 10000;
+  const selected = { ...charge, expires: new Date(end).toISOString() };
+  const r = response([{ ...charge, id: 'alternative', method: 'tempo' }, selected]);
+  assert.deepEqual(solanaChargeOrder(r, terms), { ...options.order, expiresAt: end });
+  assert.equal(solanaChargeOrder(response([selected, selected]), terms), undefined);
+  for (const change of [{ status: 'pending' }, { status: 'paid' }, { amount: '1' },
+    { challengeId: 'other' }, { resource: 'https://api.example.com/data' }, { expiresAt: 0 },
+    { accountId: '' }, { recipient: system }, { asset: polygon }]) {
+    assert.equal(solanaChargeOrder(r, { ...terms, ...change }), undefined);
+  }
+  assert.equal(solanaChargeOrder(response([selected], { redirected: true }), terms), undefined);
+  assert.equal(solanaChargeOrder(new Response(), terms), undefined);
+});
+
+test('MPP rejects incompatible methods, programs, networks, recipients and charge terms', t => {
+  const { request, charge, response, terms, details } = mpp(t);
+  for (const change of [
+    { method: 'tempo' }, { intent: 'session' }, { intent: 'subscription' }, { realm: 'wrong.example' },
+    { expires: new Date(0).toISOString() }, { expires: undefined },
+    ...[{ amount: '25000001' }, { currency: 'sol' }, { recipient: system },
+      ...[{ network: 'devnet' }, { network: undefined }, { decimals: 9 }, { tokenProgram: system },
+        { splits: [{ amount: '1', recipient: system }] }, { feePayer: true }, { feePayerKey: system }]
+        .map(fields => ({ methodDetails: { ...details, ...fields } }))
+    ].map(fields => ({ request: { ...request, ...fields } }))
+  ]) {
+    assert.equal(solanaChargeOrder(response([{ ...charge, ...change }]), terms), undefined);
+  }
+  const bad = response();
+  bad.headers.set('WWW-Authenticate', 'Payment id="broken"');
+  assert.equal(solanaChargeOrder(bad, terms), undefined);
+});
+
+test('MPP checks balances only on demand and drops SOL funding on a wallet event', async t => {
+  const { mount, state, check, listener, root } = mpp(t);
+  assert.ok(mount());
+  assert.equal(state.calls.length, 0);
+  assert.equal(await check(), 'https://www.bitpont.com/swap/sol/usdc/#swap-workspace');
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.match(root.textContent, /fees/);
+  assert.match(root.textContent, /Phantom/);
+  for (const a of root.querySelectorAll('a')) assert.doesNotMatch(a.href, /private|approved-1|25000000/);
+  listener()({ accounts: [] });
+  assert.equal(root.childElementCount, 0);
+  assert.equal(listener(), undefined);
+});
+
+test('MPP can bridge a checked Polygon input only for an active shortfall', async t => {
+  const { mount, options, state, check, root, controller, listener } = mpp(t);
+  const expiresAt = Date.now() + 20000;
+  const network = 'eip155:137';
+  let reads = 0;
+  options.source = { kind: 'bridge', expiresAt, readBridgeInput: async () => {
+    reads++;
+    return { network, asset: polygon, amount: '10000000', expiresAt,
+      usdc: { accountId, network, asset: polygon, units: '10000000' },
+      gas: { accountId, network, asset: '0x' + '0'.repeat(40), units: '100', requiredUnits: '50' } };
+  } };
+  assert.ok(mount());
+  state.token.amount = 25000000n;
+  assert.equal(await check(), undefined);
+  assert.equal(reads, 0);
+  state.token.amount--;
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket');
+  assert.equal(reads, 1);
+  assert.doesNotMatch(root.textContent, /Phantom/);
+  controller.abort();
+  assert.equal(listener(), undefined);
+  assert.equal(root.childElementCount, 0);
+});
+
+test('MPP cannot revive a charge cancelled during the RPC read', async t => {
+  const { mount, state, check, root, controller, listener } = mpp(t);
+  state.afterRead = () => controller.abort();
+  assert.ok(mount());
+  assert.equal(await check(), undefined);
+  assert.equal(root.childElementCount, 0);
+  assert.equal(listener(), undefined);
+  assert.equal(mount(), undefined);
+});
+
+test('MPP rejects a different local account or a stale wallet before reading balances', t => {
+  const { root, response, terms, options, state, controller, mount, account } = mpp(t);
+  const mismatch = { ...options, signal: controller.signal, accountId: 'other' };
+  assert.equal(mountSolanaCharge(root, response(), terms, mismatch), undefined);
+  options.wallet.accounts = [];
+  assert.equal(mount(), undefined);
+  options.wallet.accounts = [account];
+  let removed = 0;
+  options.wallet.features['standard:events'].on = (_, notify) => {
+    notify({ accounts: [] });
+    return () => { removed++; };
+  };
+  assert.equal(mount(), undefined);
+  assert.equal(removed, 1);
+  assert.equal(state.calls.length, 0);
+  assert.equal(root.childElementCount, 0);
 });
