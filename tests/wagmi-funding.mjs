@@ -81,8 +81,9 @@ test('reads only after a click and pins one block per network', async t => {
   assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
   assert.match(root.textContent, /7 USDC needed/);
   assert.deepEqual(calls, [
-    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'],
-    [42161, 'eth_chainId'], [42161, 'eth_getBlockByNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call']
+    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'], [8453, 'eth_chainId'],
+    [42161, 'eth_chainId'], [42161, 'eth_getBlockByNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call'],
+    [42161, 'eth_chainId']
   ]);
   await disconnect(config);
   assert.equal(root.childElementCount, 0);
@@ -146,7 +147,8 @@ test('Cancel releases the Wagmi subscription exactly once, even before a balance
 test('reuses the destination block for a swap and reserves native gas', async t => {
   const ok = await fixture(t, { source: local });
   assert.equal(await ok.check(), 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
-  assert.deepEqual(ok.calls.map(c => c[1]), ['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance']);
+  assert.deepEqual(ok.calls.map(c => c[1]),
+    ['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance', 'eth_chainId']);
   const low = await fixture(t, { source: local, gas: BigInt(local.amount) + BigInt(local.gasReserve) - 1n });
   assert.equal(await low.check(), undefined);
   assert.match(low.root.textContent, /Check the funding amount/);
@@ -185,6 +187,24 @@ test('wrong RPC networks and empty contract results are unknown balances', async
     assert.match(root.textContent, /Could not verify/);
   }
 });
+
+for (const [label, id, terms] of [
+  ['destination', 8453, {}], ['source', 42161, {}],
+  ['local swap', 8453, { source: local }], ['covered balance', 8453, { paid: 25000000n }]
+]) {
+  test('reject an RPC network change during the ' + label + ' read', async t => {
+    let balances = 0;
+    const options = { ...terms, onCall() {
+      if (++balances === (id === 8453 ? 1 : 2)) options.wrong = id;
+    } };
+    const { check, root, calls } = await fixture(t, options);
+    const url = await check();
+    assert.equal(options.wrong, id);
+    assert.equal(url, undefined);
+    assert.match(root.textContent, /Could not verify/);
+    if (id === 8453) assert.ok(calls.every(([chain]) => chain === 8453));
+  });
+}
 
 test('rejects stale, future and missing block times before reading balances on that chain', async t => {
   for (const [chainId, age] of [[8453, 31000], [42161, 31000], [8453, -6100], [8453, null]]) {
