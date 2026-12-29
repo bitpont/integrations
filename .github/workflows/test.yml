@@ -29,6 +29,17 @@ jobs:
         run: bash tests/solana-wallet.sh
       - name: Check Wagmi funding with a mock connector and local RPC fixtures
         run: bash tests/wagmi-funding.sh
+      - name: Test classic WooCommerce checkout and verify the installable ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          addon="$RUNNER_TEMP/bitpont-base-help.zip"
+          # The packager runs the offline checkout cases before creating the archive.
+          php examples/wordpress/coinbase/package.php "$addon"
+          printf '%s\n' bitpont-base-help/LICENSE bitpont-base-help/bitpont-base-help.php > "$RUNNER_TEMP/expected-plugin-files"
+          unzip -Z1 "$addon" | LC_ALL=C sort | diff -u "$RUNNER_TEMP/expected-plugin-files" -
+          unzip -p "$addon" bitpont-base-help/LICENSE | cmp LICENSE -
+          unzip -p "$addon" bitpont-base-help/bitpont-base-help.php | cmp examples/wordpress/coinbase/bitpont-base-help.php -
       - run: python3 -B -m unittest trading.test_trading
       - run: node examples/markets.mjs
       - run: sha256sum --strict -c PUBLIC.sha256

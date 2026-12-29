@@ -1,0 +1,102 @@
+<?php
+// Run with php test.php in this directory. No WordPress install or secrets.
+if ( PHP_SAPI !== 'cli' || defined( 'ABSPATH' ) ) {
+    exit;
+}
+define( 'ABSPATH', __DIR__ );
+define( 'CGFWC_VERSION', '2.0.0' );
+
+$hooks = [];
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
+    $GLOBALS['hooks'][ $hook ][ $priority ][ $callback ] = $args;
+}
+function add_filter( ...$args ) { add_action( ...$args ); }
+function remove_filter( $hook, $callback, $priority ) {
+    unset( $GLOBALS['hooks'][ $hook ][ $priority ][ $callback ] );
+}
+function invoke( $name, ...$args ) {
+    foreach ( $GLOBALS['hooks'][ $name ] ?? [] as $handlers ) {
+        foreach ( $handlers as $fn => $arity ) {
+            $args[0] = $fn( ...array_slice( $args, 0, $arity ) );
+        }
+    }
+    return $args[0];
+}
+function is_checkout() { return $GLOBALS['checkout']; }
+function is_wc_endpoint_url() { return $GLOBALS['endpoint']; }
+function get_woocommerce_currency() { return $GLOBALS['currency']; }
+function WC() { return $GLOBALS['shop']; }
+function wcs_cart_contains_renewal() { return 'renewal only' === $GLOBALS['case']; }
+class WC_Subscriptions_Cart {
+    public static function cart_contains_subscription() { return $GLOBALS['recurring']; }
+}
+class CoinbaseCommerceWC {
+    public $enabled = 'yes', $sandbox = 'no', $id = 'coinbase_commerce_gateway';
+    public function get_option( $key ) {
+        if ( $key !== 'sandbox_mode' ) { throw new Exception( 'Unexpected setting' ); }
+        return $this->sandbox;
+    }
+}
+function check( $ok, $case ) {
+    if ( ! $ok ) { throw new Exception( $case ); }
+}
+require __DIR__ . '/bitpont-base-help.php';
+
+$cases = [ 'live', 'refresh', 'empty description', 'matching constants', 'other method', 'similar ID', 'other class', 'disabled',
+    'sandbox', 'unknown mode', 'other template', 'other page', 'order endpoint', 'existing order',
+    'subscription', 'renewal only', 'non-USD', 'missing cart', 'free cart', 'missing session', 'existing links', 'REST' ];
+foreach ( $cases as $case ) {
+    if ( 'matching constants' === $case ) {
+        class Coinbase_Constants {
+            const PAYMENT_NETWORK = 'base', PAYMENT_CURRENCY = 'USDC';
+        }
+    }
+    if ( 'REST' === $case ) { define( 'REST_REQUEST', true ); }
+    $checkout  = 'other page' !== $case;
+    $endpoint  = 'order endpoint' === $case;
+    $recurring = 'subscription' === $case;
+    $currency  = 'non-USD' === $case ? 'EUR' : 'USD';
+    $shop = (object) [
+        'session' => 'missing session' === $case ? null : new class {
+            public function get( $key ) {
+                check( 'order_awaiting_payment' === $key, 'Unexpected session key' );
+                return 'existing order' === $GLOBALS['case'] ? 321 : null;
+            }
+        },
+        'cart' => 'missing cart' === $case ? null : new class {
+            public function needs_payment() { return 'free cart' !== $GLOBALS['case']; }
+        },
+    ];
+    $gateway = new CoinbaseCommerceWC();
+    if ( 'sandbox' === $case ) { $gateway->sandbox = 'yes'; }
+    if ( 'unknown mode' === $case ) { $gateway->sandbox = ''; }
+    if ( 'disabled' === $case ) { $gateway->enabled = 'no'; }
+    if ( 'similar ID' === $case ) { $gateway->id = 'coinbase'; }
+    if ( 'other class' === $case ) { $gateway = (object) (array) $gateway; }
+    $name = 'other template' === $case ? 'checkout/payment.php' : 'checkout/payment-method.php';
+    $id = 'other method' === $case ? 'stripe' : $gateway->id;
+    $text = 'existing links' === $case ? 'https://www.bitpont.com/' : 'Keep this description';
+    if ( 'empty description' === $case ) { $text = ''; }
+    invoke( 'woocommerce_before_template_part', $name, '', '', [ 'gateway' => $gateway ] );
+    $result = invoke( 'woocommerce_gateway_description', $text, $id );
+    if ( in_array( $case, [ 'live', 'refresh', 'empty description', 'matching constants' ], true ) ) {
+        check( str_starts_with( $result, $text ) && substr_count( $result, '<details' ) === 1, $case );
+        check( str_contains( $result, 'Bitpont may earn a fee' ) && str_contains( $result, 'does not pay this order' ), 'disclosure' );
+        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 5, 'fixed links' );
+        check( invoke( 'woocommerce_gateway_description', $text, $id ) === $result, 'repeat render' );
+        preg_match_all( '#<a target="_blank" rel="noopener noreferrer" href="([^"]+)">#', $result, $urls );
+        check( $urls[1] === [
+            'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
+            'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/fees/',
+        ], $case );
+        check( invoke( 'woocommerce_gateway_description', $result, $id ) === $result, 'duplicate' );
+    } else {
+        check( $result === $text, $case );
+    }
+    invoke( 'woocommerce_after_template_part', $name );
+    check( invoke( 'woocommerce_gateway_description', $text, $id ) === $text, 'leaking filter' );
+}
+echo count( $cases ) . " offline gateway cases passed.\n";
