@@ -32,16 +32,21 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
       }
     }
 
-    check();
-    if (await rpc.getGenesisHash().send({ abortSignal: signal }) !== genesis) {
-      throw new Error('Expected Solana mainnet');
+    // A wallet can change the RPC network while a balance or source read is pending.
+    async function checkNetwork() {
+      check();
+      const current = await rpc.getGenesisHash().send({ abortSignal: signal });
+      check();
+      if (current !== genesis) throw new Error('Expected Solana mainnet');
     }
+
+    await checkNetwork();
     const [ata] = await findAssociatedTokenPda({ owner: payer, mint: asset, tokenProgram: TOKEN_PROGRAM_ADDRESS });
     check();
     const [owner, token] = await fetchEncodedAccounts(rpc, [payer, ata], {
       commitment: 'confirmed', abortSignal: signal
     });
-    check();
+    await checkNetwork();
     if (!owner?.exists || owner.address !== payer || owner.executable !== false ||
         owner.programAddress !== system || owner.data.length !== 0 || !lamports(owner.lamports) ||
         owner.lamports < paymentReserve || token?.address !== ata) {
@@ -70,7 +75,7 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
 
     if (kind === 'bridge') {
       const input = await readBridgeInput(signal);
-      check();
+      await checkNetwork();
       if (!input?.network?.startsWith('eip155:') || !Number.isSafeInteger(input.expiresAt) ||
           input.expiresAt <= Date.now()) throw new Error('Refresh the bridge input');
       return { validUntil, usdc, source: input };

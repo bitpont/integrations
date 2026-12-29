@@ -67,6 +67,39 @@ test('one confirmed read checks the payer and exact associated USDC account, wit
   assert.equal((await review()).state, 'covered');
 });
 
+test('rejects a network switch during the balance read, including a covered payment', async () => {
+  for (const balance of [18000000n, 25000000n]) {
+    const { state, review } = fixture();
+    state.token.amount = balance;
+    state.afterRead = () => { state.genesis = 'devnet'; };
+    await assert.rejects(review(), /Expected Solana mainnet/);
+  }
+});
+
+test('rechecks the destination after the asynchronous bridge source read', async () => {
+  const { state, options, review } = fixture();
+  const expiresAt = options.order.expiresAt;
+  options.source = { kind: 'bridge', expiresAt, readBridgeInput: async () => {
+    state.genesis = 'devnet';
+    return { network: 'eip155:137', expiresAt };
+  } };
+  await assert.rejects(review(), /Expected Solana mainnet/);
+});
+
+test('a late genesis response cannot revive an aborted or disconnected account', async () => {
+  for (const change of [f => f.controller.abort(), f => { f.options.wallet.accounts = []; }]) {
+    const f = fixture();
+    f.state.afterRead = () => {
+      f.options.rpc.getGenesisHash = () => ({ async send({ abortSignal }) {
+        assert.equal(abortSignal, f.controller.signal);
+        change(f);
+        return f.state.genesis;
+      } });
+    };
+    await assert.rejects(f.review(), /Refresh the active wallet/);
+  }
+});
+
 test('a first SOL swap requires known USDC account rent and a later balance check', async () => {
   const { options, state, review } = fixture();
   state.missing = true;
