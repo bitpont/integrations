@@ -38,9 +38,29 @@ const usdcReview = {
   check: 'Check funding balances'
 };
 
+// Wallet Core coin IDs, not EIP-155 chain IDs. Use the network holding the input.
+// https://github.com/trustwallet/wallet-core/blob/master/registry.json
+const trustCoinIds = new Map([
+  ['ethereum', 60], ['base', 8453], ['arbitrum', 10042221],
+  ['optimism', 10000070], ['polygon', 966], ['avalanche', 10009000]
+]);
+
 // Only called with the static market produced by a successful funding review.
 // Never pass a request URI, wallet address, payment amount or host page path.
 function browserLink(wallet, market, doc) {
+  if (wallet === 'trust') {
+    const url = new URL(market);
+    const [, action, source] = url.pathname.split('/');
+    const coin = trustCoinIds.get(source);
+    if (!coin || (action !== 'bridge' && action !== 'swap') ||
+        !market.startsWith('https://www.bitpont.com/') || url.search ||
+        url.pathname.includes('/solana/')) return;
+    return {
+      name: 'Trust Wallet',
+      href: 'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(market),
+      disclosure: 'Trust Wallet receives the source network and market URL.'
+    };
+  }
   if (wallet === 'metamask' && market.startsWith('https://www.bitpont.com/') &&
       !market.includes('?') && !market.includes('/solana/') && !market.includes('/swap/sol/')) {
     return {

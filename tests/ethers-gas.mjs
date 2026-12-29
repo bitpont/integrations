@@ -19,7 +19,7 @@ const requiredWei = '150000000000000';
 const reserveWei = '1100000000000000';
 const sourceAmount = '10000000000000000';
 const hex = n => '0x' + n.toString(16);
-const launch = root => root.querySelector('a[href^="https://link.metamask.io/"],a[href^="https://phantom.com/"]');
+const launch = root => root.querySelector('a[href^="https://link.metamask.io/"],a[href^="https://phantom.com/"],a[href^="https://link.trustwallet.com/"]');
 
 function page(t, url = 'https://checkout.example/private/123?invoice=secret#receipt') {
   const { window } = new JSDOM('<main></main>', { url });
@@ -112,6 +112,23 @@ test('one wei short can use verified Arbitrum USDC with an optional MetaMask bro
   mobile.click();
   assert.equal(root.querySelector('a'), null);
   assert.equal(direct.dispatchEvent(new root.ownerDocument.defaultView.Event('click', { cancelable: true })), false);
+});
+
+test('Trust Wallet receives only the source coin ID and the gas market, including its fragment', async t => {
+  for (const source of [undefined, { token: 'USDC', amount: '50000000' }]) {
+    const { root, panel } = setup(t, { source, mobileWallet: 'trust' });
+    const asset = source ? 'usdc' : 'eth';
+    const market = 'https://www.bitpont.com/bridge/arbitrum/' + asset + '/base/eth/#bridgeTicket';
+    assert.equal(await check(root), market);
+    const link = launch(root);
+    assert.equal(link?.href, 'https://link.trustwallet.com/open_url?coin_id=10042221&url=' +
+      encodeURIComponent(market));
+    assert.equal(link.rel, 'noopener noreferrer');
+    panel.invalidate();
+    assert.equal(root.querySelector('a'), null);
+    const event = new root.ownerDocument.defaultView.Event('click', { cancelable: true });
+    assert.equal(link.dispatchEvent(event), false);
+  }
 });
 
 test('no source RPC for a USDC shortfall or enough ETH', async t => {
@@ -218,7 +235,7 @@ test('Phantom opens only the fixed SOL market with the HTTPS app origin', async 
 });
 
 test('unsupported combinations keep only the direct market and fee links', async t => {
-  for (const [wallet, url] of [['metamask'], ['phantom', 'http://example.test/'], ['https://other.invalid/']]) {
+  for (const [wallet, url] of [['metamask'], ['trust'], ['phantom', 'http://example.test/'], ['https://other.invalid/']]) {
     const { root } = solana(t, wallet, url);
     await check(root);
     assert.deepEqual([...root.querySelectorAll('a')].map(a => a.host), ['www.bitpont.com', 'www.bitpont.com']);
