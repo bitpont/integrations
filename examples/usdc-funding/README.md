@@ -22,6 +22,8 @@ Using Wagmi Core and viem? [Check the connected payer and selected source at a f
 
 For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or an Ethereum USDC bridge.
 
+For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts.
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Check a Safe payout batch on Base

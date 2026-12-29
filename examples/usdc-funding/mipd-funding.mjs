@@ -16,7 +16,13 @@ function quantity(value) {
   return BigInt(value);
 }
 
-export function mountMipdFunding(root, { store, selected, payer, order, source, baseRpc }) {
+export function mountMipdFunding(root, options) {
+  return mountMipdReview(root, options, mountUsdcReview);
+}
+
+// Use a separate export so an older adapter cannot silently ignore a
+// checkout's invoice checks when a host updates only some example files.
+export function mountMipdReview(root, { store, selected, payer, order, source, baseRpc }, mountReview) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { kind, amount, reserveWei, expiresAt } = source ?? {};
@@ -93,7 +99,7 @@ export function mountMipdFunding(root, { store, selected, payer, order, source, 
 
   let unsubscribe;
   const attached = [];
-  const panel = mountUsdcReview(root, request, read, {
+  const panel = mountReview(root, request, read, {
     onDestroy() {
       unsubscribe?.();
       for (const [provider, event] of attached) {
@@ -101,6 +107,7 @@ export function mountMipdFunding(root, { store, selected, payer, order, source, 
       }
     }
   });
+  if (!panel) return;
   try {
     unsubscribe = store.subscribe(entries => {
       if (!entries.includes(selected) || selected.provider !== wallet) panel.destroy();

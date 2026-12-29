@@ -1,0 +1,63 @@
+# Check a Coinbase Business checkout for a Base USDC shortfall
+
+Offer this on the merchant's own page **before** redirecting to Coinbase, only when the payer chooses to use their own Base USDC wallet. Other payment methods may be available. Keep the usual checkout available if the payer skips the review or any check fails.
+
+This independent example uses an existing [Coinbase Business Get Checkout](https://docs.cdp.coinbase.com/api-reference/business-api/rest-api/checkouts/get-checkout) read. It does not directly call Coinbase, create a checkout, use the x402 authorization URL or initiate payment. For a WordPress store using the classic gateway, see the [WooCommerce example](../wordpress/coinbase/README.md).
+
+## On the merchant server
+
+Use the [adapter](coinbase-checkout.mjs) with an authenticated, uncached response from your existing production integration. Load the open invoice for the signed-in payer from your own records. Pin the checkout ID and receiving address when associating the checkout with that invoice. Never use the receiving address as the wallet to fund.
+
+Provide the following local fields independently of the response.
+
+* `invoice` has `status: 'open'`, `checkoutId`, `recipient`, `network: 'eip155:8453'`, `asset` (the native Base USDC contract), `amount` (a decimal string in millionths of USDC), and `expiresAt` (Unix milliseconds).
+* Both `invoice` and `session` contain the same opaque local `accountId` for the payer's selected wallet and a non-secret `reviewId` unique to this checkout version. Rotate the review ID on replacement or changed terms, even if the amount stays the same. Neither ID grants access.
+* Derive `session.environment` from your API configuration and `session.paymentMethod` from a verified payer selection. Only `production` and `base-usdc` qualify. Record `requestedAt` just before the provider read. Never accept these assertions from a URL or browser payload.
+
+```js
+import { coinbaseFundingOrder } from './coinbase-checkout.mjs';
+
+// Host callbacks use the current authorized order and a bounded read timeout.
+async function fundingTerms(invoice, session, getCheckout) {
+  const requestedAt = Date.now();
+  const checkout = await getCheckout(invoice.checkoutId);
+  return coinbaseFundingOrder(checkout, invoice, { ...session, requestedAt }) ?? null;
+}
+```
+
+Return only the projection or `null` to the authorized payer with `Cache-Control: no-store`. On errors, withhold the offer. Keep the provider response, credentials, addresses and metadata server-side. This example requires `ACTIVE`, the Base USDC token address and a UTC `expiresAt` ending in `Z`, even where those fields are optional. Fiat conversions, settlement data and refunds are unsupported. The earliest of the local expiry, checkout expiry and 30 seconds from the read controls the review.
+
+## With a selected browser wallet
+
+Keep [mipd-funding.mjs](mipd-funding.mjs), [funding.mjs](funding.mjs) and [source-panel.mjs](source-panel.mjs) next to the adapter. Use the [selected wallet setup](MIPD.md) when the customer has already connected a wallet and chosen the funding source. Obtain the payer address and opaque account ID together from the connected session, independently of the invoice. The address must be the same on both networks for a bridge.
+
+```js
+import { mountCoinbaseWallet } from './coinbase-checkout.mjs';
+
+const initial = await readOrder();
+const review = mountCoinbaseWallet(container, initial, readOrder, {
+  store, selected, payer, accountId, source, baseRpc
+});
+```
+
+Here `readOrder(signal)` fetches only the current projection from the merchant. Provide the original picker entry and a fresh source estimate with a gas reserve. The bridge also needs a trusted, read-only Base provider. Explain which wallet and RPC services will receive the address before the shopper selects **Check funding balances**.
+
+## With a custom balance reader
+
+```js
+import { mountCoinbaseReview } from './coinbase-checkout.mjs';
+
+// readOrder returns fresh server projections for this particular checkout.
+const initial = await readOrder();
+const review = mountCoinbaseReview(container, initial, readOrder, readBalances);
+```
+
+Implement both callbacks with the supplied abort signal. For `readBalances`, use the existing [account-bound USDC and gas snapshot](README.md#verify-one-source-for-a-usdc-shortfall) for the payer's chosen input. Keep wallet reads in the client.
+
+## Refresh and test
+
+Choose one panel. Both recheck the order before and after the wallet read. Destroy the panel with `review?.destroy()` before replacing the source, order or wallet, on a status change, when starting payment and on unmount. Cancel outstanding reads on navigation and discard any initial result if the selected account or order changed while waiting. Mount again only from a new authorized read.
+
+Run `node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs` from the repository root. One synthetic case needs 25.01 USDC and has 18.01 USDC. Depending on the selected source, the 7 USDC gap offers a [Base ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or [USDC bridge from Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket). The link carries no checkout or wallet details. Check the receiving wallet, minimum output, gas, timing and [fees](https://www.bitpont.com/fees/). Bitpont may earn fees on eligible routes.
+
+After returning, confirm the wallet credit and refresh the checkout. Funding and payment require separate approvals. Leave fulfillment to the merchant's normal Coinbase settlement verification. A redirect, a funded wallet or a `PROCESSING` status cannot establish payment.
