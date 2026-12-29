@@ -30,4 +30,6 @@ A pass confirms those selector fields. The catalog can report unknown freshness.
 
 ## Test locally
 
-With Python 3 and Hurl on the path, run `python3 test_local.py`. This replaces the server with a loopback fixture and runs 20 cases, including reordered responses, duplicate IDs, changed permissions and missing data. No external service is needed. The live and local tests were verified with [Hurl 8.1.0](https://github.com/Orange-OpenSource/hurl/releases/tag/8.1.0).
+Run `python3 test_local.py` with Hurl on the path and Python assertions enabled. The script runs 21 cases against a loopback server and needs no external service. It stops before sending any requests if Python optimization disables assertions. The example uses [Hurl 8.1.0](https://github.com/Orange-OpenSource/hurl/releases/tag/8.1.0).
+
+The original and reversed arrays must pass. Each negative case must return exit code 4 and fail exactly the expected JSONPath assertions in the Hurl JSON report. Both matching and conflicting duplicate Solana rows must fail, even when the first row is correct.
