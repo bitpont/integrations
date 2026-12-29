@@ -1,6 +1,6 @@
 # Review USDC funding with Wagmi Core and viem
 
-A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the panel can open a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). If they choose USDC on Arbitrum, it can open a [bridge to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket). The panel shows one link after checking the selected funds and gas. Bitpont can earn a fee on eligible routes.
+A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the panel can open a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). If they choose USDC on Arbitrum, it can open a [bridge to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket). The panel shows one market after checking the selected funds and gas. Bitpont can earn a fee on eligible routes.
 
 ## Attach to an existing checkout
 
@@ -15,6 +15,7 @@ export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
   if (!order || order.network !== 'eip155:8453') return;
   return mountWagmiFunding(root, {
     config, payer, order,
+    mobileWallet: choice.openInMetaMask === true ? 'metamask' : undefined,
     source: {
       chainId: 42161,
       token: 'USDC',
@@ -34,6 +35,12 @@ Amounts and reserves are positive integer strings in atomic units. Use six decim
 - The panel reads balances on demand at one block per network. A covered balance skips source reads. A network mismatch, failed read or expired estimate suppresses the link. A block must have a timestamp less than 30 seconds old and at most five seconds ahead of the local clock. The older block limits how long the review is displayed.
 - A [connection change](https://wagmi.sh/core/api/actions/watchConnection) removes the panel, including pending results. Call `panel?.destroy()` on unmount or whenever the order, payer, provider configuration, funding choice or estimate changes. Revalidate before mounting again.
 - A balance check does not guarantee spendability or output. Check the recipient, live minimum, fees and gas on Bitpont. After funding, verify settlement and balances again before requesting separate payment approval. Keep the original checkout available.
+
+## Offer the same market in MetaMask
+
+Leave `mobileWallet` unset by default. If the shopper explicitly chooses MetaMask, set it to `'metamask'` when mounting the panel. Keep that choice local to the checkout. Do not infer consent from the connected wallet or an invoice field.
+
+The direct Bitpont link stays available. A second [wallet browser link](ETHERS.md#offer-an-optional-wallet-browser) shares the same fixed market path with MetaMask. Both links expire together. Confirm the account and network again in the wallet app. On return, recheck balances before offering a separate payment approval.
 
 ## Preview an x402 v2 payment
 
