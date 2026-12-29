@@ -22,6 +22,39 @@ Using Wagmi Core and viem? [Check the connected payer and selected source at a f
 
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
+## Check a Safe payout batch on Base
+
+For a treasury preparing vendor payments, compare a proposed [Safe Transaction Builder](https://help.safe.global/articles/4180673514-transaction-builder) JSON export with spendable USDC before asking signers to review. Two transfers of 12.000001 and 12.999999 USDC require 25 USDC. A balance of 20 USDC with 2 reserved for another obligation leaves a 7 USDC gap.
+
+Use [safe-payouts.mjs](safe-payouts.mjs) beside [funding.mjs](funding.mjs). In an existing Safe App with a trusted parent, pass its [Safe Apps SDK](https://github.com/safe-global/safe-apps-sdk) instance. Restrict allowed domains to the exact trusted origin, such as `/^https:\/\/app\.safe\.global$/`. Read only after the user requests a check. Obtain the expected Safe address from an independent treasury record. Treat the parsed batch and reservations as an immutable snapshot.
+
+```js
+import { readSafePayouts } from './safe-payouts.mjs';
+
+const controller = new AbortController();
+const result = await readSafePayouts(sdk, batch, {
+  safeAddress: treasuryAddress,
+  reservedUnits: '2000000',  // other obligations, in millionths of USDC
+  source: selectedSource,    // selected by the user, optional
+  signal: controller.signal
+});
+
+if (result.state === 'shortfall' && result.url && Date.now() < result.validUntil) {
+  // Render result.label and result.url with rel="noopener noreferrer".
+  // Show result.missingUnits as the net gap, never as the input amount.
+}
+```
+
+Choose `base-eth`, `ethereum-usdc` or `solana-usdc` to see one matching [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or [bridge](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) link. Without a choice there is no link. Only the market appears in the URL. No batch, address or amount goes to Bitpont. The SDK asks the Safe host for account and chain details, the current block and the Safe's USDC balance at that block.
+
+Clear previous output before each read. Abort and discard pending results on edits, account or network changes, navigation and unmount. Remove the link at `validUntil`, on return from Bitpont and whenever the result is stale. An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
+
+The supported subset is 1–500 direct transfers of [Base USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) in a version 1.0 export with chain ID string 8453 and matching Safe origin. Each transaction must carry zero native value and specify an ERC-20 transfer using raw data, decoded address and uint256 fields, or both. Safe’s [Custom data view](https://github.com/safe-global/safe-react-apps/blob/be715a554110b76302ebd056b063b877b04b9783/apps/tx-builder/src/components/forms/SolidityForm.tsx#L199-L236) can retain both forms. The check counts that row once if the recipient and amount agree and rejects the whole batch if they disagree. Mixed assets, approvals, nested calls, self-transfers and ambiguous rows invalidate the whole review. Repeated payments count separately. Verify duplicates, beneficiaries, batch authenticity, checksum, pending obligations and approvals independently.
+
+The review neither proposes nor signs a transaction. The person opening a market may control a different account from the Safe. Verify the destination Safe can receive the asset through that route. Skip any route that cannot deliver to the intended account. Compare the minimum with the gap after fees, allow for gas and confirm the actual Base credit before initiating the separate payout review.
+
+Run `node --test tests/safe-payouts.test.mjs` from the repository root. Tests use synthetic batches and simulated reads.
+
 ## Simulate a Base checkout
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
