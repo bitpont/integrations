@@ -94,3 +94,31 @@ test('keep a Binance-Peg input in 18 decimals and the Solana payment gap in 6', 
   source.decimals = 6;
   assert.equal(review().url, undefined);
 });
+
+test('checks recipient byte length even when the trusted terms and QR agree', () => {
+  const match = recipient => solanaPayOrder(
+    'solana:' + recipient + '?amount=25.000001&spl-token=' + mint, { ...checkout(), recipient });
+  // These pass a 32–44-character alphabet check but decode to 23 and 33 bytes.
+  for (const bad of ['2'.repeat(32), 'z'.repeat(44), '1' + '9'.repeat(43), '2'.repeat(43) + '0']) {
+    assert.equal(match(bad), undefined);
+  }
+  // Leading ones encode zero bytes, including the shortest valid nonzero key.
+  for (const good of ['1'.repeat(31) + '2', '9'.repeat(43), recipient]) {
+    assert.equal(match(good)?.amount, '25000001');
+  }
+});
+
+test('rejects system, token program and USDC mint recipients before offering funding', () => {
+  for (const bad of ['1'.repeat(32), 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', mint]) {
+    assert.equal(solanaPayOrder(uri().replace(recipient, bad), { ...checkout(), recipient: bad }), undefined);
+  }
+});
+
+test('checks each reference as 32 bytes and keeps valid references out of the order', () => {
+  const terms = checkout();
+  const valid = uri() + '&reference=' + '1'.repeat(32) + '&reference=' + '9'.repeat(43);
+  assert.deepEqual(solanaPayOrder(valid, terms), solanaPayOrder(uri(), terms));
+  for (const bad of ['', '2'.repeat(32), 'z'.repeat(44), '0'.repeat(44)]) {
+    assert.equal(solanaPayOrder(valid + '&%72eference=' + bad, terms), undefined);
+  }
+});
