@@ -26,11 +26,18 @@ Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and se
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
 
-1. With 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
-2. Select a missing balance or another network and recheck. Both cases hide all funding links.
-3. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
-4. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
-5. The links expire after one minute. Cancel to discard the result. Reload to start again.
+1. With **Open for payment** and 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
+2. Select **Payment pending**, **Already paid** or **Status unavailable**. The market choices disappear even if the customer also lacks ETH. Switching back to **Open for payment** requires another check.
+3. Select a missing balance or another network and recheck. Both cases hide all funding links.
+4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
+5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
+6. The links expire after one minute. Cancel to discard the result. Reload to start again.
+
+The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. These fields belong to the host application. Keep them out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
+
+The same nonempty invoice ID must be `open` before reading the balance and after refreshing the payment terms. A pending, settled, changed or unreadable invoice returns no routes. Treat uncertain attempts as unresolved until the merchant reconciles them. If the order changes, cancel the old session and clear any displayed links immediately. Use the original `checkout()` only for the balance and terms example without invoice tracking.
+
+This check controls the display of optional links. The merchant remains responsible for authenticating invoice state, matching the invoice to the offer, and preventing duplicate payments on the server. Nothing here confirms settlement or authorizes a retry.
 
 Starting another check or cancelling the [checkout](checkout.mjs) immediately releases the previous check with `state: "superseded"` and no links. The host may still finish its read. The example ignores that result. Both the offer and the balance must identify Base USDC. Hexadecimal address casing may differ. In production, bind the refreshed balance to the correct payer and chain, validate a new merchant request, and obtain separate approval for payment. Run `node --test tests/checkout.test.mjs` for offline regression tests.
 
