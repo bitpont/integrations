@@ -456,7 +456,7 @@
       "quantity": "0.1",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "USDC",
@@ -469,14 +469,15 @@
           "minimum": "0.98",
           "symbol": "USDC",
           "rate": "0.40%",
-          "fee": "0.004 ETH"
+          "fee": "0.0004 ETH"
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "swap-optimism-usdc-eth": {
     "quantity": "100",
@@ -485,7 +486,7 @@
       "quantity": "100",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "ETH",
@@ -498,14 +499,15 @@
           "minimum": "0.98",
           "symbol": "ETH",
           "rate": "0.40%",
-          "fee": "0.004 USDC"
+          "fee": "0.4 USDC"
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "swap-polygon-pol-usdc": {
     "quantity": "1",
@@ -514,7 +516,7 @@
       "quantity": "1",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "USDC",
@@ -531,10 +533,11 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "swap-polygon-usdc-pol": {
     "quantity": "100",
@@ -543,7 +546,7 @@
       "quantity": "100",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "POL",
@@ -556,14 +559,15 @@
           "minimum": "0.98",
           "symbol": "POL",
           "rate": "0.40%",
-          "fee": "0.004 USDC"
+          "fee": "0.4 USDC"
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "swap-avalanche-avax-usdc": {
     "quantity": "1",
@@ -572,7 +576,7 @@
       "quantity": "1",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "USDC",
@@ -589,10 +593,11 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "swap-avalanche-usdc-avax": {
     "quantity": "100",
@@ -601,7 +606,7 @@
       "quantity": "100",
       "rows": [
         {
-          "name": "LI.FI",
+          "name": "1inch",
           "output": "1",
           "minimum": "0.99",
           "symbol": "AVAX",
@@ -614,14 +619,15 @@
           "minimum": "0.98",
           "symbol": "AVAX",
           "rate": "0.40%",
-          "fee": "0.004 USDC"
+          "fee": "0.4 USDC"
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-base-usdc-optimism-usdc": {
     "quantity": "100",
@@ -639,11 +645,12 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Additional source fee 0.001 ETH.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-optimism-usdc-base-usdc": {
     "quantity": "100",
@@ -661,11 +668,12 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Additional source fee 0.001 ETH.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-base-usdc-polygon-usdc": {
     "quantity": "100",
@@ -683,11 +691,12 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Additional source fee 0.001 ETH.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-polygon-usdc-base-usdc": {
     "quantity": "100",
@@ -705,11 +714,12 @@
         }
       ],
       "notes": [
-        "Additional source fee 0.001 ETH.",
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 POL.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-base-usdc-avalanche-usdc": {
     "quantity": "100",
@@ -727,11 +737,12 @@
         }
       ],
       "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
         "Additional source fee 0.001 ETH.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   },
   "bridge-avalanche-usdc-base-usdc": {
     "quantity": "100",
@@ -749,10 +760,11 @@
         }
       ],
       "notes": [
-        "Additional source fee 0.001 ETH.",
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 AVAX.",
         "Network and approval costs may be extra."
       ]
     },
-    "stamp": "2026-12-29 23:00 UTC"
+    "stamp": "as an offline simulation"
   }
 }
