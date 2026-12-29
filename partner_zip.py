@@ -11,6 +11,8 @@ if version != '1.2.0':
 files = {
     '': ('PARTNERS.md','DATA.md','LICENSE'),
     'examples': ('markets.mjs','quote.mjs'),
+    'examples/usdc-funding': ('funding.mjs', 'safe-payouts.mjs'),
+    'examples/wordpress/coinbase': ('README.md', 'bitpont-base-help.php', 'package.php', 'test.php'),
     'core': ('catalogue.mjs', 'market-data.mjs', 'market-quote.mjs', 'quote.mjs',
              'display.mjs', 'routes.mjs', 'check.mjs', 'routes.test.mjs'),
     'core/cases': ('base.json', 'bsc.json'),
@@ -18,7 +20,8 @@ files = {
     'bot': ('README.md', 'frameworks.check.mjs', 'index.mjs', 'index.test.mjs'),
     'plugins': ('README.md', 'tools.mjs', 'mcp.mjs', 'mcp.example.json', 'plugins.test.mjs'),
     'relay': ('README.md', 'server.mjs', 'index.mjs', 'relay.test.mjs'),
-    'tests': ('catalogue.test.mjs', 'mint-precision.json', 'fixtures.json', 'recorded.json', 'quote.test.mjs', 'market-quote.test.mjs'),
+    'tests': ('catalogue.test.mjs', 'mint-precision.json', 'fixtures.json', 'recorded.json', 'quote.test.mjs', 'market-quote.test.mjs',
+              'safe-payouts.test.mjs'),
     'trading': ('README.md', '__init__.py', 'worker.mjs', 'offline.mjs', 'test_trading.py'),
 }
 paths = sorted(Path(folder, name).as_posix() for folder, names in files.items() for name in names)
