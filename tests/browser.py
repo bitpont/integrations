@@ -87,6 +87,8 @@ def check_embed(browser, code, path):
             fallback=page.locator('bitpont-swap > a, bitpont-bridge > a')
             expect(fallback).to_have_count(1)
             expect(fallback).to_have_attribute('href',destination(path))
+            expect(fallback).to_have_attribute('target','_blank')
+            expect(fallback).to_have_attribute('rel','noopener noreferrer')
             if state_name=='working':
                 expect(page.locator('#open')).to_have_attribute('href',destination(path))
                 expect(fallback).to_be_hidden()
