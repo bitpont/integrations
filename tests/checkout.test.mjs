@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { base, checkout, sampleRequest } from '../examples/usdc-funding/checkout.mjs';
+import { base, checkout, invoiceCheckout, sampleRequest } from '../examples/usdc-funding/checkout.mjs';
 
 const read = (units, overrides = {}) => () => ({ ...base, units, ...overrides });
 const request = () => sampleRequest();
@@ -108,4 +108,92 @@ test('a new check releases a stalled offer refresh and ignores its later failure
   rejectOffer(Error('expired'));
   await new Promise(done => setImmediate(done));
   assert.equal(session.state, 'covered');
+});
+
+const invoice = (status = 'open', id = 'local-order') => ({ id, status });
+
+test('an invoice must be open before reading a balance or requesting terms', async () => {
+  for (const [value, state] of [
+    [invoice('pending'), 'invoice-pending'], [invoice('settled'), 'invoice-settled'],
+    [invoice('failed'), 'invoice-unknown'], [invoice('open', ' '), 'invoice-unknown'],
+    [null, 'invoice-unknown'], [true, 'invoice-unknown'], ['open', 'invoice-unknown'],
+  ]) {
+    let calls = 0;
+    const session = invoiceCheckout(() => value);
+    const result = await session.check(() => { calls++; }, () => { calls++; });
+    assert.deepEqual(result, { state, options: [] });
+    assert.equal(session.state, state);
+    assert.equal(calls, 0);
+  }
+  assert.throws(() => invoiceCheckout(), TypeError);
+});
+
+test('the same invoice must remain open after the balance and terms refresh', async () => {
+  for (const [next, state] of [
+    [invoice('pending'), 'invoice-pending'], [invoice('settled'), 'invoice-settled'],
+    [invoice('open', 'another-order'), 'invoice-unknown'], [null, 'invoice-unknown']
+  ]) {
+    let current = invoice();
+    const session = invoiceCheckout(() => current);
+    const result = await session.check(read('18000000'), () => {
+      current = next;
+      return request();
+    });
+    assert.deepEqual(result, { state, options: [] });
+  }
+  const mutable = invoice();
+  const result = await invoiceCheckout(() => mutable).check(read('0'), () => {
+    mutable.id = 'changed-in-place';
+    return request();
+  });
+  assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
+});
+
+test('an unavailable invoice at either read hides routes without authorizing another payment', async () => {
+  for (const failAt of [1, 2]) {
+    let count = 0;
+    const session = invoiceCheckout(async () => {
+      if (++count === failAt) throw Error('unavailable');
+      return invoice();
+    });
+    assert.deepEqual(await session.check(read('25000000'), request), { state: 'invoice-unknown', options: [] });
+    assert.equal(count, failAt);
+  }
+});
+
+test('only an open invoice exposes the existing untagged market choices', async () => {
+  let status = 'pending';
+  const session = invoiceCheckout(() => invoice(status));
+  assert.equal((await session.check(read('0'), request)).state, 'invoice-pending');
+  status = 'open';
+  const result = await session.check(read('18000000'), request);
+  assert.deepEqual(result, await checkout().check(read('18000000'), request));
+  assert.equal(result.options.length, 13);
+  assert.ok(!JSON.stringify(result).includes('local-order'));
+  status = 'settled';
+  assert.deepEqual(await session.check(read('0'), request), { state: 'invoice-settled', options: [] });
+});
+
+test('cancellation and newer checks release stalled invoice reads', async () => {
+  for (const stopAt of [1, 2]) {
+    const started = Promise.withResolvers();
+    const prior = Promise.withResolvers();
+    let calls = 0;
+    const session = invoiceCheckout(() => {
+      if (++calls === stopAt) {
+        started.resolve();
+        return prior.promise;
+      }
+      return invoice();
+    });
+    const check = session.check(read('0'), request);
+    await started.promise;
+    if (stopAt === 1) session.cancel();
+    else assert.equal((await session.check(read('25000000'), request)).state, 'covered');
+    assert.deepEqual(await Promise.race([check, new Promise(done => setImmediate(done, 'stalled'))]),
+      { state: 'superseded', options: [] });
+    prior.resolve(invoice());
+    await new Promise(done => setImmediate(done));
+    assert.equal(session.state, stopAt === 1 ? 'cancelled' : 'covered');
+  }
 });
