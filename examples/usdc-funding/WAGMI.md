@@ -36,11 +36,11 @@ Amounts and reserves are positive integer strings in atomic units. Use six decim
 - A [connection change](https://wagmi.sh/core/api/actions/watchConnection) removes the panel, including pending results. Call `panel?.destroy()` on unmount or whenever the order, payer, provider configuration, funding choice or estimate changes. Revalidate before mounting again.
 - A balance check does not guarantee spendability or output. Check the recipient, live minimum, fees and gas on Bitpont. After funding, verify settlement and balances again before requesting separate payment approval. Keep the original checkout available.
 
-## Offer the same market in MetaMask
+## Offer the same market in Trust Wallet or MetaMask
 
-Leave `mobileWallet` unset by default. If the shopper explicitly chooses MetaMask, set it to `'metamask'` when mounting the panel. Keep that choice local to the checkout. Do not infer consent from the connected wallet or an invoice field.
+Leave `mobileWallet` unset by default. When mounting the panel, use `mobileWallet: 'trust'` for a shopper who selects Trust Wallet or `mobileWallet: 'metamask'` for MetaMask. Keep that choice local to the checkout. Do not infer consent from the connected wallet or an invoice field.
 
-The direct Bitpont link stays available. A second [wallet browser link](ETHERS.md#offer-an-optional-wallet-browser) shares the same fixed market path with MetaMask. Both links expire together. Confirm the account and network again in the wallet app. On return, recheck balances before offering a separate payment approval.
+The direct Bitpont link stays available. A second [wallet browser link](ETHERS.md#offer-an-optional-wallet-browser) opens the same fixed market in the selected app. Trust Wallet also receives the source network. For example, an Arbitrum USDC to Base USDC bridge opens on Arbitrum. Both links expire together. Confirm the account and network again in the wallet app. On return, recheck balances before offering a separate payment approval.
 
 ## Preview an x402 v2 payment
 

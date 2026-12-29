@@ -37,6 +37,8 @@ export function reviewBaseGas(root, { uri, invoice, wallet, payer, estimate, arb
 
 ## Offer an optional wallet browser
 
+For a customer who explicitly chooses Trust Wallet, set `mobileWallet: 'trust'` in `mountEthersGas` or `mountUsdcReview`. The [Trust Wallet browser link](https://developer.trustwallet.com/developer/develop-for-trust/deeplinking) sends the encoded Bitpont market URL and the source [Wallet Core coin ID](https://github.com/trustwallet/wallet-core/blob/master/registry.json). It supports EVM funding between Base, Ethereum, Arbitrum, Optimism, Polygon and Avalanche where a market is available. The shopper must verify the connected account, network, recipient and fees in the app. A return to checkout requires a fresh balance check.
+
 Keep the direct Bitpont link available. Enable the second link only after the customer selects their wallet. The [MetaMask browser link](https://docs.metamask.com/metamask-connect/evm/guides/metamask-exclusive/use-deeplinks/) is available for EVM markets and shares the market path. The app may show a confirmation or a download page.
 
 For a [Solana Pay checkout](SOLANA-WALLET.md), pass the existing Wallet Standard reader to the panel. Keep its account-change listener and cleanup in place.
@@ -45,7 +47,7 @@ For a [Solana Pay checkout](SOLANA-WALLET.md), pass the existing Wallet Standard
 const panel = mountUsdcReview(root, order, read, { mobileWallet: 'phantom' });
 ```
 
-This enables [Phantom Browse](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) for the SOL to USDC swap on an HTTPS checkout. Phantom receives the market URL and the checkout origin. Leave the option off if the hostname itself identifies the customer. Neither wallet link includes a payer, payment amount, checkout path, invoice ID or private return URL.
+This enables [Phantom Browse](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) for the SOL to USDC swap on an HTTPS checkout. Phantom receives the market URL and the checkout origin. Leave the option off if the hostname itself identifies the customer. No wallet link includes a payer, payment amount, checkout path, invoice ID or private return URL.
 
 The wallet app may have a different account selected. Confirm the network, address, minimum received, gas and fees again on Bitpont. After funding, verify settlement and obtain a fresh estimate before requesting separate payment approval. Opening a link alone does not fund the wallet or pay the merchant.
 

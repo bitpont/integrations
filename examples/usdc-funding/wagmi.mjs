@@ -117,7 +117,7 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
 
   // The panel also destroys itself on Cancel, so all exits must detach the watcher.
   const panel = mountUsdcReview(root, request, read, {
-    mobileWallet: mobileWallet === 'metamask' ? mobileWallet : undefined,
+    mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
     onDestroy: () => unwatch()
   });
   const unwatch = watchConnection(config, { onChange: panel.destroy });
