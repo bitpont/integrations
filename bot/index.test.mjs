@@ -189,7 +189,7 @@ test('Ten attempts per rolling minute leave offline links available', async () =
 test('Discord provides valid choices, defers privately, disables mentions and skips unrelated commands', async () => {
   const choices = discordCommand.options[0].choices;
   assert.ok(choices.length <= 25);
-  assert.deepEqual(choices.map(c => c.value),routes.map(r => r.id));
+  assert.deepEqual(choices.map(c => c.value),routes.slice(0,25).map(r => r.id));
   assert.ok(choices.every(c => c.name.length <= 100 && c.value.length <= 100));
   const i = discord({market:bridge, amount:'100'});
   const plugin = createBitpontBot({transport:async (_,opts) => {
