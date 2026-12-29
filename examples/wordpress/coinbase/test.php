@@ -42,7 +42,7 @@ function check( $ok, $case ) {
 }
 require __DIR__ . '/bitpont-base-help.php';
 
-$cases = [ 'live', 'refresh', 'matching constants', 'other method', 'similar ID', 'other class', 'disabled',
+$cases = [ 'live', 'refresh', 'empty description', 'matching constants', 'other method', 'similar ID', 'other class', 'disabled',
     'sandbox', 'unknown mode', 'other template', 'other page', 'order endpoint', 'existing order',
     'subscription', 'renewal only', 'non-USD', 'missing cart', 'free cart', 'missing session', 'existing links', 'REST' ];
 foreach ( $cases as $case ) {
@@ -76,15 +76,21 @@ foreach ( $cases as $case ) {
     $name = 'other template' === $case ? 'checkout/payment.php' : 'checkout/payment-method.php';
     $id = 'other method' === $case ? 'stripe' : $gateway->id;
     $text = 'existing links' === $case ? 'https://www.bitpont.com/' : 'Keep this description';
+    if ( 'empty description' === $case ) { $text = ''; }
     invoke( 'woocommerce_before_template_part', $name, '', '', [ 'gateway' => $gateway ] );
     $result = invoke( 'woocommerce_gateway_description', $text, $id );
-    if ( in_array( $case, [ 'live', 'refresh', 'matching constants' ], true ) ) {
+    if ( in_array( $case, [ 'live', 'refresh', 'empty description', 'matching constants' ], true ) ) {
         check( str_starts_with( $result, $text ) && substr_count( $result, '<details' ) === 1, $case );
+        check( str_contains( $result, 'Bitpont may earn a fee' ) && str_contains( $result, 'does not pay this order' ), 'disclosure' );
+        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 5, 'fixed links' );
+        check( invoke( 'woocommerce_gateway_description', $text, $id ) === $result, 'repeat render' );
         preg_match_all( '#<a target="_blank" rel="noopener noreferrer" href="([^"]+)">#', $result, $urls );
         check( $urls[1] === [
             'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
             'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/fees/',
         ], $case );
         check( invoke( 'woocommerce_gateway_description', $result, $id ) === $result, 'duplicate' );
     } else {

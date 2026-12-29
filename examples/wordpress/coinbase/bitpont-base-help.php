@@ -46,13 +46,15 @@ function help_text( $description, $id ) {
     if ( GATEWAY !== $id || false !== stripos( (string) $description, 'bitpont.com/' ) ) {
         return $description;
     }
-    return $description . "\n\n" .
+    return ( '' === (string) $description ? '' : $description . "\n\n" ) .
         '<details class="bitpont-base-help"><summary>Need USDC on Base?</summary>' .
         '<p>If you plan to use your own Base wallet and need USDC, review a market on Bitpont. Skip this if you already have enough or prefer another payment option.</p>' .
         '<ul><li><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">Swap ETH on Base for USDC</a></li>' .
         '<li><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket">Bridge USDC from Ethereum</a></li>' .
-        '<li><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket">Bridge USDC from Solana</a></li></ul>' .
-        '<p>Links open a new tab. Check the destination wallet, minimum received, gas, fees and timing. Funding your wallet does not pay this order. Confirm receipt on Base, then return here to review and pay separately.</p></details>';
+        '<li><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket">Bridge USDC from Solana</a></li>' .
+        '<li><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket">Bridge Binance-Peg USDC from BNB Smart Chain</a></li></ul>' .
+        '<p>Links open in a new tab. Bitpont may earn a fee on eligible routes. Review <a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/fees/">fees</a>, gas, the receiving wallet, minimum received and timing.</p>' .
+        '<p>Funding your wallet does not pay this order. Confirm receipt on Base, then return here to review and pay separately.</p></details>';
 }
 
 function after_template( $name ) {
