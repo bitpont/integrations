@@ -73,3 +73,24 @@ test('offers one fixed market only for a verified shortfall and a funded source'
   snapshot.validUntil = Date.now();
   assert.equal(review().url, undefined);
 });
+
+test('keep a Binance-Peg input in 18 decimals and the Solana payment gap in 6', () => {
+  const order = solanaPayOrder(uri(), checkout());
+  const token = { network: 'eip155:56', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 };
+  const amount = '250000000000000000000';
+  const source = {
+    ...token, amount,
+    usdc: { ...token, accountId, units: amount },
+    gas: { network: token.network, accountId, asset: '0x' + '0'.repeat(40),
+      units: '1000000000000000', requiredUnits: '1000000000000000' }
+  };
+  const usdc = { accountId, network: sol.network, asset: mint, units: '18000000' };
+  const review = () => reviewUsdcSource(order, { usdc, source, validUntil: Date.now() + 15000 });
+  assert.equal(review().missingUnits, '7000001');
+  assert.equal(review().url, 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket');
+  source.usdc.units = '249999999999999999999';
+  assert.equal(review().url, undefined);
+  source.usdc.units = amount;
+  source.decimals = 6;
+  assert.equal(review().url, undefined);
+});
