@@ -14,13 +14,16 @@ const BUSY = 'Quote limit reached. Try again later.';
 const validUser = id => /^[1-9]\d{0,19}$/.test(String(id));
 const isEvmSwap = route => route.kind === 'swap' && route.from.chain.startsWith('evm:');
 
+// Discord limits autocomplete choices to 25. The companion free-text command accepts every
+// route ID, so adding a reviewed market never makes the rest of the catalogue unreachable.
+const DISCORD_CHOICE_LIMIT = 25;
 // Discord API chat input, STRING choices, exact decimal as STRING, INTEGER bps.
 export const discordCommand = {
   name: 'bitpont', type: 1,
   description: 'Review a Bitpont swap or bridge. Include an amount to request an estimate.',
   options: [
     { name: 'market', type: 3, description: 'Choose a pair and direction', required: true,
-      choices: routes.map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
+      choices: routes.slice(0, DISCORD_CHOICE_LIMIT).map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
     { name: 'amount', type: 3, description: 'Amount in source tokens, e.g. 0.1', min_length: 1, max_length: 97 },
     { name: 'bps', type: 4, description: 'Slippage in basis points, default 50 (0.50%)', min_value: 1, max_value: 300 }
   ]
