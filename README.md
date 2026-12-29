@@ -77,7 +77,9 @@ The integrations do not receive private keys, sign transactions or execute trade
 
 [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
-Upgrade the widget and relay together. Version 1.2.0 accepts Bitpont API 1.37.0 quotes, checks provider fee disclosures and keeps a market link available after a quote expires. Verify the ZIP against the [release checksum](#verify-a-release) and refresh cached scripts.
+Version 1.3.0 includes [Safe payout reviews](PARTNERS.md#safe-treasury) and [classic WooCommerce checkout help](examples/wordpress/coinbase/README.md) for USDC on Base. For a Solana USDC payment, see the [Wallet Standard example](examples/usdc-funding/SOLANA-WALLET.md). All three examples are optional. The Partner Kit is a source archive. Build the WordPress plugin separately for staging.
+
+Verify the ZIP against the [release checksum](#verify-a-release), upgrade the widget and relay together and clear cached scripts. Copy the full embed again from the bundled Studio to keep a direct market link visible if the widget script cannot load.
 
 **Moving from v1.1.3** · The example in `plugins/mcp.example.json` now connects to the hosted full catalogue. If a client loads that file directly, save its existing settings before upgrading. The [local adapter](plugins/README.md#local-adapter) remains available for workflows that use the six local tool names.
 
@@ -348,7 +350,7 @@ Run these commands after building. The tests use fixtures and loopback HTTP. The
 
 ## Verify a release
 
-Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/releases). Compare its SHA-256 with the value in the [verification workflow](.github/workflows/verify-release.yml) for that tag before extracting it. On Linux, run `sha256sum Bitpont-Partner-Kit-1.2.0.zip`. On macOS, use `shasum -a 256 Bitpont-Partner-Kit-1.2.0.zip`.
+Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/releases). Compare its SHA-256 with the value in the [verification workflow](.github/workflows/verify-release.yml) for that tag before extracting it. On Linux, run `sha256sum Bitpont-Partner-Kit-1.3.0.zip`. On macOS, use `shasum -a 256 Bitpont-Partner-Kit-1.3.0.zip`.
 
 For maintainers, build and test the ZIP twice from clean checkouts. Add the matching digest to the verification workflow and the upgrade notes to the changelog. When a version change reaches `main`, CI checks the digest and tests the archive before attaching it to a new GitHub release. The release job includes the checksum in the notes and triggers a second check of the published download. To repeat a check, run **Verify published Partner Kit** from the main branch and select the tag.
 
