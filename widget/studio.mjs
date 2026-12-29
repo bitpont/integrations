@@ -1,4 +1,5 @@
 import logo from './bitpont.png';
+import {ticketUrl} from './ticket.mjs';
 
 const find=id=>document.getElementById(id);
 const theme=find('theme'),mode=find('mode'),mount=find('mount');
@@ -11,6 +12,8 @@ const selected={
 let kind='swap';
 find('brand').src=logo;
 find('download').hidden=Boolean(samples)||location.protocol==='file:';
+if(find('download').hidden)find('install-script').textContent=
+  'Use the matching bitpont.js from the Partner Kit and host it at the root of your site.';
 
 // The preview emits an already resolved market ID. No second catalogue or price request.
 function validId(id){
@@ -43,7 +46,9 @@ function copyAction(button,source,canCopy=()=>true){
   });
   return reset;
 }
-const resetCode=copyAction(find('copy'),find('snippet'));
+const code=find('snippet'),copyCode=find('copy');
+let renderedCode='';
+const resetCode=copyAction(copyCode,code,checkSelection);
 const resetID=copyAction(find('copy-id'),find('market-id'));
 const link=find('direct-link'),copyLink=find('copy-link');
 // Use the resolved token pair only. A quote, form field or event cannot supply the URL.
@@ -57,23 +62,26 @@ function directLink(){
     [a.network,a.slug,b.network,b.slug];
   if(!parts.every(s=>typeof s==='string'&&/^(?:[a-zA-Z0-9._~:-]|%3A)+$/.test(s)&&s!=='.'&&s!=='..'))return '';
   const href='https://www.bitpont.com/'+kind+'/'+parts.join('/')+'/';
-  if(href!==r.url||widget.shadowRoot?.getElementById('open')?.getAttribute('href')!==href)return '';
-  return '<a href="'+href+'">'+(swap?'Swap':'Bridge')+' on Bitpont</a>';
+  if(href!==r.url||widget.shadowRoot?.getElementById('open')?.getAttribute('href')!==ticketUrl(r))return '';
+  const caution=[a,b].some(t=>t.flagged||!t.reviewed)?' · Verify token addresses':'';
+  return '<a href="'+ticketUrl(r)+'" target="_blank" rel="noopener noreferrer">'+(swap?'Swap':'Bridge')+' on Bitpont'+caution+'</a>';
 }
-function showLink(html){
-  resetLink();
-  copyLink.disabled=!html;
-  link.textContent=html||'Choose a market in the preview.';
-}
-const resetLink=copyAction(copyLink,link,()=>{
+function checkSelection(){
   const html=directLink();
-  if(html&&link.textContent===html)return true;
-  showLink(html);
+  if(html&&link.textContent===html&&renderedCode&&code.textContent===renderedCode)return true;
+  showLink('');
   return false;
-});
-function snippet(){
+}
+const resetLink=copyAction(copyLink,link,checkSelection);
+function showLink(html){
+  resetLink();resetCode();
+  copyLink.disabled=copyCode.disabled=!html;
+  link.textContent=html||'Choose a market in the preview.';
+  if(!html){
+    renderedCode='';code.textContent=link.textContent;
+    return;
+  }
   const tag='bitpont-'+kind,id=selected[kind];
-  const code=find('snippet');
   const colored=(type,text)=>{
     const span=document.createElement('span');
     span.className=type;span.textContent=text;code.append(span);
@@ -85,12 +93,13 @@ function snippet(){
     if(key==='quotes'&&value!=='relay')continue;
     code.append('\n  '+key+'=');colored('str','"'+value+'"');
   }
-  colored('tag','\n></'+tag+'>');
+  // Unupgraded elements display their children. The widget's shadow root hides this link.
+  colored('tag','\n>\n  '+html+'\n</'+tag+'>');
+  renderedCode=code.textContent;
   if(find('market-id').textContent!==id){
     find('market-id').textContent=id;
     resetID();
   }
-  resetCode();
 }
 function render(){
   showLink('');
@@ -107,7 +116,7 @@ function render(){
     const d=event.detail;
     if(widget!==mount.firstElementChild||d?.phase!=='market'||d.kind!==kind||!validId(d.market))return;
     if(d.market!==widget.route?.id)return;
-    selected[kind]=d.market;snippet();
+    selected[kind]=d.market;
     showLink(directLink());
   });
   find('relayStep').hidden=!live;
@@ -117,7 +126,6 @@ function render(){
   find('message').textContent=live&&samples?
     'Offline preview. Historical quotes are expired and may reflect earlier fees.':
     'Users review the '+kind+' and sign with their wallet on Bitpont.';
-  snippet();
   mount.replaceChildren(widget);
 }
 for(const button of tabs)button.addEventListener('click',()=>{
@@ -125,7 +133,7 @@ for(const button of tabs)button.addEventListener('click',()=>{
 });
 theme.addEventListener('change',()=>{
   mount.firstElementChild?.setAttribute('theme',theme.value);
-  snippet();
+  showLink(directLink());
 });
 mode.addEventListener('change',render);
 render();
