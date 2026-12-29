@@ -52,7 +52,7 @@
         <pre tabindex="0" aria-label="Direct link HTML"><code id="direct-link">Choose a market in the preview.</code></pre>
         <p class="link-note">Paste this HTML into your page. No script or relay needed.</p>
         <div class="line"><h2>Embed code</h2>
-          <button type="button" id="copy" aria-label="Copy embed code">
+          <button type="button" id="copy" aria-label="Copy embed code" disabled>
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
             <span aria-live="polite">Copy code</span>
           </button>
@@ -68,9 +68,9 @@
         <details>
           <summary>Install on your site</summary>
           <ol>
-            <li>Download <b>bitpont.js</b> and host it at the root of your site.</li>
+            <li id="install-script">Download <b>bitpont.js</b> and host it at the root of your site.</li>
             <li id="relayStep">From the Bitpont Partner Kit, mount the quote relay at <b>/bitpont/quote</b> on your domain.</li>
-            <li>Paste the embed code into your page. Load the script only once.</li>
+            <li>Paste the full embed code, including the link that appears if the script fails to load. Load the script only once.</li>
           </ol>
         </details>
       </div>
