@@ -448,5 +448,311 @@
       ]
     },
     "stamp": "2026-12-18 14:52 UTC"
+  },
+  "swap-optimism-eth-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 ETH"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.004 ETH"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "swap-optimism-usdc-eth": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "ETH",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "ETH",
+          "rate": "0.40%",
+          "fee": "0.004 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "swap-polygon-pol-usdc": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 POL"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.004 POL"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "swap-polygon-usdc-pol": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "POL",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "POL",
+          "rate": "0.40%",
+          "fee": "0.004 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "swap-avalanche-avax-usdc": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "1",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "USDC",
+          "rate": "0%",
+          "fee": "0 AVAX"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.004 AVAX"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "swap-avalanche-usdc-avax": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "LI.FI",
+          "output": "1",
+          "minimum": "0.99",
+          "symbol": "AVAX",
+          "rate": "0%",
+          "fee": "0 USDC"
+        },
+        {
+          "name": "KyberSwap",
+          "output": "0.99",
+          "minimum": "0.98",
+          "symbol": "AVAX",
+          "rate": "0.40%",
+          "fee": "0.004 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-base-usdc-optimism-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-optimism-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-base-usdc-polygon-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-polygon-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-base-usdc-avalanche-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
+  },
+  "bridge-avalanche-usdc-base-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-29 23:00 UTC"
   }
 }
