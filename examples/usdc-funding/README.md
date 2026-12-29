@@ -18,6 +18,8 @@ If the balance is unknown, refresh it first. If the USDC is already there, skip 
 
 For a balance-aware interface on seven mainnets, use the [funding panel](#add-the-funding-panel), [fund a Solana Pay transfer](#fund-a-solana-pay-transfer) or [check an x402 shortfall](#check-an-x402-shortfall).
 
+Using Wagmi Core and viem? [Check the connected payer and selected source at a fixed block per network](WAGMI.md).
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Simulate a Base checkout
@@ -127,6 +129,8 @@ node x402-preview.mjs
 ```
 
 The example uses a synthetic [x402 v2 request](https://github.com/x402-foundation/x402/blob/main/specs/x402-specification-v2.md) and a client with no signer or transport. Its preview hook always aborts before payment creation. The assertions check the shortfall and confirm that the payment handler never ran.
+
+Use the [Wagmi balance check](WAGMI.md#preview-an-x402-v2-payment) to review one selected funding source against the original offer and a verified invoice.
 
 In your app, use the original `onBeforePaymentCreation` context. Supply a fresh spendable balance for the payer as `{network, asset, units}`, with units as an unsigned decimal string. One USDC is `"1000000"`. Keep your existing request validation, recipient review, spending limits and user approval.
 

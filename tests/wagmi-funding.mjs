@@ -1,0 +1,287 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createConfig, connect, custom, disconnect, mock } from '@wagmi/core';
+import { base, arbitrum } from 'viem/chains';
+import { JSDOM } from 'jsdom';
+import { erc20PaymentOrder } from './erc20-request.mjs';
+import { x402Client } from '@x402/core/client';
+import { mountWagmiFunding, wagmiX402Order } from './wagmi.mjs';
+
+const payer = '0x' + '1'.repeat(40);
+const recipient = '0x' + '2'.repeat(40);
+const asset = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const arbAsset = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+const hex = n => '0x' + n.toString(16);
+const input = { chainId: 42161, token: 'USDC', amount: '10000000', gasReserve: '1100000000000000' };
+const local = { ...input, chainId: 8453, token: 'native', amount: '10000000000000000' };
+
+async function fixture(t, options = {}) {
+  const calls = [];
+  const rpc = (chain, tokenAddress, block, tokens) => custom({
+    async request({ method, params }) {
+      calls.push([chain.id, method]);
+      if (method === 'eth_chainId') return hex(options.wrong === chain.id ? 1 : chain.id);
+      if (method === 'eth_getBlockByNumber') {
+        assert.deepEqual(params, ['latest', false]);
+        const age = options.blockAge?.[chain.id];
+        return { number: block, timestamp: age === null ? undefined : hex(Math.floor((Date.now() - (age ?? 0)) / 1000)) };
+      }
+      if (method === 'eth_getBalance') {
+        assert.deepEqual(params, [payer, block]);
+        return hex(options.gas ?? 20000000000000000n);
+      }
+      if (method === 'eth_call') {
+        const [tx, tag] = params;
+        assert.equal(tag, block);
+        assert.equal(tx.to.toLowerCase(), tokenAddress);
+        assert.equal(tx.data, '0x70a08231' + payer.slice(2).padStart(64, '0'));
+        await options.onCall?.();
+        if (options.empty) return '0x';
+        return '0x' + tokens.toString(16).padStart(64, '0');
+      }
+      throw new Error('Unexpected RPC ' + method);
+    }
+  }, { retryCount: 0 });
+
+  const config = createConfig({
+    chains: [base, arbitrum], connectors: [mock({ accounts: [payer] })],
+    storage: null, multiInjectedProviderDiscovery: false, batch: { multicall: false },
+    transports: {
+      [base.id]: rpc(base, asset, '0x11', options.paid ?? 18000000n),
+      [arbitrum.id]: rpc(arbitrum, arbAsset, '0x22', options.funds ?? 10000000n)
+    }
+  });
+  await connect(config, { connector: config.connectors[0], chainId: base.id });
+  const expiresAt = Date.now() + 60000;
+  const invoice = { network: 'eip155:8453', asset, recipient, amount: '25000000', accountId: 'private', expiresAt };
+  const uri = 'ethereum:' + asset + '@8453/transfer?address=' + recipient + '&uint256=25000000';
+  const order = erc20PaymentOrder(uri, invoice);
+  const { window } = new JSDOM('<main></main>');
+  const root = window.document.querySelector('main');
+  const source = { expiresAt, ...input, ...options.source };
+  const panel = mountWagmiFunding(root, { config, payer, order, source, ...options.override });
+  t.after(() => {
+    panel?.destroy();
+    window.close();
+  });
+  const click = () => root.querySelector('button').click();
+  async function check() {
+    click();
+    for (let i = 0; i < 100 && root.textContent.includes('Checking'); i++) await sleep(5);
+    assert.ok(!root.textContent.includes('Checking'), 'balance request did not settle');
+    return root.querySelector('a')?.href;
+  }
+  return { calls, config, root, check, click, panel };
+}
+
+test('reads only after a click and pins one block per network', async t => {
+  const { calls, root, check, config } = await fixture(t);
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.deepEqual(calls, [
+    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'],
+    [42161, 'eth_chainId'], [42161, 'eth_getBlockByNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call']
+  ]);
+  await disconnect(config);
+  assert.equal(root.childElementCount, 0);
+});
+
+test('Cancel releases the Wagmi subscription exactly once, even before a balance read', async t => {
+  const { config, root, panel } = await fixture(t);
+  panel.destroy();
+  const subscribe = config.subscribe;
+  let active = 0;
+  let stops = 0;
+  const tracked = Object.create(config, {
+    subscribe: { value(...args) {
+      const stop = subscribe(...args);
+      active++;
+      return () => { active--; stops++; stop(); };
+    } }
+  });
+  const expiresAt = Date.now() + 60000;
+  const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
+  const review = mountWagmiFunding(root, { config: tracked, payer, order, source: { ...input, expiresAt } });
+  assert.equal(active, 1);
+  root.querySelectorAll('button')[1].click();
+  assert.equal(root.childElementCount, 0);
+  assert.equal(active, 0);
+  review.destroy();
+  await disconnect(config);
+  assert.equal(stops, 1);
+});
+
+test('reuses the destination block for a swap and reserves native gas', async t => {
+  const ok = await fixture(t, { source: local });
+  assert.equal(await ok.check(), 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+  assert.deepEqual(ok.calls.map(c => c[1]), ['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance']);
+  const low = await fixture(t, { source: local, gas: BigInt(local.amount) + BigInt(local.gasReserve) - 1n });
+  assert.equal(await low.check(), undefined);
+  assert.match(low.root.textContent, /Check the funding amount/);
+});
+
+test('skips all source reads when the payment balance is sufficient', async t => {
+  const { calls, root, check } = await fixture(t, { paid: 25000000n });
+  assert.equal(await check(), undefined);
+  assert.match(root.textContent, /covers this amount/);
+  assert.ok(calls.every(([id]) => id === 8453));
+});
+
+test('withholds the market for insufficient bridge input or source gas', async t => {
+  for (const options of [{ funds: 9999999n }, { gas: BigInt(input.gasReserve) - 1n }]) {
+    const { check, root } = await fixture(t, options);
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Check the funding amount/);
+  }
+});
+
+test('rejects stale terms, unsupported sources and another payer before any RPC', async t => {
+  for (const options of [
+    { override: { payer: recipient } }, { source: { chainId: 1 } }, { source: { chainId: 8453 } },
+    { source: { token: 'USDC.e' } }, { source: { amount: '0' } }, { source: { expiresAt: Date.now() - 1 } }
+  ]) {
+    const { panel, calls } = await fixture(t, options);
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('wrong RPC networks and empty contract results are unknown balances', async t => {
+  for (const options of [{ wrong: 8453 }, { wrong: 42161 }, { empty: true }]) {
+    const { check, root } = await fixture(t, options);
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Could not verify/);
+  }
+});
+
+test('rejects stale, future and missing block times before reading balances on that chain', async t => {
+  for (const [chainId, age] of [[8453, 31000], [42161, 31000], [8453, -6100], [8453, null]]) {
+    const { check, root, calls } = await fixture(t, { blockAge: { [chainId]: age } });
+    assert.equal(await check(), undefined);
+    assert.match(root.textContent, /Could not verify/);
+    assert.deepEqual(calls.filter(([id]) => id === chainId).map(([, method]) => method),
+      ['eth_chainId', 'eth_getBlockByNumber']);
+  }
+});
+
+test('rejects a balance that arrives after its block deadline', async t => {
+  let now = Math.floor(Date.now() / 1000) * 1000;
+  t.mock.method(Date, 'now', () => now);
+  const { check, root, calls } = await fixture(t, {
+    blockAge: { 8453: 29000 },
+    onCall() { now += 1000; }
+  });
+  assert.equal(await check(), undefined);
+  assert.match(root.textContent, /Could not verify/);
+  assert.ok(calls.every(([id]) => id === 8453));
+});
+
+test('withholds a market when the source block expires before link activation', async t => {
+  let now = Math.floor(Date.now() / 1000) * 1000;
+  t.mock.method(Date, 'now', () => now);
+  const { check, root } = await fixture(t, { blockAge: { 42161: 29000 } });
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  const link = root.querySelector('a');
+  now += 1000;
+  const event = new link.ownerDocument.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
+  assert.equal(link.dispatchEvent(event), false);
+  assert.equal(root.querySelector('a'), null);
+  assert.match(root.textContent, /expired/);
+});
+
+test('disconnect during a pending balance check suppresses late results and source reads', async t => {
+  const start = Promise.withResolvers();
+  const result = Promise.withResolvers();
+  const { click, root, config, calls } = await fixture(t, {
+    onCall() { start.resolve(); return result.promise; }
+  });
+  click();
+  await start.promise;
+  await disconnect(config);
+  result.resolve();
+  await sleep(0);
+  assert.equal(root.childElementCount, 0);
+  assert.ok(calls.every(([id]) => id === 8453));
+});
+
+function challenge() {
+  const network = 'eip155:8453';
+  const amount = '250000';
+  const resourceUrl = 'https://example.invalid/report';
+  const invoice = { network, asset, amount, recipient, resourceUrl, accountId: 'private', expiresAt: Date.now() + 60000 };
+  const selectedRequirements = {
+    scheme: 'exact', network, asset, amount, payTo: recipient,
+    maxTimeoutSeconds: 60, extra: { name: 'USD Coin', version: '2' }
+  };
+  const paymentRequired = {
+    x402Version: 2, resource: { url: resourceUrl, description: 'Report', mimeType: 'text/plain' },
+    accepts: [selectedRequirements]
+  };
+  return { invoice, context: { selectedRequirements, paymentRequired } };
+}
+
+function registerPreview(client, invoice, onAttempt) {
+  client.register(invoice.network, {
+    scheme: 'exact',
+    findDefaultAsset(id, chain) {
+      if (chain === invoice.network && id === asset) return { asset, decimals: 6, symbol: 'USDC' };
+    },
+    async createPaymentPayload() { onAttempt(); throw new Error('Unexpected payment'); }
+  });
+}
+
+test('x402 client spend limits take precedence over a funding preview', async () => {
+  const { invoice, context } = challenge();
+  const client = new x402Client();
+  let called = false;
+  registerPreview(client, invoice, () => { called = true; });
+  client.onBeforePaymentCreation(async () => {
+    called = true;
+    return { abort: true, reason: 'Unexpected preview' };
+  });
+  context.selectedRequirements.amount = '25000000';
+  await assert.rejects(client.createPaymentPayload(context.paymentRequired), /spendControls\.maxAmountPerPayment/);
+  assert.equal(called, false);
+});
+
+test('x402 preview checks the selected invoice before a Wagmi read and never creates a payment', async t => {
+  const { invoice, context } = challenge();
+  const client = new x402Client();
+  let order, attempted = false;
+  registerPreview(client, invoice, () => { attempted = true; });
+  client.onBeforePaymentCreation(async selected => {
+    order = wagmiX402Order(selected, invoice);
+    return { abort: true, reason: 'Funding preview only' };
+  });
+  await assert.rejects(client.createPaymentPayload(context.paymentRequired), /Funding preview only/);
+  assert.equal(attempted, false);
+  assert.deepEqual(order, {
+    network: invoice.network, asset, amount: invoice.amount, accountId: 'private', expiresAt: invoice.expiresAt
+  });
+  const { check, root, calls } = await fixture(t, { paid: 100000n, override: { order } });
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.textContent, /0\.15 USDC needed/);
+  assert.equal(attempted, false);
+});
+
+test('rejects detached x402 offers, altered terms and unrelated resources', () => {
+  const { invoice, context } = challenge();
+  const copy = { ...context.selectedRequirements };
+  assert.equal(wagmiX402Order({ ...context, selectedRequirements: copy }, invoice), undefined);
+  for (const change of [
+    { amount: '1' }, { recipient: payer }, { resourceUrl: 'https://example.invalid/another' },
+    { network: 'eip155:42161', asset: arbAsset }, { expiresAt: Date.now() - 1 }
+  ]) assert.equal(wagmiX402Order(context, { ...invoice, ...change }), undefined);
+  for (const change of [{ scheme: 'upto' }, { maxTimeoutSeconds: 0 }, { payTo: null }, { asset: 'USDC' }]) {
+    const data = challenge();
+    Object.assign(data.context.selectedRequirements, change);
+    assert.equal(wagmiX402Order(data.context, invoice), undefined);
+  }
+  for (const url of ['http://example.invalid/', 'https://user@example.invalid/', 'not a URL']) {
+    context.paymentRequired.resource.url = url;
+    assert.equal(wagmiX402Order(context, { ...invoice, resourceUrl: url }), undefined);
+  }
+});
