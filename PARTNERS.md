@@ -26,6 +26,28 @@ If upgrading from 1.1.1, replace the widget and relay together. Restart any adap
 
 The [Bitpont public integration license](LICENSE) covers the widget SDK, example quote relay, integration examples and API documentation in this kit. You can adapt them for commercial integrations with the Bitpont API. Keep the notice with substantial copies and identify material modifications. The license excludes the proprietary backend and white-label copies of Bitpont. API access terms and third-party rights still apply.
 
+## Review a Base USDC shortfall
+
+These examples are optional. Both keep amounts, addresses and order details out of market links. Bitpont may earn [fees](https://www.bitpont.com/fees/). Check the destination account, gas and minimum received before choosing a route. Confirm the Base credit before approving a payout or paying an order separately.
+
+### Safe treasury
+
+From the extracted kit root, run `node --test tests/safe-payouts.test.mjs` with Node.js 24. The [synthetic batch](tests/safe-payouts.test.mjs) needs 25 USDC. With 18 USDC available after reservations, the gap is 7 USDC.
+
+Keep [safe-payouts.mjs](examples/usdc-funding/safe-payouts.mjs) beside [funding.mjs](examples/usdc-funding/funding.mjs). For offline planning, call `reviewPayouts(batch, { safeAddress, balanceUnits, source })` with a Safe Transaction Builder export, an independently verified Safe address and the available balance in millionths of USDC as a decimal string. Choose `base-eth`, `ethereum-usdc` or `solana-usdc` to see one link when there is a shortfall. Omit the source to calculate the gap only.
+
+Recheck balances, beneficiaries and pending payments before acting. A swap credits the connected wallet, which may differ from the Safe. See the [Safe Apps integration guide](https://github.com/bitpont/integrations/blob/main/examples/usdc-funding/README.md#check-a-safe-payout-batch-on-base) for trusted hosts, balance expiry and unsupported batches.
+
+### WooCommerce classic checkout
+
+For USD stores using CoderPress Coinbase Business Gateway 2.0.0, follow the [staging instructions](examples/wordpress/coinbase/README.md). With PHP 8.2 or newer and the ZIP extension, run this from the extracted kit root in a writable directory.
+
+```sh
+php examples/wordpress/coinbase/package.php bitpont-base-help.zip
+```
+
+The command tests the checkout and creates a plugin containing only the add-on and license. Upload only `bitpont-base-help.zip` to your staging store. The optional links leave order confirmation with the gateway. Checkout Blocks are unsupported.
+
 ## Preview Widget Studio
 
 Extract the entire kit. From its root, start the local preview with Node.js 24. The prebuilt widgets and relay need no npm installation or API key.
@@ -130,7 +152,7 @@ Keep the adjacent `core/` folder and its catalogue data with each local adapter.
 Run from the extracted kit root with Node.js 24 and Python 3.9 or later.
 
 ```sh
-node --test core/*.test.mjs bot/*.test.mjs relay/*.test.mjs plugins/*.test.mjs
+node --test core/*.test.mjs bot/*.test.mjs relay/*.test.mjs plugins/*.test.mjs tests/*.test.mjs
 python3 -B -m unittest trading.test_trading
 ```
 
