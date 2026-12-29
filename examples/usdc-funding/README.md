@@ -262,7 +262,7 @@ Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Play
 
 ## Verify one source for a USDC shortfall
 
-Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network.
+Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
 
 ```js
 import { mountUsdcReview } from './source-panel.mjs';

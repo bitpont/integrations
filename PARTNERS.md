@@ -48,6 +48,12 @@ php examples/wordpress/coinbase/package.php bitpont-base-help.zip
 
 The command tests the checkout and creates a plugin containing only the add-on and license. Upload only `bitpont-base-help.zip` to your staging store. The optional links leave order confirmation with the gateway. Checkout Blocks are unsupported.
 
+## Review a Solana Pay shortfall
+
+Run `node --test tests/solana-pay.test.mjs` from the extracted kit root with Node.js 24. The offline checks cover a SOL swap, a Polygon USDC bridge and an 18-decimal Binance-Peg USDC bridge to native Solana USDC.
+
+Use the [Wallet Standard example](examples/usdc-funding/SOLANA-WALLET.md) to check the payer's associated token account and SOL reserve. Show a single market only after verifying the shortfall and selected funding source. Bitpont can earn fees. Recheck the balance and invoice before starting a separate payment.
+
 ## Preview Widget Studio
 
 Extract the entire kit. From its root, start the local preview with Node.js 24. The prebuilt widgets and relay need no npm installation or API key.

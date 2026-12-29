@@ -11,12 +11,20 @@ export const markets = Object.freeze([
   ['Optimism', 'eip155:10', 'ETH', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
 ].map(([name, network, native, asset]) => Object.freeze({name, network, native, asset})));
 
-function identify(token) {
-  if (typeof token?.asset !== 'string') return;
-  return markets.find(m => m.network === token.network && (m.native === 'SOL'
-    ? token.asset === m.asset
-    : /^0x[0-9a-fA-F]{40}$/.test(token.asset) && token.asset.toLowerCase() === m.asset));
+function matchesToken(token, market) {
+  return typeof token?.asset === 'string' && token.network === market.network &&
+    (market.native === 'SOL' ? token.asset === market.asset
+      : /^0x[0-9a-fA-F]{40}$/.test(token.asset) && token.asset.toLowerCase() === market.asset);
 }
+
+function identify(token) {
+  return markets.find(m => matchesToken(token, m));
+}
+
+// Source only. Binance-Peg USDC is not a native USDC payment asset.
+const binancePeg = Object.freeze({
+  network: 'eip155:56', native: 'BNB', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'
+});
 
 // Use only reviewed constants in URLs, never a path, redirect or payee from a request.
 export function fundingOptions(token, settings) {
@@ -180,7 +188,7 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   if (!fee || available === undefined || available < fee) return false;
   if (source.asset === native.asset) return available >= input + fee;
   const balance = source.usdc;
-  if (identify(source) !== from || identify(balance) !== from || balance.accountId !== accountId) return false;
+  if (!matchesToken(source, from) || !matchesToken(balance, from) || balance.accountId !== accountId) return false;
   const tokens = units(balance.units, from);
   return tokens !== undefined && tokens >= input;
 }
@@ -206,8 +214,17 @@ export function reviewUsdcSource(order, snapshot) {
   if (available === undefined) return { state: 'unknown' };
   if (available >= amount) return { state: 'covered', validUntil };
 
-  const from = markets.find(m => m.network === source?.network);
   const blocked = { state: 'check-source', validUntil };
+  if (to.native === 'SOL' && source?.network === binancePeg.network) {
+    if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
+        !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
+    return {
+      state: 'shortfall', validUntil, missingUnits: String(amount - available),
+      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Solana',
+      url: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+    };
+  }
+  const from = markets.find(m => m.network === source?.network);
   if (!from) return blocked;
   const inputSymbol = source.asset === gasAsset(from).asset ? from.native : 'USDC';
   const option = fundingOptions(to, { nativeBridges: true }).find(
