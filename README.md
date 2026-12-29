@@ -44,6 +44,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | thirdweb wallets and EIP-681 | [Check a USDC payment request and selected source balances](examples/usdc-funding/THIRDWEB.md) |
 | Solana Pay | [Check a mainnet USDC shortfall before payment](examples/usdc-funding/README.md#fund-a-solana-pay-transfer) |
 | WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
+| WooCommerce classic checkout | [Optional Base USDC links for the CoderPress Coinbase Business gateway](examples/wordpress/coinbase/README.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
