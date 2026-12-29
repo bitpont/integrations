@@ -66,10 +66,15 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
     async function atBlock(id, market) {
       check();
       const client = getPublicClient(config, { chainId: id });
-      if (client?.chain?.id !== id || await client.getChainId() !== id) {
-        throw new Error('Incorrect RPC network');
+      // The public RPC can change networks without a wallet connection event.
+      async function verifyChain() {
+        check();
+        if (client?.chain?.id !== id || await client.getChainId() !== id) {
+          throw new Error('Incorrect RPC network');
+        }
+        check();
       }
-      check();
+      await verifyChain();
       const { number: blockNumber, timestamp } = await client.getBlock({ blockTag: 'latest' });
       const blockTime = typeof timestamp === 'bigint' ? Number(timestamp * 1000n) : NaN;
       if (typeof blockNumber !== 'bigint' || blockNumber <= 0n ||
@@ -78,7 +83,7 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
       }
       validUntil = Math.min(validUntil, blockTime + maxBlockAgeMs);
       check();
-      return async asset => {
+      async function balance(asset) {
         check();
         const value = asset === native
           ? await client.getBalance({ address: payer, blockNumber })
@@ -90,20 +95,23 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
           throw new Error('Unexpected balance');
         }
         return { accountId, network: market.network, asset, units: String(value) };
-      };
+      }
+      return { balance, verifyChain };
     }
 
     const destination = await atBlock(targetId, to);
-    const usdc = await destination(to.asset);
-    if (BigInt(usdc.units) >= terms.amount) return { validUntil, usdc };
-    const balance = from === to ? destination : await atBlock(chainId, from);
-    const gas = await balance(native);
+    const usdc = await destination.balance(to.asset);
+    const covered = BigInt(usdc.units) >= terms.amount;
+    if (covered || from !== to) await destination.verifyChain();
+    if (covered) return { validUntil, usdc };
+    const sourceBlock = from === to ? destination : await atBlock(chainId, from);
+    const gas = await sourceBlock.balance(native);
     const input = {
       network: from.network, amount, asset: token === 'native' ? native : from.asset,
       gas: { ...gas, requiredUnits: gasReserve }
     };
-    if (token === 'USDC') input.usdc = await balance(from.asset);
-    check();
+    if (token === 'USDC') input.usdc = await sourceBlock.balance(from.asset);
+    await sourceBlock.verifyChain();
     return { validUntil, usdc, source: input };
   }
 
