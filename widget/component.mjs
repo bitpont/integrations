@@ -5,6 +5,7 @@ import {acceptsWallet,needsWallet,quoteInput,quoteMarket,checkMarketView} from '
 import logo from './bitpont.png';
 import css from './widget.css';
 import {icon} from './marks.mjs';
+import {ticketUrl} from './ticket.mjs';
 
 const origin='https://www.bitpont.com';
 const titles={swap:'Swap',bridge:'Bridge'};
@@ -115,7 +116,7 @@ export class BitpontWidget extends HTMLElement {
   }
   render(r,initial=false){
     const f=this.find,old=this.route;this.route=r;
-    f('open').href=r.url;
+    f('open').href=ticketUrl(r);
     f('ids').replaceChildren();
     for(const side of ['from','to']){
       const a=r[side],pill=f(side);
