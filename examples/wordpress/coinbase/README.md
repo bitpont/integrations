@@ -1,0 +1,21 @@
+# Optional USDC help at WooCommerce checkout
+
+For merchants already using [CoderPress Coinbase Business Gateway for WooCommerce 2.0.0](https://wordpress.org/plugins/commerce-coinbase-for-woocommerce/) with USD prices and the classic checkout. That community gateway requests USDC on Base. This independent Bitpont example has no endorsement from CoderPress, Coinbase or WooCommerce. Review your gateway separately.
+
+When shoppers select the gateway, they can expand **Need USDC on Base?** before placing an order. They can review an ETH swap on Base or a USDC bridge from Ethereum or Solana. They can also skip this step. The hosted payment screen determines which payment options are actually available.
+
+## Install on a staging store
+
+1. Confirm that your merchant has approved the links, the gateway works as configured, and the checkout uses the classic shortcode. Use PHP 8.2 or newer.
+2. Place only [bitpont-base-help.php](bitpont-base-help.php) inside a new `wp-content/plugins/bitpont-base-help/` folder. Keep the [license](../../../LICENSE) with your copy. Activate **Bitpont Base USDC help for classic checkout** under Plugins. No API credentials or payment settings are needed by the add-on.
+3. Preview a normal paid cart. With the gateway in sandbox mode, the help stays hidden. Use the offline test below to exercise live-mode rendering without switching a real store to production. Verify your theme, mobile layout and updated checkout fragments before enabling the add-on for customers. Deactivate the add-on to remove the links.
+
+The panel uses the [classic payment template](https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/templates/checkout/payment-method.php) and does not support Checkout Blocks. A different gateway version, sandbox mode, a non-USD cart, an order awaiting payment or a WooCommerce endpoint hides the panel. Recheck the gateway's currency, network and sandbox behavior before extending support to other versions.
+
+## Payment stays with the merchant
+
+Each link opens a fixed market in a new tab without referrer, order data, customer identifiers or amount. The add-on makes no API requests, reads no credentials and never connects a wallet or changes an order. It cannot determine a shopper's balance. Review minimum received, destination, [fees](https://www.bitpont.com/fees/), gas and timing. Fund only your own wallet. Confirm the USDC arrived, return to the store, recheck the total and pay separately. Keep the gateway's [server-side payment confirmation](https://docs.cdp.coinbase.com/coinbase-business/checkout-apis/overview) in place.
+
+## Offline check
+
+Run `php test.php` in this folder. It exercises 20 simulated gateway and checkout cases and verifies the three fixed destinations, no duplicate offer and removal of the temporary filter. It does not process a payment.
