@@ -1,0 +1,117 @@
+// Use the exact entry chosen in an existing mipd wallet picker. Never inspect
+// window.ethereum, select by a wallet's self-reported name, or request access.
+import { markets, parseFundingOrder } from './funding.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
+
+const base = markets.find(m => m.network === 'eip155:8453');
+const ethereum = markets.find(m => m.network === 'eip155:1');
+const native = '0x' + '0'.repeat(40);
+const events = ['accountsChanged', 'chainChanged', 'disconnect'];
+const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < 2n ** 256n;
+
+function quantity(value) {
+  if (typeof value !== 'string' || !/^0x(0|[1-9a-f][0-9a-f]{0,63})$/i.test(value)) {
+    throw new Error('Invalid RPC quantity');
+  }
+  return BigInt(value);
+}
+
+export function mountMipdFunding(root, { store, selected, payer, order, source, baseRpc }) {
+  const request = { ...order };
+  const terms = parseFundingOrder(request, 'usdc');
+  const { kind, amount, reserveWei, expiresAt } = source ?? {};
+  const bridge = kind === 'ethereum-usdc';
+  const wallet = selected?.provider;
+  const destination = bridge ? baseRpc : wallet;
+  if (terms?.to !== base || (kind !== 'base-eth' && !bridge) ||
+      typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
+      !positive(amount) || !positive(reserveWei) || !Number.isSafeInteger(expiresAt) ||
+      typeof store?.getProviders !== 'function' || typeof store.subscribe !== 'function' ||
+      !store.getProviders().includes(selected) || typeof wallet?.request !== 'function' ||
+      typeof wallet.on !== 'function' || typeof wallet.removeListener !== 'function' ||
+      typeof destination?.request !== 'function' || (bridge && destination === wallet)) return;
+
+  const deadline = Math.min(request.expiresAt, expiresAt);
+  if (deadline <= Date.now()) return;
+  request.expiresAt = deadline;
+  const owner = payer.toLowerCase();
+  const from = bridge ? ethereum : base;
+  const { accountId } = terms;
+
+  async function read(signal) {
+    let validUntil = Math.min(deadline, Date.now() + 15000);
+    function check() {
+      if (signal.aborted || Date.now() >= validUntil || !store.getProviders().includes(selected) ||
+          selected.provider !== wallet) throw new Error('Refresh the wallet selection');
+    }
+    async function rpc(provider, method, params = []) {
+      check();
+      const result = await provider.request({ method, params });
+      check();
+      return result;
+    }
+    async function verify() {
+      const accounts = await rpc(wallet, 'eth_accounts');
+      if (!Array.isArray(accounts) || typeof accounts[0] !== 'string' || accounts[0].toLowerCase() !== owner ||
+          await rpc(wallet, 'eth_chainId') !== (bridge ? '0x1' : '0x2105') ||
+          (bridge && await rpc(destination, 'eth_chainId') !== '0x2105')) {
+        throw new Error('Check the payer and networks');
+      }
+    }
+    async function block(provider) {
+      const head = await rpc(provider, 'eth_getBlockByNumber', ['latest', false]);
+      const time = Number(quantity(head.timestamp)) * 1000;
+      if (!quantity(head.number) || !Number.isSafeInteger(time) || time > Date.now() + 5000) {
+        throw new Error('Invalid block');
+      }
+      validUntil = Math.min(validUntil, time + 30000);
+      check();
+      return head.number;
+    }
+    async function usdc(provider, market, height) {
+      const data = '0x70a08231' + owner.slice(2).padStart(64, '0'); // balanceOf(address)
+      const value = await rpc(provider, 'eth_call', [{ to: market.asset, data }, height]);
+      if (typeof value !== 'string' || !/^0x[0-9a-f]{64}$/i.test(value)) throw new Error('Invalid USDC result');
+      return { accountId, network: market.network, asset: market.asset, units: String(BigInt(value)) };
+    }
+
+    await verify();
+    const height = await block(destination);
+    const snapshot = { usdc: await usdc(destination, base, height) };
+    if (BigInt(snapshot.usdc.units) < terms.amount) {
+      const tag = bridge ? await block(wallet) : height;
+      const wei = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
+      snapshot.source = {
+        network: from.network, asset: bridge ? from.asset : native, amount,
+        gas: { accountId, network: from.network, asset: native, units: String(wei), requiredUnits: reserveWei }
+      };
+      if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
+    }
+    await verify();
+    return { ...snapshot, validUntil };
+  }
+
+  let unsubscribe;
+  const attached = [];
+  const panel = mountUsdcReview(root, request, read, {
+    onDestroy() {
+      unsubscribe?.();
+      for (const event of attached) {
+        try { wallet.removeListener(event, panel.destroy); } catch { /* Continue cleanup. */ }
+      }
+    }
+  });
+  try {
+    unsubscribe = store.subscribe(entries => {
+      if (!entries.includes(selected) || selected.provider !== wallet) panel.destroy();
+    });
+    for (const event of events) {
+      attached.push(event);
+      wallet.on(event, panel.destroy);
+    }
+  } catch {
+    panel.destroy();
+    return;
+  }
+  return panel;
+}

@@ -20,6 +20,8 @@ For a balance-aware interface on seven mainnets, use the [funding panel](#add-th
 
 Using Wagmi Core and viem? [Check the connected payer and selected source at a fixed block per network](WAGMI.md).
 
+For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or an Ethereum USDC bridge.
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Check a Safe payout batch on Base
