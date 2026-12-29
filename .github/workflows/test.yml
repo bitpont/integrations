@@ -21,6 +21,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - name: Render the Shopify cart section with synthetic carts
+        working-directory: tests/shopify
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test cart.test.mjs
       - name: Check ethers gas and mobile wallet links with simulated RPC
         run: bash tests/ethers-gas.sh
       - name: Check the Vue funding review in an isolated project
