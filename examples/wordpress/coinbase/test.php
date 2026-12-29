@@ -26,6 +26,7 @@ function is_checkout() { return $GLOBALS['checkout']; }
 function is_wc_endpoint_url() { return $GLOBALS['endpoint']; }
 function get_woocommerce_currency() { return $GLOBALS['currency']; }
 function WC() { return $GLOBALS['shop']; }
+function wcs_cart_contains_renewal() { return 'renewal only' === $GLOBALS['case']; }
 class WC_Subscriptions_Cart {
     public static function cart_contains_subscription() { return $GLOBALS['recurring']; }
 }
@@ -43,7 +44,7 @@ require __DIR__ . '/bitpont-base-help.php';
 
 $cases = [ 'live', 'refresh', 'matching constants', 'other method', 'similar ID', 'other class', 'disabled',
     'sandbox', 'unknown mode', 'other template', 'other page', 'order endpoint', 'existing order',
-    'subscription', 'non-USD', 'missing cart', 'free cart', 'missing session', 'existing links', 'REST' ];
+    'subscription', 'renewal only', 'non-USD', 'missing cart', 'free cart', 'missing session', 'existing links', 'REST' ];
 foreach ( $cases as $case ) {
     if ( 'matching constants' === $case ) {
         class Coinbase_Constants {
