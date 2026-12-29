@@ -8,6 +8,12 @@ export function jupiterCollector(mint){
   if(mint==='So11111111111111111111111111111111111111112')return 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
   if(mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')return '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
 }
+// Additional bridge costs are denominated in the source chain's native asset.
+// Keep this synchronous allowlist in step with the reviewed bridge catalogue.
+const bridgeGas=new Map([
+  ['evm:1',['ETH',18]],['evm:10',['ETH',18]],['evm:42161',['ETH',18]],['evm:8453',['ETH',18]],
+  ['evm:56',['BNB',18]],['evm:137',['POL',18]],['evm:43114',['AVAX',18]],['solana:mainnet',['SOL',9]]
+]);
 const labels=new Map([['velora','Velora'],['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
 const units=n=>typeof n==='string' && /^[1-9][0-9]{0,77}$/.test(n);
@@ -75,7 +81,9 @@ export function describeQuote(route,q,now=Date.now()){
     result.rows.push(row('deBridge',q.outAmount,q.minOut,b,40,expected,a));
     const extra=q.additionalSourceFee;
     if(extra!=null){
-      const [symbol,decimals]=a.network==='solana'?['SOL',9]:a.network==='bnb'?['BNB',18]:['ETH',18];
+      const gas=bridgeGas.get(a.chain);
+      requireValue(gas);
+      const [symbol,decimals]=gas;
       requireValue(extra.symbol===symbol && extra.decimals===decimals);
       result.notes.push('Additional source fee '+decimal(extra.amount,decimals)+' '+symbol+'.');
     }
