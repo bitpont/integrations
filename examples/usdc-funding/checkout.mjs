@@ -10,14 +10,42 @@ export function sampleRequest(amount = '25000000') {
   return { selectedRequirements: offer, paymentRequired: { x402Version: 2, accepts: [offer] } };
 }
 
+// Keep the balance-only example available for hosts without an invoice.
+export function checkout() {
+  return createCheckout();
+}
+
+// The merchant supplies the invoice independently of the x402 offer.
+// This gate controls funding links only. It never authorizes a payment.
+export function invoiceCheckout(readInvoice) {
+  if (typeof readInvoice !== 'function') throw new TypeError('An invoice reader is required');
+  return createCheckout(readInvoice);
+}
+
+async function invoiceSnapshot(readInvoice) {
+  try {
+    const { id, status } = await readInvoice();
+    if (typeof id === 'string' && id.trim() && ['open', 'pending', 'settled'].includes(status)) {
+      return { id, status };
+    }
+  } catch { /* A missing record or failed read cannot establish eligibility. */ }
+  return { status: 'unknown' };
+}
+
 // Ignore superseded results, including reads still pending when the user cancels.
 // A click, a tab focus event or a source receipt must never mark the order paid.
-export function checkout() {
+function createCheckout(readInvoice) {
   let active;
   let state = 'idle';
   const empty = state => ({ state, options: [] });
 
   async function review(current, readBalance, freshRequest) {
+    let initial;
+    if (readInvoice) {
+      initial = await invoiceSnapshot(readInvoice);
+      if (active !== current) return empty('superseded');
+      if (initial.status !== 'open') return empty('invoice-' + initial.status);
+    }
     let balance;
     try { balance = await readBalance(); } catch { balance = undefined; }
     if (active !== current) return empty('superseded');
@@ -25,6 +53,12 @@ export function checkout() {
     let context;
     try { context = await freshRequest(); } catch { context = undefined; }
     if (active !== current) return empty('superseded');
+    if (readInvoice) {
+      const latest = await invoiceSnapshot(readInvoice);
+      if (active !== current) return empty('superseded');
+      if (latest.id !== initial.id) return empty('invoice-unknown');
+      if (latest.status !== 'open') return empty('invoice-' + latest.status);
+    }
     // Restrict the demo to Base. reviewX402 checks the exact USDC contract
     // using the same EVM address rules as the funding panel.
     return context?.selectedRequirements?.network === base.network
