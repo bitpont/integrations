@@ -45,6 +45,14 @@ Use the [wallet picker guide](MIPD.md) or [Coinbase Business guide](COINBASE.md)
 node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs
 ```
 
+When you check a shortfall, the example brings the minimum, funding link, fee warning and **Cancel** into view together when they fit. On shorter screens, scroll down from the minimum. **Cancel** clears the offer and returns focus to **Refresh terms**. Press Enter to start a fresh review.
+
+To test touch and keyboard behavior against the packaged HTML, run the optional browser test from the repository root with Node.js Playwright and Chromium installed. Set `CHROMIUM_PATH` to use an existing browser executable. The test uses an offline browser context and never opens a market.
+
+```sh
+BITPONT_WALLET_BROWSER=1 node --test tests/wallet-package.test.mjs
+```
+
 ## Check a Safe payout batch on Base
 
 For a treasury preparing vendor payments, compare a proposed [Safe Transaction Builder](https://help.safe.global/articles/4180673514-transaction-builder) JSON export with spendable USDC before asking signers to review. Two transfers of 12.000001 and 12.999999 USDC require 25 USDC. A balance of 20 USDC with 2 reserved for another obligation leaves a 7 USDC gap.
