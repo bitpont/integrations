@@ -67,7 +67,10 @@ function setup(t, opts = {}) {
   const order = erc20PaymentOrder('ethereum:' + asset + '@8453/transfer?address=' + recipient + '&uint256=' + amount, invoice);
   const gas = { paidBy: 'payer', requiredWei, accountId, network, amount, expiresAt, ...opts.gas };
   const source = { provider, chainId: 42161, amount: sourceAmount, token: 'ETH', reserveWei, expiresAt, ...opts.source };
-  const panel = mountEthersGas(root, { wallet, payer, order, gas, source, mobileWallet: opts.mobileWallet });
+  opts.configureWallet?.(wallet);
+  Object.assign(order, opts.order);
+  const options = { wallet, payer, order, gas, source, mobileWallet: opts.mobileWallet, isCurrent: opts.isCurrent };
+  const panel = mountEthersGas(root, options);
   t.after(() => {
     panel?.destroy();
     provider.destroy();
@@ -75,7 +78,7 @@ function setup(t, opts = {}) {
       assert.ok(['eth_chainId', 'eth_accounts', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance'].includes(method));
     }
   });
-  return { root, wallet, rpc, panel };
+  return { root, wallet, rpc, panel, order, gas, source, options };
 }
 
 async function check(root) {
@@ -157,6 +160,7 @@ test('holds back source gas and extra charges for both input types', async t => 
 
 test('rejects sponsored payments, stale or mismatched estimates, invalid units and same-chain sources', t => {
   for (const opts of [
+    { order: { decimals: 18 } }, { gas: { decimals: 6 } },
     { gas: { paidBy: 'sponsor' } }, { gas: { accountId: 'other' } }, { gas: { network: 'eip155:1' } },
     { gas: { amount: '42' } }, { gas: { expiresAt: Date.now() - 1 } }, { gas: { requiredWei: '0' } },
     { source: { amount: '1.2' } }, { source: { chainId: 8453 } }, { source: { chainId: 137 } },
@@ -165,6 +169,85 @@ test('rejects sponsored payments, stale or mismatched estimates, invalid units a
     const { panel, wallet, rpc } = setup(t, opts);
     assert.equal(panel, undefined);
     assert.deepEqual([...wallet.calls, ...rpc.calls], []);
+  }
+});
+
+test('rejects conflicting gas bridge metadata before contacting either provider', t => {
+  const nativeEth = '0x' + '0'.repeat(40);
+  for (const change of [
+    { asset: '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8' }, { asset }, { asset: nativeEth },
+    { asset: null }, { asset: 0 }, { decimals: '6' }, { accountId: null },
+    { decimals: 18 }, { network }, { network: null }, { accountId: 'stale-session' },
+    { token: 'ETH', asset: arbAsset, decimals: 18 },
+    { token: 'ETH', asset: nativeEth, decimals: 6 },
+    { token: 'ETH', asset: '0x' + 'e'.repeat(40), decimals: 18 }
+  ]) {
+    const { panel, wallet, rpc, root } = setup(t, {
+      source: { token: 'USDC', amount: '50000000', asset: arbAsset, decimals: 6,
+        network: 'eip155:42161', accountId, ...change }
+    });
+    assert.equal(panel, undefined);
+    assert.deepEqual(wallet.calls, []);
+    assert.deepEqual(rpc.calls, []);
+    assert.deepEqual(wallet.eventNames(), []);
+    assert.equal(root.childElementCount, 0);
+  }
+});
+
+test('accepts a verified gas bridge input and preserves legacy input choices', async t => {
+  for (const [token, address, decimals, units] of [
+    ['USDC', '0x' + arbAsset.slice(2).toUpperCase(), 6, '50000000'], ['ETH', '0x' + '0'.repeat(40), 18, sourceAmount]
+  ]) {
+    const { root } = setup(t, {
+      source: { token, asset: address, decimals, amount: units, network: 'eip155:42161', accountId }
+    });
+    assert.equal(await check(root),
+      'https://www.bitpont.com/bridge/arbitrum/' + token.toLowerCase() + '/base/eth/#bridgeTicket');
+  }
+});
+
+test('an explicit mobile entry keeps the exact gas market for direct and wallet links', async t => {
+  for (const token of ['USDC', 'ETH']) {
+    const source = { token, amount: token === 'ETH' ? sourceAmount : '50000000', focusSourceToken: true };
+    const { root } = setup(t, { source, mobileWallet: 'metamask' });
+    const url = 'https://www.bitpont.com/bridge/arbitrum/' + token.toLowerCase() + '/base/eth/#sourceToken';
+    assert.equal(await check(root), url);
+    assert.equal(launch(root).href, 'https://link.metamask.io/dapp/' + url.slice(8));
+    assert.equal(root.querySelector('a').rel, 'noopener noreferrer');
+  }
+});
+
+test('partial wallet subscriptions leave no listeners, requests or visible review', t => {
+  for (const fail of ['throw', 'change']) {
+    const { root, wallet, rpc, panel } = setup(t, {
+      configureWallet(wallet) {
+        const attach = wallet.on.bind(wallet);
+        wallet.on = (event, fn) => {
+          attach(event, fn);
+          if (event === 'chainChanged') {
+            if (fail === 'throw') throw new Error('Unsupported event');
+            wallet.emit('accountsChanged', [recipient]);
+          }
+        };
+      }
+    });
+    assert.equal(panel, undefined);
+    assert.deepEqual(wallet.eventNames(), []);
+    assert.deepEqual([...wallet.calls, ...rpc.calls], []);
+    assert.equal(root.childElementCount, 0);
+  }
+});
+
+test('an earlier source or estimate deadline expires a pending review', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  for (const key of ['source', 'gas']) {
+    const { root, rpc } = setup(t, { [key]: { expiresAt: Date.now() + 2000 } });
+    root.querySelector('button').click();
+    assert.match(root.textContent, /Checking/);
+    t.mock.timers.tick(2001);
+    assert.match(root.textContent, /expired/);
+    assert.equal(root.querySelector('a'), null);
+    assert.deepEqual(rpc.calls, []);
   }
 });
 
@@ -276,4 +359,109 @@ test('the older block expires regular and mobile links before the 15 second revi
   }
   assert.equal(root.querySelector('a'), null);
   assert.match(root.textContent, /expired/);
+});
+
+test('gas reviews reject mismatched payers and checkout revisions before subscribing', t => {
+  for (const opts of [
+    { source: { payer: recipient } }, { gas: { payer: recipient } }, { gas: { payer: null } },
+    { source: { reviewId: 'old' } }, { order: { reviewId: 'new' }, gas: { reviewId: 'old' } },
+    { gas: { recipient } }, { gas: { recipient: payer }, order: { recipient } },
+    { order: { status: 'pending' } }, { isCurrent: () => false }, { isCurrent: () => { throw Error(); } }
+  ]) {
+    const { panel, root, rpc, wallet } = setup(t, opts);
+    assert.equal(panel, undefined);
+    assert.equal(root.childElementCount, 0);
+    assert.deepEqual([...wallet.calls, ...rpc.calls, ...wallet.eventNames()], []);
+  }
+});
+
+test('a changing invoice, sponsored fee or replaced source stops the pending gas review', async t => {
+  for (const token of ['ETH', 'USDC']) {
+    for (const change of [
+      state => { state.order.amount = '26000000'; },
+      state => { state.gas.paidBy = 'merchant'; },
+      state => { state.source.accountId = 'previous'; },
+      state => { state.options.gas = { ...state.gas }; }
+    ]) {
+      const fixture = setup(t, {
+        source: { token, amount: token === 'ETH' ? sourceAmount : '8000000', accountId },
+        onToken: () => change(fixture)
+      });
+      assert.equal(await check(fixture.root), undefined);
+      assert.equal(launch(fixture.root), null);
+      assert.deepEqual(fixture.rpc.calls, []);
+      assert.ok(!fixture.wallet.calls.includes('eth_getBalance'));
+    }
+  }
+});
+
+test('recheck the gas invoice before opening direct and wallet links without new requests', async t => {
+  for (const action of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    for (const mobile of [false, true]) {
+      let current = true;
+      const identity = { payer, recipient, reviewId: 'current' };
+      const { root, wallet, rpc, gas } = setup(t, {
+        order: identity, gas: identity, source: identity,
+        isCurrent: () => current, mobileWallet: 'metamask'
+      });
+      assert.ok(await check(root));
+      const link = mobile ? launch(root) : root.querySelector('a');
+      const count = wallet.calls.length + rpc.calls.length;
+      if (mobile) current = false;
+      else gas.paidBy = 'merchant';
+      const event = new root.ownerDocument.defaultView.MouseEvent(action, { cancelable: true, button: 1 });
+      assert.equal(link.dispatchEvent(event), false);
+      assert.equal(wallet.calls.length + rpc.calls.length, count);
+      assert.equal(root.querySelector('a'), null);
+      assert.deepEqual(wallet.eventNames(), []);
+    }
+  }
+});
+
+test('a delayed expiry timer cannot expose a stale gas bridge through a menu or drag', async t => {
+  for (const action of ['contextmenu', 'dragstart']) {
+    for (const mobile of [false, true]) {
+      const { root, wallet, rpc } = setup(t, {
+        mobileWallet: 'trust', source: { token: 'USDC', amount: '8000000' }
+      });
+      assert.ok(await check(root));
+      const link = mobile ? launch(root) : root.querySelector('a');
+      const count = wallet.calls.length + rpc.calls.length;
+      const run = () => link.dispatchEvent(new root.ownerDocument.defaultView.MouseEvent(action, {
+        cancelable: true, bubbles: true
+      }));
+      assert.equal(run(), true);
+      const now = Date.now();
+      const clock = t.mock.method(Date, 'now', () => now + 15001);
+      try {
+        assert.equal(run(), false);
+        assert.equal(root.querySelector('a'), null);
+        assert.equal(wallet.calls.length + rpc.calls.length, count);
+      } finally {
+        clock.mock.restore();
+      }
+    }
+  }
+});
+
+test('a clock correction cannot extend a gas link and the fee page stays available', async t => {
+  for (const action of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const { root } = setup(t, { mobileWallet: 'metamask' });
+    assert.ok(await check(root));
+    const link = launch(root);
+    const fees = root.querySelector('a[href="https://www.bitpont.com/fees/"]');
+    const before = Date.now() - 60000;
+    const clock = t.mock.method(Date, 'now', () => before);
+    const send = (el, type) => el.dispatchEvent(new root.ownerDocument.defaultView.MouseEvent(type, {
+      cancelable: true, bubbles: true
+    }));
+    try {
+      assert.equal(send(fees, 'dragstart'), true);
+      assert.equal(send(link, action), false);
+      assert.equal(launch(root), null);
+    } finally {
+      clock.mock.restore();
+    }
+    assert.ok(await check(root));
+  }
 });
