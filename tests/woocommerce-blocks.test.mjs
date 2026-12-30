@@ -32,7 +32,7 @@ function mount() {
     hasPendingItemsOperations: () => false, isApplyingCoupon: () => false, isRemovingCoupon: () => false,
   };
   const wp = {
-    data: { useSelect: fn => fn(store => store) },
+    data: { select: store => store, useSelect: fn => fn(store => store) },
     element: {
       createElement: (type, props, ...children) => ({ type, props, children: children.flat() }),
       useState(initial) {
@@ -304,23 +304,26 @@ test('the WordPress upload contains only the reviewed plugin, script and license
     { cwd: directory, stdio: 'pipe' });
 
   run('package.py', output);
-  const published = readFileSync(new URL('bitpont-base-blocks.zip', directory));
-  assert.deepEqual(readFileSync(output), published);
+  const copy = join(build, 'second.zip');
+  run('package.py', copy);
+  const original = readFileSync(output);
+  assert.deepEqual(readFileSync(copy), original);
   assert.throws(() => run('package.py', output), /already exists/);
-  assert.deepEqual(readFileSync(output), published);
+  assert.deepEqual(readFileSync(output), original);
 
   run('-c', `
 from pathlib import Path
+import sys
 import zipfile
 expected = {
     'bitpont-base-blocks/bitpont-base-blocks.php': Path('bitpont-base-blocks.php'),
     'bitpont-base-blocks/checkout.js': Path('checkout.js'),
     'bitpont-base-blocks/LICENSE': Path('../../../LICENSE'),
 }
-with zipfile.ZipFile('bitpont-base-blocks.zip') as archive:
+with zipfile.ZipFile(sys.argv[1]) as archive:
     assert sorted(archive.namelist()) == sorted(expected)
     for name, source in expected.items():
         assert archive.read(name) == source.read_bytes(), name
         assert archive.getinfo(name).external_attr >> 16 == 0o100644
-`);
+`, output);
 });
