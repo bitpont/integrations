@@ -75,7 +75,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
 });
 
 // Use the real panel and button handlers with a minimal offline document.
-function ui(t, readOrder, readBalances) {
+function ui(t, readOrder, readBalances, initial) {
   const doc = new EventTarget();
   doc.defaultView = new EventTarget();
   doc.createElement = () => Object.assign(new EventTarget(), {
@@ -86,12 +86,12 @@ function ui(t, readOrder, readBalances) {
   });
   const root = doc.createElement();
   const { checkout, invoice, session } = fixture();
-  const order = coinbaseFundingOrder(checkout, invoice, session);
+  const order = initial ?? coinbaseFundingOrder(checkout, invoice, session);
   const panel = mountCoinbaseReview(root, order, signal => readOrder(order, signal), readBalances);
   t.after(() => panel.destroy());
   const [status, button, output] = root.children;
   button.dispatchEvent(new Event('click'));
-  return { panel, status, output };
+  return { root, panel, status, output };
 }
 
 function balances(market = base) {
@@ -160,6 +160,57 @@ test('hide the market on a changed or failed checkout read, including while read
       return typeof change === 'function' ? change() : { ...order, ...change };
     }, () => balances());
     await setImmediate();
+    assert.equal(output.children.length, 0);
+  }
+});
+
+test('merchant refreshes cannot revive an approved checkout or a changed local amount', async t => {
+  for (const mutation of [{ status: 'approved' }, { amount: '18010000' }]) {
+    let count = 0;
+    const { output } = ui(t, order => {
+      const previous = { ...order };
+      if (++count === 2) Object.assign(order, mutation);
+      return previous;
+    }, () => balances());
+    await setImmediate();
+    assert.equal(output.children.length, 0);
+  }
+});
+
+test('an order marked pending by the merchant cannot offer a market', async t => {
+  let reads = 0;
+  const { output } = ui(t, order => ({ ...order, status: 'pending' }), () => {
+    reads++;
+    return balances();
+  });
+  await setImmediate();
+  assert.equal(reads, 0);
+  assert.equal(output.children.length, 0);
+});
+
+test('a late timer cannot leave a context menu for a stale balance, order or reserve', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const field of ['order', 'balance', 'merchant', 'source', 'gas', 'usdc']) {
+    const { checkout, invoice, session } = fixture();
+    const initial = coinbaseFundingOrder(checkout, invoice, session);
+    const earlier = now + 2000;
+    const snapshot = balances(ethereum);
+    if (field === 'order') initial.expiresAt = earlier;
+    if (field === 'balance') snapshot.validUntil = earlier;
+    if (field === 'source') snapshot.source.expiresAt = earlier;
+    if (field === 'gas') snapshot.source.gas.expiresAt = earlier;
+    if (field === 'usdc') snapshot.source.usdc.expiresAt = earlier;
+    const { root, output } = ui(t, order => field === 'merchant' ? { ...order, expiresAt: earlier } : order,
+      () => snapshot, initial);
+    await setImmediate();
+    const [link] = output.children;
+    assert.ok(link);
+    root.closest = selector => selector === 'a' ? link : null;
+    const open = () => root.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+    assert.equal(open(), true);
+    now = earlier;
+    assert.equal(open(), false, field);
     assert.equal(output.children.length, 0);
   }
 });
