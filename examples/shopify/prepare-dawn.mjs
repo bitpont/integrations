@@ -4,13 +4,13 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const source = readFileSync(new URL('bitpont-usdc.liquid', import.meta.url), 'utf8');
 const parts = source.split('{% schema %}');
 if (parts.length !== 2) throw new Error('Expected one cart section schema');
-const section = `{%- if settings.cart_type == 'page' -%}
+const section = `{%- if settings.cart_type == 'page' or settings.cart_type == 'notification' -%}
   {%- capture bitpont_help -%}
 ${parts[0].trim()}
   {%- endcapture -%}
   {%- assign bitpont_help = bitpont_help | strip -%}
   {%- if bitpont_help != '' -%}
-    <template data-bitpont-dawn>{{ bitpont_help }}</template>
+    <template data-bitpont-dawn-v2>{{ bitpont_help }}</template>
     <div data-bitpont-help></div>
     <script src="{{ 'bitpont-dawn.js' | asset_url }}" defer="defer"></script>
   {%- endif -%}
