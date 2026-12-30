@@ -253,3 +253,71 @@ test('each source has a short distinct label while the link retains the full mar
     }
   }
 });
+
+test('input updates the market before change for every USDC and gas source', async () => {
+  const { get, change } = await page();
+  for (const gas of ['100000000000000', '0']) {
+    change('gas', gas);
+    await get('check').onclick();
+    for (const { value, label } of get('route').options) {
+      get('route').value = value;
+      get('route').oninput?.();
+      assert.equal(get('open').href, value);
+      assert.ok(get('open').textContent.includes(label.split(' on ')[1]));
+    }
+  }
+});
+
+test('a silently restored source survives a new check without following an old link', async () => {
+  const ethereum = bridge.replace('solana', 'ethereum');
+  for (const [type, button] of [['click', 0], ['auxclick', 1], ['contextmenu', 2], ['pagehide'], ['check']]) {
+    const { get, change, window, activate } = await page();
+    change('route', bridge);
+    get('route').value = ethereum;
+    if (type === 'pagehide') window.dispatchEvent(new Event(type));
+    else if (type !== 'check') assert.equal(activate(type, button), true);
+    const review = get('check').onclick();
+    assert.equal(get('open').href, undefined);
+    await review;
+    assert.equal(get('open').href, ethereum);
+    assert.match(get('open').textContent, /USDC from Ethereum to Base/);
+  }
+});
+
+test('changing and reverting a sample during a check discards the old result and scroll', async () => {
+  for (const [id, value] of [['invoice', 'settled'], ['funds', '25000000'], ['gas', '0']]) {
+    const { get, positions } = await page('navigate', true);
+    const check = get('check').onclick();
+    const previous = get(id).value;
+    for (const next of [value, previous]) {
+      get(id).value = next;
+      get(id).oninput?.();
+    }
+    await check;
+    assert.equal(get('open').href, undefined);
+    assert.deepEqual(positions, []);
+    await Promise.all([get('check').onclick(), get('check').onclick()]);
+    assert.deepEqual(positions, ['nearest']);
+    assert.ok(get('open').href);
+    get('cancel').onclick();
+    get(id).oninput?.();
+    assert.equal(get('amount').textContent, 'Checkout cancelled');
+  }
+});
+
+test('a discount removes the USDC gap but leaves gas as a separate review', async () => {
+  const { get, activate, change } = await page();
+  get('invoice').value = 'discount';
+  assert.equal(activate('click', 0), true);
+  await get('check').onclick();
+  assert.equal(get('amount').textContent, 'Balance sufficient');
+  assert.equal(get('open').href, undefined);
+  change('gas', '0');
+  await get('check').onclick();
+  assert.equal(get('route').options.length, 6);
+  assert.match(get('open').href, /\/base\/eth\/#/);
+  change('invoice', 'open');
+  change('gas', '100000000000000');
+  await get('check').onclick();
+  assert.equal(get('amount').textContent, '7 USDC short');
+});
