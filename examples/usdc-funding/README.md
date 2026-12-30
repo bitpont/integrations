@@ -43,7 +43,7 @@ const result = await readSafePayouts(sdk, batch, {
   signal: controller.signal
 });
 
-if (result.state === 'shortfall' && result.url && Date.now() < result.validUntil) {
+if (!controller.signal.aborted && result.state === 'shortfall' && result.url && Date.now() < result.validUntil) {
   // Render result.label and result.url with rel="noopener noreferrer".
   // Show result.missingUnits as the net gap, never as the input amount.
 }
@@ -51,7 +51,9 @@ if (result.state === 'shortfall' && result.url && Date.now() < result.validUntil
 
 Choose `base-eth`, `ethereum-usdc` or `solana-usdc` to see one matching [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or [bridge](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) link. Without a choice there is no link. Only the market appears in the URL. No batch, address or amount goes to Bitpont. The SDK asks the Safe host for account and chain details, the current block and the Safe's USDC balance at that block.
 
-Clear previous output before each read. Abort and discard pending results on edits, account or network changes, navigation and unmount. Remove the link at `validUntil`, on return from Bitpont and whenever the result is stale. An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
+Clear previous output before each read. Call `controller.abort()` and discard pending results on edits, account or network changes, navigation and unmount. The helper rechecks the supplied batch and options after the SDK replies. If the ordered recipients, amounts, Safe, network, reservations, source or signal differ, or the clock moves backwards between checks, it returns `unavailable`. Ask the user to check again. Always abort when replacing a batch or options object in your app. The helper only sees the objects passed to it.
+
+Remove the link at `validUntil`, on return from Bitpont and whenever the result is stale. An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
 
 The supported subset is 1–500 direct transfers of [Base USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) in a version 1.0 export with chain ID string 8453 and matching Safe origin. Each transaction must carry zero native value and specify an ERC-20 transfer using raw data, decoded address and uint256 fields, or both. Safe’s [Custom data view](https://github.com/safe-global/safe-react-apps/blob/be715a554110b76302ebd056b063b877b04b9783/apps/tx-builder/src/components/forms/SolidityForm.tsx#L199-L236) can retain both forms. The check counts that row once if the recipient and amount agree and rejects the whole batch if they disagree. Mixed assets, approvals, nested calls, self-transfers and ambiguous rows invalidate the whole review. Repeated payments count separately. Verify duplicates, beneficiaries, batch authenticity, checksum, pending obligations and approvals independently.
 
