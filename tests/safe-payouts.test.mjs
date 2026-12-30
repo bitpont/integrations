@@ -21,7 +21,10 @@ test('total the whole batch and return only the selected market, without financi
   for (const [source, path] of [
     ['ethereum-usdc', 'bridge/ethereum/usdc/base/usdc/#bridgeTicket'],
     ['solana-usdc', 'bridge/solana/usdc/base/usdc/#bridgeTicket'],
-    ['base-eth', 'swap/base/eth/usdc/#swap-workspace']
+    ['base-eth', 'swap/base/eth/usdc/#swap-workspace'],
+    ['arbitrum-usdc', 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    ['optimism-usdc', 'bridge/optimism/usdc/base/usdc/#bridgeTicket'],
+    ['avalanche-usdc', 'bridge/avalanche/usdc/base/usdc/#bridgeTicket']
   ]) {
     const result = reviewPayouts(batch(), { ...opts, source });
     assert.equal(result.url, 'https://www.bitpont.com/' + path);
@@ -31,7 +34,7 @@ test('total the whole batch and return only the selected market, without financi
     assert.equal(result.state, 'shortfall');
     assert.ok(!JSON.stringify(result).includes(safeAddress));
   }
-  for (const source of [undefined, 'https://example.net', 'base-usdc']) {
+  for (const source of [undefined, 'https://example.net', 'base-usdc', 'polygon-usdc', 'avalanche-avax', 'optimism-eth', 'Arbitrum-USDC']) {
     assert.equal(reviewPayouts(batch(), { ...opts, source }).url, undefined);
   }
 });
@@ -229,4 +232,25 @@ test('moving the clock backwards cannot extend a pending review', async t => {
     return '0x' + word(20000000);
   };
   assert.deepEqual(await readSafePayouts(sdk, batch(), opts), { state: 'unavailable' });
+});
+
+test('new treasury funding choices require an independent fresh Base USDC shortfall', async () => {
+  for (const [source, chain] of [
+    ['arbitrum-usdc', 'Arbitrum'], ['optimism-usdc', 'Optimism'], ['avalanche-usdc', 'Avalanche']
+  ]) {
+    const options = { ...opts, source };
+    const { sdk } = mock();
+    const result = await readSafePayouts(sdk, batch(), options);
+    assert.equal(result.state, 'shortfall');
+    assert.equal(result.missingUnits, '7000000');
+    assert.equal(result.label, 'Bridge USDC from ' + chain + ' to Base');
+    assert.equal(result.url, 'https://www.bitpont.com/bridge/' + chain.toLowerCase() + '/usdc/base/usdc/#bridgeTicket');
+    assert.ok(!JSON.stringify(result).includes(safeAddress));
+    sdk.eth.call = async () => '0x' + word(27000000);
+    const covered = await readSafePayouts(sdk, batch(), options);
+    assert.equal(covered.state, 'covered');
+    assert.equal(covered.url, undefined);
+    sdk.eth.call = async () => { throw Error('offline'); };
+    assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' });
+  }
 });

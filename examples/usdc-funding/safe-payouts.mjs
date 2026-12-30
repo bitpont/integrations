@@ -3,6 +3,10 @@ import { markets, fundingOptions } from './funding.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
 const limit = 1n << 256n;
+// Exact, reviewed source choices for Base payout shortfalls, not live quotes.
+const sourceChoices = new Set([
+  'base-eth', 'ethereum-usdc', 'solana-usdc', 'arbitrum-usdc', 'optimism-usdc', 'avalanche-usdc'
+]);
 const address = v => typeof v === 'string' && /^0x[0-9a-fA-F]{40}$/.test(v) &&
   !/^0x0{40}$/.test(v) ? v.toLowerCase() : undefined;
 const record = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -62,9 +66,8 @@ function compare(summary, available, source) {
   const missing = total > available ? total - available : 0n;
   const result = { state: missing ? 'shortfall' : 'covered', count,
     totalUnits: String(total), missingUnits: String(missing) };
-  if (missing && typeof source === 'string') {
+  if (missing && sourceChoices.has(source)) {
     const choice = fundingOptions(base).find(o =>
-      ['base-eth', 'ethereum-usdc', 'solana-usdc'].includes(source) &&
       (o.from.name + '-' + o.inputSymbol).toLowerCase() === source);
     if (choice) return { ...result, url: choice.url, label: choice.label };
   }
