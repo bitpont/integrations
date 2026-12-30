@@ -10,7 +10,8 @@ function reply(id, amount = '25', balance = '18000000') {
   const token = sources.find(item => item.id === id);
   const snapshot = {
     destination: { ...destination, units: balance, accountId, expiresAt: expiresAt - 10000 },
-    source: token && { ...token, units: '10000000', accountId, gasReady: true, expiresAt: expiresAt - 20000 }
+    source: token && { ...token, units: id === 'bnb-usdc' ? '8000000000000000000' : '10000000',
+      accountId, gasReady: true, expiresAt: expiresAt - 20000 }
   };
   return reviewBtcpayCheckout(invoice, snapshot, id);
 }
@@ -26,6 +27,9 @@ function fixture(review = id => reply(id)) {
   const doc = Object.assign(new EventTarget(), {
     defaultView: win, hidden: false, createElement: tag => new Element(tag)
   });
+  const summary = new Set();
+  const marker = 'data-bitpont-btcpay-market';
+  doc.querySelectorAll = selector => [...summary].filter(node => node.closest(selector));
   class Element extends EventTarget {
     constructor(tag) {
       super();
@@ -40,6 +44,10 @@ function fixture(review = id => reply(id)) {
     replaceChildren(...items) { this.children = items; }
     setAttribute(k, v) { this[k] = v; }
     hasAttribute(k) { return Object.hasOwn(this, k); }
+    removeAttribute(k) { delete this[k]; }
+    closest(selector) {
+      return selector === 'a[' + marker + ']' && this.hasAttribute(marker) ? this : null;
+    }
     contains(node) { return node === this || this.children.some(el => el.contains(node)); }
   }
   const root = new Element('div');
@@ -58,7 +66,20 @@ function fixture(review = id => reply(id)) {
     for (const [id, timer] of timers) if (timer.at <= elapsed) { timers.delete(id); timer.fn(); }
   }
   const link = () => action.children.find(el => el.tagName === 'A');
-  return { ...panel, root, picker, check, status, action, link, select, load, advance, tick, emit, doc, win, timers };
+  function copy(link) {
+    // cloneNode keeps HTML attributes but loses event handlers and JS properties.
+    const node = new Element('a');
+    for (const k of [marker, 'href', 'target', 'rel']) if (link.hasAttribute(k)) node.setAttribute(k, link[k]);
+    summary.add(node);
+    return node;
+  }
+  function capture(node, type) {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'target', { value: node });
+    return doc.dispatchEvent(event);
+  }
+  return { ...panel, root, picker, check, status, action, link, select, load, advance, tick, emit, doc, win, timers,
+    copy, capture, summary };
 }
 
 test('the server timestamps the review, limits covered results and omits invoice and wallet data', () => {
@@ -75,7 +96,7 @@ test('the server timestamps the review, limits covered results and omits invoice
 test('one selected source opens its exact form, without an amount or account', async () => {
   const f = fixture(id => reply(id));
   assert.equal(f.check.type, 'button');
-  assert.equal(f.picker.options.length, 8);
+  assert.equal(f.picker.options.length, sources.length + 1);
   assert.equal(f.link(), undefined);
   await f.load(0);
   assert.match(f.status.textContent, /7 USDC/);
@@ -84,6 +105,12 @@ test('one selected source opens its exact form, without an amount or account', a
     await f.load(i + 1);
     const link = f.link();
     assert.equal(link.href, source.url.replace('#bridgeTicket', '#sourceToken'));
+    if (source.id === 'bnb-usdc') {
+      assert.equal(f.picker.options[i + 1].textContent, 'Binance-Peg USDC on BNB');
+      assert.equal(link.href, 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken');
+      assert.match(link.textContent, /Binance-Peg USDC/);
+      assert.match(f.action.children[1].textContent, /native USDC on Base.*BNB for approvals and gas/);
+    }
     assert.equal(link.target, '_blank');
     assert.equal(link.rel, 'noopener noreferrer');
     assert.equal(f.emit(link, 'click'), true);
@@ -318,4 +345,82 @@ test('input from a replacement control retires the review until the native picke
   assert.equal(f.emit(old, 'click'), false);
   await f.load(1);
   assert.equal(f.link().href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+});
+
+test('paid invoices, expiry and checkout changes retire copied markets and allow fresh choices', async () => {
+  for (const retire of [
+    f => f.clear(), f => f.select(0), f => f.emit(f.win, 'pageshow'), f => f.emit(f.win, 'pagehide'),
+    f => { f.advance(30000); f.tick(); }, f => f.destroy()
+  ]) {
+    const f = fixture();
+    await f.load(6);
+    const original = f.link();
+    const copy = f.copy(original);
+    assert.equal(copy.href, original.href);
+    retire(f);
+    assert.equal(copy.hasAttribute('href'), false);
+    assert.equal(original.hasAttribute('href'), false);
+    assert.equal(f.emit(original, 'click'), false);
+    assert.equal(f.link(), undefined);
+  }
+
+  let paid = false;
+  const f = fixture(id => paid ? { result: { state: 'unsupported' } } : reply(id));
+  await f.load(6);
+  const old = f.copy(f.link());
+  paid = true;
+  f.emit(f.check, 'click');
+  await Promise.resolve();
+  assert.match(f.status.textContent, /No eligible open invoice/);
+  assert.equal(old.hasAttribute('href'), false);
+  paid = false;
+  await f.load(1);
+  assert.equal(f.link().href, sources[0].url);
+});
+
+test('reject copied actions before and after disposal without disturbing live links', async () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const f = fixture();
+    await f.load();
+    const live = f.link();
+    const copy = f.copy(live);
+    const cached = f.copy(live);
+    f.summary.delete(cached);
+    const unrelated = f.doc.createElement('a');
+    unrelated.href = live.href;
+    assert.equal(f.capture(copy, type), false);
+    assert.equal(copy.hasAttribute('href'), false);
+    assert.equal(f.capture(unrelated, type), true);
+    assert.equal(f.capture(live, type), true);
+    assert.equal(f.link(), live);
+    f.destroy();
+    f.summary.add(cached);
+    assert.equal(f.capture(cached, type), false);
+    assert.equal(cached.hasAttribute('href'), false);
+    assert.equal(unrelated.href, sources[0].url);
+  }
+});
+
+test('opening the current market preserves its navigation URL and retires only stale links', async () => {
+  for (const type of ['click', 'auxclick']) {
+    const f = fixture();
+    await f.load();
+    const live = f.link();
+    const copy = f.copy(live);
+    const second = f.doc.createElement('div');
+    const other = mountInvoiceFunding(second, id => reply(id));
+    second.children[0].children[0].selectedIndex = 1;
+    f.emit(second.children[1], 'click');
+    await Promise.resolve();
+    const peer = second.children[3].children[0];
+    f.summary.add(peer);
+    const event = Object.assign(new Event(type, { cancelable: true }), { button: type === 'click' ? 0 : 1 });
+    assert.equal(live.dispatchEvent(event), true);
+    assert.equal(live.href, sources[0].url);
+    assert.equal(copy.hasAttribute('href'), false);
+    assert.equal(f.emit(live, 'click'), false);
+    assert.equal(peer.href, sources[0].url);
+    assert.equal(f.emit(peer, 'contextmenu'), true);
+    other.destroy();
+  }
 });
