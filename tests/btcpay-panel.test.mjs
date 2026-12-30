@@ -72,7 +72,7 @@ test('the server timestamps the review, limits covered results and omits invoice
 test('one selected source opens its exact form, without an amount or account', async () => {
   const f = fixture(id => reply(id));
   assert.equal(f.check.type, 'button');
-  assert.equal(f.picker.options.length, 7);
+  assert.equal(f.picker.options.length, 8);
   assert.equal(f.link(), undefined);
   await f.load(0);
   assert.match(f.status.textContent, /7 USDC/);
@@ -219,5 +219,45 @@ test('a late response cannot display an expired shortfall or covered balance', a
     assert.doesNotMatch(f.status.textContent, /USDC/);
     assert.equal(f.check.disabled, false);
     assert.equal(f.timers.size, 0);
+  }
+});
+
+test('Avalanche uses its own native token, AVAX reminder and shopper receiving address', async () => {
+  const f = fixture();
+  const index = f.picker.options.findIndex(option => option.value === 'avalanche-usdc');
+  assert.ok(index > 0);
+  assert.equal(f.picker.options[index].textContent, 'USDC on Avalanche C-Chain');
+  await f.load(index);
+  const link = f.link();
+  assert.equal(link.href, 'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken');
+  const note = f.action.children.find(node => node.tagName === 'P');
+  assert.match(note.textContent, /AVAX/);
+  assert.match(note.textContent, /USDC\.e/);
+  assert.match(note.textContent, /receiving address/);
+  f.picker.selectedIndex = 1;
+  assert.equal(f.emit(link, 'click'), false);
+  assert.equal(f.link(), undefined);
+});
+
+test('inspecting a source or a cancelled click keeps the review, but still checks expiry', async () => {
+  const f = fixture();
+  for (const [i] of sources.entries()) {
+    await f.load(i + 1);
+    const link = f.link();
+    assert.equal(f.emit(link, 'contextmenu'), true);
+    const right = () => Object.assign(new Event('auxclick', { cancelable: true }), { button: 2 });
+    assert.equal(link.dispatchEvent(right()), true);
+    assert.equal(f.link(), link);
+    const cancelled = new Event('click', { cancelable: true });
+    cancelled.preventDefault();
+    assert.equal(link.dispatchEvent(cancelled), false);
+    assert.equal(f.link(), link);
+    f.advance(30001);
+    assert.equal(link.dispatchEvent(right()), false);
+    assert.equal(f.link(), undefined);
+    await f.load(i + 1);
+    const middle = Object.assign(new Event('auxclick', { cancelable: true }), { button: 1 });
+    assert.equal(f.link().dispatchEvent(middle), true);
+    assert.equal(f.link(), undefined);
   }
 });
