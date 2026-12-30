@@ -102,18 +102,27 @@ foreach ( $cases as $case ) {
     invoke( 'woocommerce_before_template_part', $name, '', '', [ 'gateway' => $gateway ] );
     $result = invoke( 'woocommerce_gateway_description', $text, $id );
     if ( in_array( $case, [ 'live', 'refresh', 'empty description', 'matching constants' ], true ) ) {
-        check( str_starts_with( $result, $text ) && substr_count( $result, '<details class="bitpont-base-help" hidden>' ) === 1, $case );
+        check( str_starts_with( $result, $text ) && substr_count( $result, '<details class="bitpont-base-help" data-picker="source" hidden>' ) === 1, $case );
         check( str_contains( $result, 'Bitpont may earn a fee' ) && str_contains( $result, 'does not pay this order' ), 'disclosure' );
-        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 5, 'fixed links' );
+        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 7, 'fixed links' );
         check( invoke( 'woocommerce_gateway_description', $text, $id ) === $result, 'repeat render' );
         preg_match_all( '#<a target="_blank" rel="noopener noreferrer" href="([^"]+)">#', $result, $urls );
         check( $urls[1] === [
             'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
             'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/fees/',
         ], $case );
+        preg_match_all( '#<li hidden data-source="([^"]+)">#', $result, $sources );
+        check( $sources[1] === [
+            'ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
+            'USDC on OP Mainnet', 'USDC on Solana', 'Binance-Peg USDC on BNB',
+        ], 'source order' );
+        check( str_contains( $result, 'class="bitpont-sources"' ) && str_contains( $result, 'USDC.e' )
+            && str_contains( $result, 'extra bridge charge' ), 'native USDC and fees' );
         check( invoke( 'woocommerce_gateway_description', $result, $id ) === $result, 'duplicate' );
     } else {
         check( $result === $text, $case );
