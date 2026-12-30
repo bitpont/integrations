@@ -1,6 +1,14 @@
 import { fundingOptions, markets } from './funding.mjs';
 
 const lifetime = 30_000;
+const mounts = new WeakMap();
+const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+
+function visible(node) {
+  return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+    node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+}
+
 const networks = markets.filter(m => ['Base', 'Solana'].includes(m.name));
 // These networks can supply native USDC for Base. They are never payment choices.
 const extraBaseSources = ['Ethereum', 'Arbitrum', 'Avalanche', 'Polygon', 'Optimism'];
@@ -42,6 +50,19 @@ export async function stripeFundingWindow(stripe, readInvoice) {
 // Browser only. Use a separate, merchant-owned container next to the Element.
 // Call the returned function before confirmation, order changes and teardown.
 export function mountStripeFunding(root, paymentElement, revision, readWindow, isCurrent) {
+  return mount(root, paymentElement, revision, readWindow, isCurrent);
+}
+
+// Separate entry point so the offline example cannot accidentally import an
+// older adapter that ignores the preview callback and renders outbound links.
+export function mountStripeFundingPreview(root, paymentElement, revision, readWindow, isCurrent, preview) {
+  if (typeof preview !== 'function') throw new TypeError('A local preview callback is required.');
+  return mount(root, paymentElement, revision, readWindow, isCurrent, preview);
+}
+
+function mount(root, paymentElement, revision, readWindow, isCurrent, preview) {
+  mounts.get(root)?.();
+  mounts.set(root, dispose);
   const doc = root.ownerDocument;
   const make = (tag, text) => {
     const node = doc.createElement(tag);
@@ -74,19 +95,23 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
         event.value?.type !== 'crypto' || event.complete !== true || event.collapsed || !active()) return;
     const label = make('label', 'Need USDC? Choose your intended network ');
     const choice = make('select', '');
+    const options = new Map();
     for (const name of ['', ...networks.map(m => m.name)]) {
       const option = make('option', name || 'Choose a network');
       option.value = name;
       choice.append(option);
+      options.set(name, option);
     }
     const result = make('div', '');
     result.setAttribute('role', 'status');
     label.append(choice);
     root.replaceChildren(label, result);
 
+    const links = new Set();
     let controller, timer;
     function cancel() {
       clearTimeout(timer);
+      links.clear();
       controller?.abort();
       controller = undefined;
       result.replaceChildren();
@@ -102,8 +127,9 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
     // A framework can replace the picker but keep the earlier market links.
     function attached() {
       if (!active()) return false;
-      if (root.isConnected !== false && root.contains(choice) && root.contains(result) && choice.form === form &&
-          !choice.disabled && !choice.matches?.(':disabled')) return true;
+      if (root.isConnected !== false && root.contains(label) && label.contains(choice) &&
+          root.contains(result) && (!root.querySelectorAll || root.querySelectorAll('select').length === 1) &&
+          choice.form === form && !choice.multiple && !choice.disabled && !choice.matches?.(':disabled') && visible(choice)) return true;
       dispose();
       return false;
     }
@@ -113,9 +139,14 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
       if (!attached()) return;
       const market = networks.find(m => m.name === choice.value);
       if (!market) return;
+      const option = options.get(market.name);
+      const selected = () => choice.value === market.name && choice.contains(option) &&
+        (!choice.selectedOptions || choice.selectedOptions[0] === option) && option.value === market.name &&
+        option.textContent === market.name && (!option.label || option.label === market.name) &&
+        !option.disabled && !option.hidden && !option.matches?.(':disabled');
+      if (!selected()) return reset();
       controller = new AbortController();
       const { signal } = controller;
-      const selected = () => choice.value === market.name;
       const started = Date.now();
       const monotonicStart = performance.now();
       result.replaceChildren(make('p', 'Checking checkout availability…'));
@@ -156,17 +187,23 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
         reset();
         if (keepReminder) result.append(reminder);
       };
+      // The offline example renders local previews from the start.
+      const opening = preview ? 'This demo previews Bitpont links locally.' : 'Bitpont opens in a new tab.';
+      const message = 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
+        opening + ' Bitpont may earn a fee. Check gas, timing, your receiving wallet and minimum received. ' +
+        'Funding your wallet does not pay this order.';
+      const notice = make('p', message);
+      result.replaceChildren(notice);
+      const current = () => fresh() && attached() && selected() &&
+        result.contains(notice) && !notice.childElementCount && notice.textContent === message && visible(notice);
+      if (!current()) return expire();
       // A phone can suspend the expiry timer while the shopper is in another tab.
-      // Recheck local state on return without fetching another checkout window.
-      const current = () => fresh() && attached() && selected();
       doc.addEventListener('visibilitychange', () => {
         if (!current()) expire();
       }, { signal });
       timer = setTimeout(expire, remaining());
-      result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
-        'Bitpont opens in a new tab. Bitpont may earn a fee. Check gas, timing, your receiving wallet and minimum received. ' +
-        'Funding your wallet does not pay this order.'));
-      let more;
+      let more, tokenNote;
+      const tokenMessage = 'Choose the network that holds your native USDC. Check the token contract first.';
       for (const item of fundingOptions(market)) {
         const extra = !networks.includes(item.from);
         if (extra) {
@@ -175,7 +212,8 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
           if (!more) {
             more = make('details', '');
             more.append(make('summary', 'Bridge USDC to Base from another network'));
-            more.append(make('p', 'Choose the network that holds your native USDC. Check the token contract first.'));
+            tokenNote = make('p', tokenMessage);
+            more.append(tokenNote);
             result.append(more);
           }
         }
@@ -183,43 +221,76 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
         // Open at the source token so the recipient and Compare routes fit on mobile.
         const url = new URL(item.url);
         if (item.kind === 'bridge') url.hash = 'sourceToken';
-        link.href = url.href;
-        link.target = '_blank';
+        link.href = preview ? '#route' : url.href;
+        const href = link.href;
+        const target = preview ? '' : '_blank';
+        link.target = target;
         link.rel = 'noopener noreferrer';
+        const row = make('p', '');
+        row.append(link);
+        links.add(link);
         const guard = event => {
           if (!current()) {
             event.preventDefault();
             expire();
             return;
           }
-          if (event.type === 'contextmenu') return;
-          if (reminder || event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+          if (!result.contains(row) || !row.contains(link) || link.childElementCount || !visible(link) ||
+              link.href !== href || link.target !== target || link.rel !== 'noopener noreferrer' ||
+              link.hasAttribute?.('download') || link.hasAttribute?.('ping') || link.textContent !== item.label ||
+              (extra && (!more.contains(row) || !more.contains(tokenNote) ||
+                tokenNote.childElementCount || tokenNote.textContent !== tokenMessage || !visible(tokenNote)))) {
+            event.preventDefault();
+            dispose();
+            return;
+          }
+          if (event.defaultPrevented || event.type === 'contextmenu' || event.type === 'dragstart' ||
+              (event.type === 'auxclick' && event.button !== 1)) return;
+          if (preview) {
+            event.preventDefault();
+            preview(url.href);
+          }
+          if (reminder) return;
           reminder = make('p', 'Check your wallet for USDC on ' + market.name +
             ' before trying again. Verify the order is still open and confirm payment separately with Stripe.');
           result.append(reminder);
         };
-        link.addEventListener('click', guard);
-        link.addEventListener('auxclick', guard);
-        link.addEventListener('contextmenu', guard);
-        const row = make('p', '');
-        row.append(link);
+        for (const type of activations) link.addEventListener(type, guard);
         (extra ? more : result).append(row);
       }
     }
 
+    // A cloned anchor loses its own event listeners. Check ownership on the
+    // dedicated container too, including while a merchant check is pending.
+    function rejectReplacement(event) {
+      const link = event.target.closest?.('a');
+      if (link && !links.has(link)) {
+        event.preventDefault();
+        dispose();
+      }
+    }
+    function otherControl(event) {
+      if (event.target !== choice) dispose();
+    }
+    for (const type of activations) root.addEventListener(type, rejectReplacement, true);
+    root.addEventListener('input', otherControl, true);
+    root.addEventListener('change', otherControl, true);
     choice.addEventListener('input', cancel);
     choice.addEventListener('change', review);
     form?.addEventListener('reset', reset);
     // Retire this review before the form's payment handler. Never block submit.
     form?.addEventListener('submit', dispose, { capture: true });
     detach = () => {
+      for (const type of activations) root.removeEventListener(type, rejectReplacement, true);
+      root.removeEventListener('input', otherControl, true);
+      root.removeEventListener('change', otherControl, true);
       choice.removeEventListener('input', cancel);
       choice.removeEventListener('change', review);
       form?.removeEventListener('reset', reset);
       form?.removeEventListener('submit', dispose, { capture: true });
       cancel();
       // A late response from an earlier mount must not clear its replacement.
-      if (root.contains(label) || root.contains(result)) root.replaceChildren();
+      if (mounts.get(root) === dispose) root.replaceChildren();
     };
   }
 
@@ -227,6 +298,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow, i
     if (closed) return;
     closed = true;
     clear();
+    if (mounts.get(root) === dispose) mounts.delete(root);
     paymentElement.off('change', change);
     doc.defaultView?.removeEventListener('pagehide', dispose);
   }
