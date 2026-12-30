@@ -72,7 +72,7 @@ function mount() {
 
 function links(node) {
   if (!node || typeof node === 'string') return [];
-  return node.type === 'a' ? [node.props] : node.children.flatMap(links);
+  return node.type === 'a' ? [{ ...node.props, textContent: node.children[0] }] : node.children.flatMap(links);
 }
 
 function picker(node) {
@@ -287,6 +287,142 @@ test('a different total, form reset or invalidated cart clears the previous sour
     assert.equal(picker(render(checkout)).props.value, '');
     assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
   }
+});
+
+function activation(source = 'bnb', event = 'onChange') {
+  const view = mount();
+  picker(view.render(checkout)).props[event]({ target: { value: source } });
+  const panel = view.render(checkout);
+  const control = picker(panel);
+  const select = control.props.ref.current;
+  const options = control.children.map(({ props, children }) => ({
+    value: props.value, label: children[0], text: children[0],
+    closest() { return this.disabled || this.hidden ? this : null; },
+  }));
+  const selected = options.find(o => o.value === source);
+  Object.assign(select, {
+    value: source, isConnected: true, options, selectedOptions: [selected],
+    closest: () => select.disabled || select.hidden ? select : null,
+    matches: name => name === ':disabled' && !!select.disabled,
+  });
+  const controls = [select];
+  const details = { open: true, querySelectorAll: () => controls, querySelector: () => controls[0] };
+  const [market, fee] = links(panel);
+  const anchor = {
+    href: market.href, target: market.target, rel: market.rel, isConnected: true,
+    textContent: market.textContent,
+    closest: name => name === 'details' ? details : null,
+    getAttribute: name => anchor[name],
+    removeAttribute: name => { delete anchor[name]; },
+  };
+  function attempt(handler) {
+    let blocked = false;
+    market[handler]?.({ currentTarget: anchor, preventDefault() { blocked = true; } });
+    return blocked;
+  }
+  return { ...view, select, selected, controls, details, anchor, fee, attempt };
+}
+
+const actions = ['onClick', 'onAuxClick', 'onContextMenu', 'onDragStart'];
+
+test('input and change offer only the selected market and leave fees independent', () => {
+  for (const [label, path] of sources) {
+    const source = picker(mount().render(checkout)).children.find(o => o.children[0] === label).props.value;
+    for (const event of ['onInput', 'onChange']) {
+      const { attempt, anchor, fee } = activation(source, event);
+      for (const action of actions) {
+        assert.equal(attempt(action), false);
+        assert.equal(anchor.href, 'https://www.bitpont.com/' + path);
+        assert.equal(fee.href, fees);
+        assert.equal(fee[action], undefined);
+      }
+    }
+  }
+});
+
+test('silent source changes, disabled or detached controls and edited links require reselection', () => {
+  for (const change of [
+    ({ select }) => { select.value = 'solana'; },
+    ({ select }) => { select.value = ''; },
+    ({ select }) => { select.disabled = true; },
+    ({ select }) => { select.isConnected = false; },
+    ({ anchor }) => { anchor.closest = () => null; },
+    ({ anchor }) => { anchor.isConnected = false; },
+    ({ anchor }) => { anchor.href = 'https://example.invalid/'; },
+  ]) {
+    for (const action of actions) {
+      const view = activation();
+      change(view);
+      assert.equal(view.attempt(action), true);
+      assert.equal(view.anchor.href, undefined);
+      assert.deepEqual(links(view.render(checkout)).map(a => a.href), [fees]);
+      assert.equal(picker(view.render(checkout)).props.value, '');
+      const [fresh] = links(choose(view.render, 'USDC on Solana'));
+      assert.match(fresh.href, /bridge\/solana\//);
+    }
+  }
+});
+
+test('a checkout theme cannot substitute or hide the reviewed source or market', () => {
+  for (const change of [
+    ({ selected }) => { selected.label = 'USDC on Solana'; },
+    ({ selected }) => { selected.text = 'USDC on Solana'; },
+    ({ selected }) => { selected.disabled = true; },
+    ({ selected }) => { selected.hidden = true; },
+    ({ selected }) => { selected.style = { display: 'none' }; },
+    ({ select, selected }) => { select.options.push({ ...selected }); },
+    ({ select }) => { select.multiple = true; },
+    ({ select }) => { select.hidden = true; },
+    ({ select }) => { select.checkVisibility = () => false; },
+    ({ select }) => { select.style = { display: 'none' }; },
+    ({ select }) => { select.parentElement = { style: { visibility: 'hidden' } }; },
+    ({ controls }) => { controls.push({ value: 'solana' }); },
+    ({ details }) => { details.open = false; },
+    ({ anchor }) => { anchor.textContent = 'Bridge USDC from Solana'; },
+    ({ anchor }) => { anchor.target = '_self'; },
+    ({ anchor }) => { anchor.rel = 'noopener'; },
+    ({ anchor }) => { anchor.rel = 'noreferrer'; },
+  ]) {
+    for (const action of actions) {
+      const view = activation();
+      change(view);
+      assert.equal(view.attempt(action), true, action + ' ' + change);
+      assert.equal(view.anchor.href, undefined);
+      assert.equal(picker(view.render(checkout)).props.value, '');
+      assert.deepEqual(links(view.render(checkout)).map(a => a.href), [fees]);
+    }
+  }
+});
+
+test('recheck payment, checkout and cart stores before opening a link, even before the next render', () => {
+  for (const [store, field, value] of [
+    ['paymentStore', 'getActivePaymentMethod', 'cod'],
+    ['paymentStore', 'isPaymentIdle', false],
+    ['checkoutStore', 'isCalculating', true],
+    ['cartStore', 'getCartTotals', { currency_code: 'USD', total_price: '2300' }],
+    ['cartStore', 'isShippingRateBeingSelected', true],
+    ['cartStore', 'hasFinishedResolution', false],
+    ['cartStore', 'getCartData', { needsPayment: false, paymentMethods: [id], errors: [] }],
+  ]) {
+    for (const action of actions) {
+      const view = activation();
+      const previous = view[store][field];
+      view[store][field] = () => value;
+      assert.equal(view.attempt(action), true, field);
+      view[store][field] = previous;
+      assert.deepEqual(links(view.render(checkout)).map(a => a.href), [fees]);
+    }
+  }
+});
+
+test('a checkout store that disappears during activation retires the market', () => {
+  const view = activation();
+  const original = view.cartStore.getCartData;
+  view.cartStore.getCartData = () => { throw new Error('unmounted'); };
+  assert.equal(view.attempt('onClick'), true);
+  assert.equal(view.render(checkout), null);
+  view.cartStore.getCartData = original;
+  assert.deepEqual(links(view.render(checkout)).map(a => a.href), [fees]);
 });
 
 test('older sites without the Blocks API stay untouched', () => {
