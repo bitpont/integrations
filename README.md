@@ -43,7 +43,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Wallet funding and x402 | [Offer a USDC swap or bridge before payment](examples/usdc-funding/README.md) |
 | thirdweb wallets and EIP-681 | [Check a USDC payment request and selected source balances](examples/usdc-funding/THIRDWEB.md) |
 | Solana Pay | [Check a mainnet USDC shortfall before payment](examples/usdc-funding/README.md#fund-a-solana-pay-transfer) |
-| WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
+| WordPress | [Help visitors get USDC on Solana or Base](examples/wordpress/README.md) |
 | WooCommerce classic checkout | [Optional Base USDC links for the CoderPress Coinbase Business gateway](examples/wordpress/coinbase/README.md) |
 | Shopify Payments | [Add optional Base USDC help to a Shopify cart](examples/shopify/README.md) |
 | Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
