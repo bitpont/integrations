@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createConfig, connect, custom, disconnect, getConnection, mock, switchChain } from '@wagmi/core';
-import { base, arbitrum } from 'viem/chains';
+import { base, arbitrum, bsc } from 'viem/chains';
 import { JSDOM } from 'jsdom';
 import { erc20PaymentOrder } from './erc20-request.mjs';
 import { x402Client } from '@x402/core/client';
@@ -11,6 +11,7 @@ import { mountWagmiFunding, wagmiX402Order } from './wagmi.mjs';
 const payer = '0x' + '1'.repeat(40);
 const recipient = '0x' + '2'.repeat(40);
 const asset = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const peg = '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d';
 const arbAsset = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
 const hex = n => '0x' + n.toString(16);
 const input = { chainId: 42161, token: 'USDC', amount: '10000000', gasReserve: '1100000000000000' };
@@ -35,6 +36,11 @@ async function fixture(t, options = {}) {
         const [tx, tag] = params;
         assert.equal(tag, block);
         assert.equal(tx.to.toLowerCase(), tokenAddress);
+        if (chain.id === bsc.id && tx.data === '0x313ce567') {
+          await options.onDecimals?.();
+          if (options.tokenDecimals === null) return '0x';
+          return '0x' + (options.tokenDecimals ?? 18).toString(16).padStart(64, '0');
+        }
         assert.equal(tx.data, '0x70a08231' + payer.slice(2).padStart(64, '0'));
         await options.onCall?.();
         if (options.empty) return '0x';
@@ -45,10 +51,11 @@ async function fixture(t, options = {}) {
   }, { retryCount: 0 });
 
   const config = createConfig({
-    chains: [base, arbitrum], connectors: [mock({ accounts: [payer] })],
+    chains: [base, arbitrum, bsc], connectors: [mock({ accounts: [payer] })],
     storage: null, multiInjectedProviderDiscovery: false, batch: { multicall: false },
     transports: {
       [base.id]: rpc(base, asset, '0x11', options.paid ?? 18000000n),
+      [bsc.id]: rpc(bsc, peg, '0x33', options.funds ?? 0n),
       [arbitrum.id]: rpc(arbitrum, arbAsset, '0x22', options.funds ?? 10000000n)
     }
   });
@@ -422,7 +429,7 @@ test('rejects detached x402 offers, altered terms and unrelated resources', () =
   const copy = { ...context.selectedRequirements };
   assert.equal(wagmiX402Order({ ...context, selectedRequirements: copy }, invoice), undefined);
   for (const change of [
-    { amount: '1' }, { recipient: payer }, { resourceUrl: 'https://example.invalid/another' },
+    { amount: '1' }, { decimals: 18 }, { recipient: payer }, { resourceUrl: 'https://example.invalid/another' },
     { network: 'eip155:42161', asset: arbAsset }, { expiresAt: Date.now() - 1 }
   ]) assert.equal(wagmiX402Order(context, { ...invoice, ...change }), undefined);
   for (const change of [{ scheme: 'upto' }, { maxTimeoutSeconds: 0 }, { payTo: null }, { asset: 'USDC' }]) {
@@ -541,5 +548,164 @@ test('recheck direct and app links on click, middle-click or context menu withou
       assert.equal(root.querySelector('a'), null);
       assert.equal(calls.length, count);
     }
+  }
+});
+
+const bnbSource = {
+  chainId: 56, network: 'eip155:56', token: 'USDC', asset: peg, decimals: 18,
+  amount: '8000000000000000001', gasReserve: '2000000000000000'
+};
+const onBnb = {
+  connected: bsc.id, source: bnbSource, funds: BigInt(bnbSource.amount),
+  gas: BigInt(bnbSource.gasReserve), override: { allowSourceChain: true }
+};
+const bnbMarket = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken';
+
+test('a payer on BNB Smart Chain can check a Base invoice without switching networks', async t => {
+  const { config, root, calls, panel, check } = await fixture(t, onBnb);
+  assert.ok(panel);
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), bnbMarket);
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.match(root.textContent, /Binance-Peg USDC from BNB Smart Chain to USDC on Base/);
+  assert.equal(root.querySelectorAll('a').length, 2);
+  assert.deepEqual(calls, [
+    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'], [8453, 'eth_chainId'],
+    [56, 'eth_chainId'], [56, 'eth_getBlockByNumber'], [56, 'eth_getBalance'],
+    [56, 'eth_call'], [56, 'eth_call'], [56, 'eth_chainId']
+  ]);
+  assert.equal(getConnection(config).chainId, bsc.id);
+  await switchChain(config, { chainId: base.id });
+  assert.equal(root.childElementCount, 0);
+});
+
+test('both wallet browsers use the BNB input and carry only the public market', async t => {
+  for (const [mobileWallet, url] of [
+    ['trust', 'https://link.trustwallet.com/open_url?coin_id=20000714&url=' + encodeURIComponent(bnbMarket)],
+    ['metamask', 'https://link.metamask.io/dapp/' + bnbMarket.slice('https://'.length)]
+  ]) {
+    const { root, panel, check } = await fixture(t, { ...onBnb, connected: base.id, override: { mobileWallet } });
+    assert.ok(panel);
+    assert.equal(await check(), bnbMarket);
+    const link = root.querySelectorAll('a')[2];
+    assert.equal(link.href, url);
+    assert.equal(link.rel, 'noopener noreferrer');
+    root.querySelectorAll('button')[1].click();
+    assert.equal(root.childElementCount, 0);
+  }
+});
+
+test('require an explicit pegged contract and precision even with the wallet on Base', async t => {
+  for (const connected of [bsc.id, base.id]) {
+    for (const change of [
+      { token: 'native' }, { asset: undefined }, { asset }, { asset: arbAsset },
+      { decimals: undefined }, { decimals: 6 }, { decimals: '18' }, { network: 'eip155:1' },
+      { accountId: 'other' }, { payer: recipient }, { amount: '0' }, { gasReserve: '0' }
+    ]) {
+      const { panel, calls } = await fixture(t, { ...onBnb, connected, source: { ...bnbSource, ...change } });
+      assert.equal(panel, undefined);
+      assert.deepEqual(calls, []);
+    }
+  }
+  for (const override of [{}, { allowSourceChain: 'true' }]) {
+    const { panel, calls } = await fixture(t, { ...onBnb, override });
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('restrict the pegged input to six-decimal native USDC orders on Base', async t => {
+  for (const change of [
+    { network: 'eip155:42161', asset: arbAsset }, { network: 'eip155:56', asset: peg },
+    { decimals: 18 }, { asset: peg }
+  ]) {
+    const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private',
+      expiresAt: Date.now() + 60000, ...change };
+    const { panel, calls } = await fixture(t, { ...onBnb, override: { ...onBnb.override, order } });
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('check contract decimals at the pinned block and withhold the bridge on any short balance', async t => {
+  for (const change of [
+    { funds: onBnb.funds - 1n }, { gas: onBnb.gas - 1n }, { tokenDecimals: 6 },
+    { tokenDecimals: 0 }, { tokenDecimals: null }, { wrong: bsc.id },
+    { blockAge: { [bsc.id]: 31000 } }, { paid: 25000000n }
+  ]) {
+    const { panel, calls, check, root } = await fixture(t, { ...onBnb, ...change });
+    assert.ok(panel);
+    assert.equal(await check(), undefined);
+    assert.equal(root.querySelector('a'), null);
+    if (change.paid) assert.ok(calls.every(([id]) => id === base.id));
+  }
+});
+
+test('a failed BNB decimals check can recover only on a fresh balance check', async t => {
+  const options = { ...onBnb, tokenDecimals: 6 };
+  const { panel, check, root } = await fixture(t, options);
+  assert.ok(panel);
+  assert.equal(await check(), undefined);
+  options.tokenDecimals = 18;
+  assert.equal(root.querySelector('a'), null);
+  assert.equal(await check(), bnbMarket);
+});
+
+test('recheck payment and input precision before opening either BNB link', async t => {
+  for (const action of ['click', 'auxclick', 'dragstart', 'contextmenu']) {
+    for (const mobile of [false, true]) {
+      const expiresAt = Date.now() + 60000;
+      const order = { network: 'eip155:8453', asset, amount: '25000000', decimals: 6, accountId: 'private', expiresAt };
+      const source = { ...bnbSource, expiresAt };
+      const { panel, root, calls, check } = await fixture(t, {
+        ...onBnb, override: { ...onBnb.override, order, source, mobileWallet: 'trust' }
+      });
+      assert.ok(panel);
+      assert.equal(await check(), bnbMarket);
+      const link = root.querySelectorAll('a')[mobile ? 2 : 0];
+      const count = calls.length;
+      if (mobile) source.decimals = 6;
+      else order.decimals = 18;
+      const event = new root.ownerDocument.defaultView.MouseEvent(action, { cancelable: true, button: 1 });
+      assert.equal(link.dispatchEvent(event), false);
+      assert.equal(root.querySelector('a'), null);
+      assert.equal(calls.length, count);
+    }
+  }
+});
+
+test('disconnecting while checking the BNB token stops subsequent reads and links', async t => {
+  const held = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const { panel, config, calls, click, root } = await fixture(t, {
+    ...onBnb, onDecimals() { started.resolve(); return held.promise; }
+  });
+  assert.ok(panel);
+  click();
+  await started.promise;
+  const count = calls.length;
+  await disconnect(config);
+  held.resolve();
+  await sleep(5);
+  assert.equal(root.childElementCount, 0);
+  assert.equal(calls.length, count);
+});
+
+test('reject a stale RPC chain, changed contract or changed payer during the BNB read', async t => {
+  for (const change of ['network', 'contract', 'payer']) {
+    const source = { ...bnbSource, payer, expiresAt: Date.now() + 60000 };
+    const options = {
+      ...onBnb, override: { ...onBnb.override, source },
+      onDecimals() {
+        if (change === 'network') options.wrong = bsc.id;
+        if (change === 'contract') source.asset = arbAsset;
+        if (change === 'payer') source.payer = recipient;
+      }
+    };
+    const { panel, check, root, calls } = await fixture(t, options);
+    assert.ok(panel);
+    assert.equal(await check(), undefined);
+    assert.equal(root.querySelector('a'), null);
+    assert.equal(calls.at(-1)[1], change === 'network' ? 'eth_chainId' : 'eth_call');
   }
 });
