@@ -131,7 +131,11 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+Set the destination with `network` and `asset`. The panel starts with the local swap. Once the customer chooses a source, updating the destination on the same element keeps that exact asset and network when possible. For example, choosing USDC on Solana and changing the destination from Base to Ethereum gives the customer the [Solana to Ethereum USDC bridge](https://www.bitpont.com/bridge/solana/usdc/ethereum/usdc/#bridgeTicket).
+
+If that source no longer works, the panel asks for another source and hides the market link. This happens when the selected USDC is already on the destination network or a host disables native bridges. The previous choice returns if it becomes eligible again, unless the customer chose a replacement. A new element starts fresh. The panel stores no payment or wallet details.
+
+Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
 
 Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
@@ -185,6 +189,10 @@ export function offerFunding(root, previousPanel, verifiedUri, checkout, readSna
 ```
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
+
+On a mismatch, discard the previous panel and ask the customer to check the invoice before trying again. A reference match alone cannot verify the merchant or payment status. Confirm that the invoice is still unpaid before offering funding.
 
 Use the [source balance format](#verify-one-source-for-a-usdc-shortfall) for `readSnapshot`. Reserve SOL for the final payment and any account creation. For a bridge, check source gas separately. Ask the customer to confirm the receiving wallet, minimum of at least 7 USDC in this example and [current costs](https://www.bitpont.com/fees/). The customer funds their **own** wallet.
 
@@ -306,6 +314,33 @@ Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Play
 
 Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
 
+For a Base payment, a payer can also select [Binance-Peg USDC on BNB Smart Chain](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) as the input. Verify the contract and 18 decimals on both source records. The order and the [native USDC balance on Base](https://developers.circle.com/stablecoins/usdc-contract-addresses) use six decimals. Never use the pegged asset as payment.
+
+This synthetic example checks an 8-token input against a 7 USDC shortfall. In a checkout, supply fresh reads for the same payer and a current gas budget including any approval. Use the same snapshot with `mountUsdcReview` for the interactive version.
+
+```js
+import { reviewUsdcSource } from './funding.mjs';
+
+const accountId = 'local-session';
+const base = { accountId, network: 'eip155:8453', asset: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' };
+const peg = { network: 'eip155:56', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 };
+const order = { ...base, amount: '25010000', expiresAt: Date.now() + 60000 };
+const review = reviewUsdcSource(order, {
+  validUntil: Date.now() + 15000,
+  usdc: { ...base, units: '18010000' },
+  source: {
+    ...peg, amount: '8000000000000000000',
+    usdc: { ...peg, accountId, units: '9000000000000000000' },
+    gas: { accountId, network: peg.network, asset: '0x' + '0'.repeat(40),
+      units: '3000000000000000', requiredUnits: '2000000000000000' }
+  }
+});
+```
+
+Only offer the [BNB Smart Chain to Base market](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) while the review is fresh and returns a URL. The payer must enter their own Base wallet, check a fresh quote, [fees](https://www.bitpont.com/fees/), BNB gas and the minimum USDC received. Verify the actual Base credit and ETH for payment gas before requesting separate payment approval.
+
+For a same-network Base ETH swap, use this panel example.
+
 ```js
 import { mountUsdcReview } from './source-panel.mjs';
 
@@ -327,13 +362,23 @@ const panel = mountUsdcReview(container, order, async () => ({
 }));
 ```
 
-This example shows a 5 USDC shortfall and a Base ETH swap link. The user enters an amount and reviews minimum output, source gas and fees on Bitpont. The source check cannot predict how much USDC will arrive or whether the route is available. If the selected input is USDC, supply its balance as `source.usdc`. For native balances, use the zero address on EVM and `11111111111111111111111111111111` on Solana. Use decimal strings in atomic units. `source.gas.requiredUnits` is the gas budget in wei or lamports, including applicable approvals and network data fees.
+This example shows a 5 USDC shortfall and a checked input of 0.003 ETH on Base. The amount stays in the checkout. The market may open with a different preset. Before requesting a quote, check the network and tokens, replace any preset with the amount you intended to review, then compare the minimum output, gas and fees. If the input changes, check the new balance and gas budget again. The source check cannot predict how much USDC will arrive or whether the route is available. If the selected input is USDC, supply its balance as `source.usdc`. For native balances, use the zero address on EVM and `11111111111111111111111111111111` on Solana. Use decimal strings in atomic units. `source.gas.requiredUnits` is the gas budget in wei or lamports, including applicable approvals and network data fees.
 
 On each manual check, verify the host account and selected network before and after the reads. Bind the results to the same local account ID. Pass the earliest read deadline as `validUntil`, and pass individual deadlines as `expiresAt` where available. For [React or Next.js](REACT.md) and [Vue 3](VUE.md), use the matching client component. For a manual mount in a React effect, return `panel.destroy` for cleanup. Destroy and remount on account, network or payment-request changes. Call `panel.invalidate()` when the selected funding source changes. The host can use the callback’s abort signal to discard superseded reads.
 
+Both panels also accept an optional synchronous `isCurrent` callback in the fourth argument. Return `true` only if the checkout, source and payer still match the original selection. The panel checks before and after the balance read and when a direct or wallet link is activated. A thrown error or any other return value stops the review. Keep the existing event listeners and unmount cleanup. This local check does not query the merchant or guarantee settlement.
+
+Both USDC and gas panels track elapsed time from mount as well as the clock deadlines. For example, a source gas estimate valid for five seconds limits the bridge to five seconds even if the order lasts a minute. A delayed browser timer cannot extend that review. The same check applies to direct links and mobile wallet links. If a read expires, check again with fresh balances and estimates. If the order expires, mount a new panel only after refreshing the order.
+
+Use a dedicated container for each review. Keep the checked input, shortfall, market label, wallet disclosure and fee link together. A theme that copies the panel or hides these details can make a link misleading. If a responsive layout needs a second panel, mount it separately and supply its own current checkout state. Destroy the old instance before removing its container.
+
+When the host supplies a source picker or payment method, have `isCurrent` compare the original selection with the visible, enabled controls on every call. A browser can restore a different network without firing a change event. Stop the review if a control is hidden, replaced or no longer shows the checked option.
+
+Before opening a direct or wallet link, the panel checks the displayed details, destination and new-tab settings. The same checks run on a middle click, context menu or drag. Inspecting a current link leaves it available. If the panel reports changed details, restore the original controls and run the balance check again. A link already copied outside the page cannot be recalled. Always check the recipient, network, gas, fees and minimum received on a fresh quote.
+
 The panel clears the offer after opening a market or losing focus. On return, a manual check uses current balances. A covered balance only removes the funding offer. The checkout needs a fresh payment request and separate wallet approval.
 
-Run `node --test tests/usdc-source.test.mjs` for the balances and route checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
+Run `node --test tests/usdc-source.test.mjs tests/source-panel-expiry.test.mjs` for balances, routes and expiry checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
 
 ## When the user returns
 
