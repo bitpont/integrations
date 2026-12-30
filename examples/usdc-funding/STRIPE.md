@@ -35,7 +35,9 @@ Have your own `loadCurrentInvoice` return null if the session lacks access or su
 | `currency`, `amountCents` | `usd` and the final total in integer cents, up to 1,000,000 |
 | `expiresAt` | Merchant deadline in Unix milliseconds |
 
-The helper reads the invoice before and after retrieving the [PaymentIntent](https://docs.stripe.com/api/payment_intents/object). It checks the amount, currency, live mode, availability of `crypto` and absence of an active or previous payment attempt in the returned fields. It returns only the revision and a deadline of at most 30 seconds, or null. Keep the Stripe secret key, full intent and customer data on the server.
+The helper reads the invoice before and after retrieving the [PaymentIntent](https://docs.stripe.com/api/payment_intents/object). It checks the amount, currency, live mode, availability of `crypto` and absence of an active or previous payment attempt in the returned fields. It returns only `{ revision, validForMs }` or null. The server calculates the remaining milliseconds using the earlier invoice deadline and caps the result at 30 seconds. Keep the Stripe secret key, full intent and customer data on the server.
+
+Deploy the server and browser helpers together. The invoice still uses an absolute `expiresAt` on the server. The browser now expects a duration and hides links if it receives the old timestamp response. Always request a fresh response for the current selection. Never cache or reuse a previous result. The browser deducts the entire request time and checks the remaining time on click. Slow responses can shorten the offer or suppress it entirely.
 
 ## Connect the existing Payment Element
 
