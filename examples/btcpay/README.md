@@ -1,26 +1,26 @@
 # BTCPay USDC invoice funding
 
-This example adds one optional funding action beside a BTCPay invoice when a merchant's **trusted server** has verified a shortfall in native USDC on Base. It is a reusable funding projection, not a BTCPay plugin and it does not change the invoice or payment flow.
+This example adds one optional funding action beside a BTCPay invoice when a merchant's **trusted server** has verified a shortfall in native USDC on Base. Merchants integrate this example on their own server. It leaves the invoice and payment flow unchanged.
 
 ## Server-side boundary
 
-Map the BTCPay response and the merchant's own account and balance reads to this shape on the server. Do not accept these fields from a browser:
+Map the BTCPay response and the merchant's own account and balance reads to this shape on the server. Derive these fields independently of the browser. The account ID binds the shopper’s funding balances to this checkout. Never use the merchant’s receiving wallet as the shopper’s balance.
 
 ```js
 {
   status: 'open', currency: 'USDC', network: 'base',
   asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913',
-  amount: '25.00', accountId: 'merchant-account-123',
+  amount: '25.00', accountId: 'sample-payer-123',
   expiresAt: 1798628400000
 }
 ```
 
-The balance snapshot must be bound to the same account and use exact token identity:
+The balance snapshot must be bound to the same account and use the expected tokens on the indicated networks.
 
 ```js
 {
-  destination: { accountId: 'merchant-account-123', network: 'base', asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913', units: '18000000', expiresAt: 1798628400000 },
-  source: { accountId: 'merchant-account-123', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true, expiresAt: 1798628400000 }
+  destination: { accountId: 'sample-payer-123', network: 'base', asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913', units: '18000000', expiresAt: 1798628400000 },
+  source: { accountId: 'sample-payer-123', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true, expiresAt: 1798628400000 }
 }
 ```
 
@@ -38,9 +38,13 @@ if (result.state === 'shortfall' && result.url) {
 }
 ```
 
-The initial result has no link until the customer selects a source. Choices are Base ETH, Ethereum USDC, Arbitrum USDC, Optimism USDC, Polygon USDC and Solana USDC. Each is an explicit Bitpont.com market. The URL contains only the market; never append an address, invoice ID or amount.
+For a 25 USDC invoice and a fresh 18 USDC balance on Base, the gap is 7 USDC. A verified destination balance of `"0"` gives a gap of 25 USDC. If a read fails, leave the balance unknown. Never substitute zero.
 
-A market link opens a fresh quote and wallet review on Bitpont.com. It is not a payment, does not confirm delivery and does not retry an invoice. Tell the customer to compare the minimum received, gas, provider costs and [Bitpont fees](https://www.bitpont.com/fees/), approve only in their wallet, and then return to BTCPay. Re-read the invoice and destination balance before marking it paid.
+1. With no source selected, show the IDs and labels in `result.options` as choices. They contain no market links. The shopper can choose Base ETH or USDC on Ethereum, Arbitrum, Optimism, Polygon or Solana.
+2. On selection, verify the invoice, account and both balances again on the server. Only a fresh positive source balance with gas ready can produce `result.url`. Use that one URL unchanged with `target="_blank" rel="noopener noreferrer"`. Never append addresses, invoice data or amounts.
+3. Clear the result at `validUntil`, on a source or account change, and on return to the page. Check again before opening a link. The earliest applicable invoice or balance expiry wins. The server must supply its own current time.
+4. Funding is optional. Bitpont can earn [fees](https://www.bitpont.com/fees/). The Base swap uses the connected wallet. For a bridge, check the receiving address on Base against the shopper’s own wallet. A positive balance alone cannot establish affordability. Check a fresh quote, expiry, approvals, gas and provider costs. The minimum received after costs must cover the gap.
+5. Confirm receipt in the shopper’s wallet, return to a current BTCPay invoice and pay separately. Only the merchant’s ordinary BTCPay payment confirmation establishes settlement. Neither opening a link nor funding a wallet pays an invoice.
 
 ## Safety and verification
 
