@@ -76,7 +76,7 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
 6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
-7. Right-click a fresh link and dismiss the menu. The route stays selected. The page checks the invoice, balances and one-minute deadline when the browser sends a menu event. It cannot revoke a copied link or an already open menu.
+7. Right-click a fresh link and dismiss the menu. The route stays selected. The page checks the invoice, balances and one-minute deadline when the browser sends a menu event. It cannot revoke a saved URL or an already open menu.
 8. Select **Explore all seven destinations**, then use Back. No market should be active. Review the restored form and select **Check balance and terms**. Reloading also requires a fresh check. Cancel to discard the result.
 
 Keep a source preference only for the same open invoice and payer. The [example](checkout.html) remembers the source network, input asset and target asset on this page. It follows the visible choice on both input and change events. If the browser silently restores another option, the previous link is blocked. Check again to look up that choice in the fresh list. It never uses a previous URL to restore a link. Changing the sample invoice, balance or gas setting clears the preference. A gas bridge delivers ETH and cannot cover a USDC shortfall.
@@ -84,6 +84,8 @@ Keep a source preference only for the same open invoice and payer. The [example]
 The six USDC-to-USDC bridge links in the checkout open at the source token so the receiving address is easier to see on phones. Check that the **Base receiving address is your own**, confirm the minimum after fees and allow for gas. The connected wallet receives the Base swap. The other bridges and the separate destination explorer keep their existing entry points.
 
 Keep the sample controls, selected token label, shortfall and fee notice visible. A theme that replaces or duplicates the picker can leave a different token on screen. The example blocks a mismatched review on click, middle-click, context menu and drag. Restore the original controls or reload, then check the current balances and terms again.
+
+Move the original review for a mobile layout. If a sticky summary copies the market, the simulator clears marked copies in the document on a source change, recheck or cancellation. A copy inserted later is blocked when used. After discounting the order to 18 USDC, verify that neither layout offers funding with the original balances.
 
 When a customer leaves checkout, hide the links and cancel pending reads. On return, let them request another check. Confirm actual destination credit before resuming the separate payment. Run `node --test tests/checkout-routes.test.mjs` to exercise the page with synthetic controls.
 
