@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewPayouts, readSafePayouts } from '../examples/usdc-funding/safe-payouts.mjs';
+import { reviewPayouts, readSafePayouts, mountSafePayoutReview } from '../examples/usdc-funding/safe-payouts.mjs';
 
 const safeAddress = '0x' + '1'.repeat(40);
 const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
@@ -255,4 +255,153 @@ test('new treasury funding choices require an independent fresh Base USDC shortf
     sdk.eth.call = async () => { throw Error('offline'); };
     assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' });
   }
+});
+
+test('elapsed time limits both the SDK read and block freshness when a timer is delayed', async t => {
+  const start = 1798624800000;
+  let wall, elapsed;
+  t.mock.method(Date, 'now', () => start + wall);
+  t.mock.method(performance, 'now', () => elapsed);
+  for (const [age, budget] of [[0, 15000], [29000, 1000]]) {
+    for (const balance of [20000000, 27000000]) {
+      wall = elapsed = 0;
+      const { sdk, head } = mock();
+      head.timestamp = (start - age) / 1000;
+      sdk.eth.call = async () => {
+        // The wall clock still advanced, but by less than the actual time spent waiting.
+        wall = budget - 500;
+        elapsed = budget;
+        return '0x' + word(balance);
+      };
+      assert.deepEqual(await readSafePayouts(sdk, batch(), opts), { state: 'unavailable' });
+    }
+  }
+});
+
+test('a clock correction leaves only the remaining elapsed budget for a fresh result', async t => {
+  const start = 1798624800000;
+  let wall = 0, elapsed = 0;
+  t.mock.method(Date, 'now', () => start + wall);
+  t.mock.method(performance, 'now', () => elapsed);
+  const { sdk, head } = mock();
+  head.timestamp = start / 1000 - 29;
+  sdk.eth.call = async () => {
+    wall = 500;
+    elapsed = 999;
+    return '0x' + word(20000000);
+  };
+  const result = await readSafePayouts(sdk, batch(), opts);
+  assert.equal(result.state, 'shortfall');
+  assert.equal(result.validUntil, Date.now() + 1);
+});
+
+function payoutView(t, sdk) {
+  const doc = Object.assign(new EventTarget(), {
+    defaultView: new EventTarget(), hidden: false,
+    createElement: tag => Object.assign(new EventTarget(), { tag })
+  });
+  const root = {
+    ownerDocument: doc, children: [],
+    replaceChildren() { this.textContent = ''; this.children = []; },
+    append(...children) { this.children.push(...children); },
+    get link() { return this.children.find(node => node.tag === 'a'); }
+  };
+  const view = mountSafePayoutReview(root, sdk);
+  t.after(view.destroy);
+  return { view, doc, root };
+}
+
+function inspect(link, type = 'contextmenu', button = 2) {
+  return link.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { button }));
+}
+
+test('show one optional market for the net gap and clear it before a new read', async t => {
+  const { sdk, calls } = mock();
+  const { view, root } = payoutView(t, sdk);
+  assert.equal(calls.length, 0);
+  await view.check(batch(), opts);
+  assert.equal(root.textContent, '7 USDC needed on Base.');
+  assert.match(root.children[0].textContent, /Bitpont may earn fees/);
+  const old = root.link;
+  assert.equal(old.href, reviewPayouts(batch(), opts).url);
+  assert.equal(old.rel, 'noopener noreferrer');
+  assert.equal(old.target, '_blank');
+  assert.ok(inspect(old) && inspect(old, 'auxclick'));
+  assert.equal(root.link, old);
+  sdk.eth.call = async () => '0x' + word(26999999);
+  const next = view.check(batch(), { ...opts, source: undefined });
+  assert.equal(root.link, undefined);
+  await next;
+  assert.equal(root.textContent, '0.000001 USDC needed on Base.');
+  assert.equal(root.link, undefined);
+  assert.equal(inspect(old, 'click', 0), false);
+  assert.match(root.textContent, /0.000001/);
+});
+
+test('hidden, frozen or departed pages discard pending and completed reviews', async t => {
+  for (const type of ['pagehide', 'visibilitychange', 'freeze']) {
+    const { sdk } = mock();
+    const { view, doc, root } = payoutView(t, sdk);
+    const hide = () => (type === 'pagehide' ? doc.defaultView : doc).dispatchEvent(new Event(type));
+    await view.check(batch(), opts);
+    hide();
+    assert.equal(root.link, undefined);
+    const started = Promise.withResolvers();
+    const balance = Promise.withResolvers();
+    sdk.eth.call = () => { started.resolve(); return balance.promise; };
+    const pending = view.check(batch(), opts);
+    await started.promise;
+    hide();
+    await pending;
+    balance.resolve('0x' + word(20000000));
+    sdk.eth.call = async () => '0x' + word(27000000);
+    await view.check(batch(), opts);
+    assert.match(root.textContent, /covers/);
+    hide();
+    assert.equal(root.textContent, '');
+    doc.hidden = true;
+    await view.check(batch(), opts);
+    assert.equal(root.textContent, '');
+  }
+});
+
+test('a late timer, clock correction or edited payout cannot expose a stale menu', async t => {
+  const start = 1798624800000;
+  let wall = 0, elapsed = 0;
+  t.mock.method(Date, 'now', () => start + wall);
+  t.mock.method(performance, 'now', () => elapsed);
+  const { sdk } = mock();
+  const { view, root } = payoutView(t, sdk);
+  for (const change of [
+    () => { wall = 14000; elapsed = 15000; },
+    () => { wall = 15000; },
+    () => { wall = -1; },
+    b => b.transactions.reverse(),
+    (_, o) => o.source = 'solana-usdc',
+    (_, o) => o.reservedUnits = '0'
+  ]) {
+    wall = elapsed = 0;
+    const b = batch(), o = { ...opts };
+    await view.check(b, o);
+    change(b, o);
+    assert.equal(inspect(root.link), false);
+    assert.equal(root.link, undefined);
+  }
+});
+
+test('only the current request can invalidate a result and teardown stops new reads', async t => {
+  const { sdk, calls } = mock();
+  const { view, root } = payoutView(t, sdk);
+  const old = new AbortController(), current = new AbortController();
+  await view.check(batch(), { ...opts, signal: old.signal });
+  await view.check(batch(), { ...opts, signal: current.signal });
+  old.abort();
+  assert.ok(root.link);
+  current.abort();
+  assert.equal(root.link, undefined);
+  await view.check(batch(), opts);
+  view.destroy();
+  await view.check(batch(), opts);
+  assert.equal(root.textContent, '');
+  assert.equal(calls.length, 6);
 });
