@@ -1,0 +1,223 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { destination, sources, reviewBtcpayCheckout } from '../examples/btcpay/funding.mjs';
+import { mountInvoiceFunding } from '../examples/btcpay/panel.mjs';
+
+function reply(id, amount = '25', balance = '18000000') {
+  const accountId = 'synthetic-payer';
+  const expiresAt = Date.now() + 60000;
+  const invoice = { ...destination, amount, accountId, expiresAt, currency: 'USDC', status: 'open' };
+  const token = sources.find(item => item.id === id);
+  const snapshot = {
+    destination: { ...destination, units: balance, accountId, expiresAt: expiresAt - 10000 },
+    source: token && { ...token, units: '10000000', accountId, gasReady: true, expiresAt: expiresAt - 20000 }
+  };
+  return reviewBtcpayCheckout(invoice, snapshot, id);
+}
+
+function fixture(review = id => reply(id)) {
+  let wall = 100000, elapsed = 0, serial = 0;
+  const timers = new Map();
+  const win = Object.assign(new EventTarget(), {
+    Date: { now: () => wall }, performance: { now: () => elapsed },
+    clearTimeout(id) { timers.delete(id); },
+    setTimeout(fn, delay) { timers.set(++serial, { fn, at: elapsed + delay }); return serial; }
+  });
+  const doc = Object.assign(new EventTarget(), {
+    defaultView: win, hidden: false, createElement: tag => new Element(tag)
+  });
+  class Element extends EventTarget {
+    constructor(tag) {
+      super();
+      Object.assign(this, { ownerDocument: doc, tagName: tag.toUpperCase(), isConnected: true,
+        children: [], selectedIndex: 0, disabled: false });
+    }
+    get options() { return this.children; }
+    append(...items) { this.children.push(...items); }
+    replaceChildren(...items) { this.children = items; }
+    setAttribute(k, v) { this[k] = v; }
+    hasAttribute(k) { return Object.hasOwn(this, k); }
+    contains(node) { return node === this || this.children.some(el => el.contains(node)); }
+  }
+  const root = new Element('div');
+  const panel = mountInvoiceFunding(root, review);
+  const [label, check, status, action] = root.children;
+  const picker = label.children[0];
+  const emit = (node, type) => node.dispatchEvent(new Event(type, { cancelable: true }));
+  function select(index) { picker.selectedIndex = index; emit(picker, 'change'); }
+  async function load(index = 1) {
+    select(index);
+    emit(check, 'click');
+    await Promise.resolve();
+  }
+  function advance(ms, correction = ms) { elapsed += ms; wall += correction; }
+  function tick() {
+    for (const [id, timer] of timers) if (timer.at <= elapsed) { timers.delete(id); timer.fn(); }
+  }
+  const link = () => action.children.find(el => el.tagName === 'A');
+  return { ...panel, root, picker, check, status, action, link, select, load, advance, tick, emit, doc, win, timers };
+}
+
+test('the server timestamps the review, limits covered results and omits invoice and wallet data', () => {
+  const before = Date.now();
+  for (const units of ['0', '18000000', '25000000']) {
+    const data = reply('solana-usdc', '25', units);
+    assert.ok(data.checkedAt >= before && data.checkedAt <= Date.now());
+    assert.ok(data.result.validUntil > data.checkedAt);
+    assert.ok(data.result.validUntil - data.checkedAt <= (units === '25000000' ? 50000 : 40000));
+    assert.equal(JSON.stringify(data).includes('synthetic-payer'), false);
+  }
+});
+
+test('one selected source opens its exact form, without an amount or account', async () => {
+  const f = fixture(id => reply(id));
+  assert.equal(f.check.type, 'button');
+  assert.equal(f.picker.options.length, 7);
+  assert.equal(f.link(), undefined);
+  await f.load(0);
+  assert.match(f.status.textContent, /7 USDC/);
+  assert.equal(f.link(), undefined);
+  for (const [i, source] of sources.entries()) {
+    await f.load(i + 1);
+    const link = f.link();
+    assert.equal(link.href, source.url.replace('#bridgeTicket', '#sourceToken'));
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+    assert.equal(f.emit(link, 'click'), true);
+    assert.equal(f.link(), undefined);
+    assert.equal(f.emit(link, 'click'), false);
+  }
+});
+
+test('exact shortfalls, failed reads, a covered invoice and a changed response', async () => {
+  for (const [amount, units, gap] of [['1.000001','1000000','0.000001'], ['25','0','25'],
+    ['9007199254740993.25','1','9007199254740993.249999']]) {
+    const f = fixture(id => reply(id, amount, units));
+    await f.load();
+    assert.ok(f.status.textContent.startsWith(gap + ' USDC'));
+  }
+  for (const read of [() => { throw Error('offline'); }, () => reply('solana-usdc'),
+    id => reply(id, '25', '25000000'), id => reply(id, '25', 'unknown'),
+    id => { const data = reply(id); data.result.url += '?invoice=bad'; return data; },
+    id => { const data = reply(id); data.checkedAt = -1; return data; },
+    id => { const data = reply(id); data.result.missingUnits = 7; return data; }]) {
+    const f = fixture(read);
+    await f.load();
+    assert.equal(f.link(), undefined);
+    assert.equal(f.check.disabled, false);
+  }
+});
+
+test('expire against both clocks even when timers run late or the system clock moves back', async () => {
+  for (const [elapsed, wall] of [[600, -100000], [1, 600]]) {
+    const f = fixture(id => {
+      const data = reply(id);
+      data.result.validUntil = data.checkedAt + 1000;
+      f.advance(400);
+      return data;
+    });
+    await f.load();
+    const link = f.link();
+    assert.equal(f.emit(link, 'contextmenu'), true);
+    f.advance(elapsed, wall);
+    assert.equal(f.emit(link, 'auxclick'), false);
+    assert.equal(f.link(), undefined);
+  }
+  const f = fixture(id => reply(id));
+  await f.load();
+  f.advance(30000);
+  f.tick();
+  assert.equal(f.link(), undefined);
+  assert.equal(f.timers.size, 0);
+});
+
+test('slow reviews cannot restore a previous choice or survive the request deadline', async () => {
+  const pending = [];
+  const f = fixture((id, signal) => new Promise(resolve => pending.push({ signal, send: () => resolve(reply(id)) })));
+  await f.load(1);
+  await f.load(2);
+  assert.equal(pending[0].signal.aborted, true);
+  pending[1].send();
+  await Promise.resolve();
+  pending[0].send();
+  await Promise.resolve();
+  assert.equal(f.link().href, sources[1].url.replace('#bridgeTicket','#sourceToken'));
+  await f.load(3);
+  f.advance(15000);
+  pending[2].send();
+  await Promise.resolve();
+  assert.equal(f.link(), undefined);
+  await f.load(4);
+  f.advance(15000);
+  f.tick();
+  assert.equal(pending[3].signal.aborted, true);
+  assert.equal(f.check.disabled, false);
+});
+
+test('guard the link again after silent source, control, label and market changes', async () => {
+  for (const mutate of [
+    f => { f.picker.selectedIndex = 0; }, f => { f.picker.disabled = true; },
+    f => { f.picker.options[1].textContent = 'Other asset'; },
+    f => { f.picker.options[1].disabled = true; },
+    f => { f.check.disabled = true; }, f => { f.root.isConnected = false; },
+    f => { f.link().href += '?bad'; }, f => { f.link().target = '_self'; },
+    f => { f.link().rel = 'opener'; }, f => { f.link().setAttribute('ping', 'bad'); },
+    f => { f.link().textContent = 'Pay now'; }, f => { f.status.textContent = 'Covered'; }
+  ]) {
+    const f = fixture(id => reply(id));
+    await f.load();
+    const link = f.link();
+    mutate(f);
+    assert.equal(f.emit(link, 'click'), false, String(mutate));
+    assert.equal(f.link(), undefined);
+  }
+});
+
+test('host invalidation, navigation and disposal remove current and pending actions', async () => {
+  for (const clear of [f => f.clear(), f => f.destroy(), f => f.select(0),
+    f => f.emit(f.doc, 'freeze'), f => f.emit(f.win, 'pageshow'), f => f.emit(f.win, 'pagehide'),
+    f => { f.doc.hidden = true; f.emit(f.doc, 'visibilitychange'); }]) {
+    const f = fixture(id => reply(id));
+    await f.load();
+    const old = f.link();
+    clear(f);
+    assert.equal(f.emit(old, 'auxclick'), false);
+    assert.equal(f.link(), undefined);
+    assert.equal(f.timers.size, 0);
+    const p = fixture(id => reply(id));
+    const read = p.load();
+    clear(p);
+    await read;
+    assert.equal(p.link(), undefined);
+  }
+});
+
+test('the shopper checks their own amount and the correct receiving wallet before paying separately', async () => {
+  const f = fixture();
+  for (const [i, source] of sources.entries()) {
+    await f.load(i + 1);
+    const note = f.action.children.find(node => node.tagName === 'P');
+    assert.match(note.textContent, source.network === 'base' ? /connected wallet/ : /receiving address/);
+    assert.match(note.textContent, /Replace any preset amount/);
+    assert.match(note.textContent, /Bitpont can earn fees/);
+    assert.match(note.textContent, /Pay separately/);
+    note.textContent = '';
+    assert.equal(f.emit(f.link(), 'click'), false);
+  }
+});
+
+test('a late response cannot display an expired shortfall or covered balance', async () => {
+  for (const units of ['18000000', '25000000']) {
+    const f = fixture(id => {
+      const data = reply(id, '25', units);
+      data.result.validUntil = data.checkedAt + 500;
+      f.advance(500);
+      return data;
+    });
+    await f.load();
+    assert.equal(f.link(), undefined);
+    assert.doesNotMatch(f.status.textContent, /USDC/);
+    assert.equal(f.check.disabled, false);
+    assert.equal(f.timers.size, 0);
+  }
+});
