@@ -85,6 +85,7 @@ function summaryOf(route, view) {
 function catalogue(kind) {
   const lines = [
     'Bitpont markets',
+    'Get USDC: /bitpont usdc solana (or base, arbitrum, ethereum)',
     '/bitpont MARKET AMOUNT [BPS]',
     'Use a Widget Studio ID or one of the shortcuts below.',
     '/bitpont find swap base USDC',
@@ -98,6 +99,25 @@ function catalogue(kind) {
     for (const r of routes) if (r.kind === k) lines.push(r.id + ' · ' + r.label);
   }
   return { text: lines.join('\n') };
+}
+
+// Show only reviewed shortcuts. Building the menu never contacts a quote or wallet service.
+function usdcMenu(args) {
+  const destination = args.length === 2 ? args[1].toLowerCase() : '';
+  const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
+  if (!options.length || options.some(r => r.to !== options[0].to)) {
+    return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by solana, base, arbitrum or ethereum. ' + PRIVACY };
+  }
+  const target = options[0].to;
+  return {
+    text: 'Receive USDC on ' + target.name + '\n' + target.address +
+      '\n\nChoose the asset you have. Each button opens Bitpont for a fresh quote. ' +
+      'Check the token, recipient, fees and minimum before signing.\n' + PRIVACY,
+    keyboard: options.map(({kind, from, url}) => [{
+      text: (kind === 'swap' ? 'Swap ' : 'Bridge ') + from.symbol + ' on ' + from.name,
+      url
+    }])
+  };
 }
 
 function waitUntil(value) {
@@ -203,6 +223,8 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
     let response;
     if (!args.length || (args.length === 1 && ['swap','bridge','help'].includes(args[0]))) {
       response = catalogue(args[0] === 'help' ? undefined : args[0]);
+    } else if (args[0] === 'usdc') {
+      response = usdcMenu(args);
     } else if (args[0] === 'find') {
       response = await respond({platform:'telegram',userId:String(ctx.from.id),direct:true,search:args});
     } else if (args.length > 3 || (args.length === 3 && !/^[1-9]\d{0,2}$/.test(args[2]))) {
@@ -212,6 +234,7 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
         market: args[0], amount: args[1], bps: args[2] === undefined ? undefined : Number(args[2]) });
     }
     const options = { link_preview_options: { is_disabled: true } };
+    if (response.keyboard) options.reply_markup = { inline_keyboard: response.keyboard };
     if (response.url) options.reply_markup = { inline_keyboard: [[{ text: BUTTON, url: response.url }]] };
     return ctx.reply(response.text, options);
   }
