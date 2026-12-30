@@ -172,15 +172,33 @@ test('only an explicit local source choice reveals the matching fixed market', (
   assert.equal(c.picker.options[0].text, 'Choose a source');
   assert.deepEqual(c.visible(), []);
   const sources = ['ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
-    'USDC on OP Mainnet', 'USDC on Solana', 'BNB Binance-Peg USDC'];
+    'USDC on OP Mainnet', 'USDC on Solana', 'BNB Binance-Peg USDC', 'USDC on Polygon PoS', 'USDC on Avalanche'];
   assert.deepEqual(c.picker.options.slice(1).map(o => o.text), sources);
-  for (const [i, chain] of ['base', 'ethereum', 'arbitrum', 'optimism', 'solana', 'evm-56'].entries()) {
+  for (const [i, chain] of ['base', 'ethereum', 'arbitrum', 'optimism', 'solana', 'evm-56', 'polygon', 'avalanche'].entries()) {
     c.choose(i + 1);
     const path = i ? 'bridge/' + chain + '/usdc/base/usdc/#sourceToken' : 'swap/base/eth/usdc/#swap-workspace';
     assert.deepEqual(c.visible(), ['https://www.bitpont.com/' + path]);
   }
   c.choose(0);
   assert.deepEqual(c.visible(), []);
+});
+
+test('Polygon and Avalanche stay distinct through source changes and payment refreshes', () => {
+  const c = checkout();
+  c.refresh();
+  c.panel.open = true;
+  for (const [index, chain] of [[7, 'polygon'], [8, 'avalanche']]) {
+    c.jqueryChoose(index);
+    assert.deepEqual(c.visible(), ['https://www.bitpont.com/bridge/' + chain + '/usdc/base/usdc/#sourceToken']);
+    assert.equal(c.activate(index, 'click'), true);
+    assert.equal(c.activate(index === 7 ? 8 : 7, 'click'), false);
+    assert.deepEqual(c.visible(), []);
+    c.choose(index);
+    c.refresh();
+    assert.deepEqual(c.visible(), []);
+    assert.equal(c.picker.selectedIndex, 0);
+    c.panel.open = true;
+  }
 });
 
 test('review invalidation clears the choice even if the payment fragment is reused', () => {
@@ -250,12 +268,19 @@ test('the original option identifies its market even after a theme inserts anoth
   assert.deepEqual(c.visible(), []);
 });
 
-test('a cached six-market panel cannot reuse a review for another selector version', () => {
-  const c = checkout();
-  c.panel.dataset.picker = 'source';
-  c.refresh();
-  assert.equal(c.panel.hidden, true);
-  assert.deepEqual(c.visible(), []);
+test('a cached six-market panel or response cannot mix with the eight-market picker', () => {
+  for (const version of ['source', 'source-v2']) {
+    const c = checkout();
+    c.panel.dataset.picker = version;
+    c.refresh();
+    assert.equal(c.panel.hidden, true);
+    const current = checkout();
+    current.refresh();
+    current.choose(2);
+    current.send()({ ...success, fragments: { [fragment]: markup.replace('source-v3', version) } });
+    assert.equal(current.panel.hidden, true);
+    assert.deepEqual(current.visible(), []);
+  }
 });
 
 test('stale links are blocked even when a theme changes the checkout silently', () => {
