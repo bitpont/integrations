@@ -58,7 +58,8 @@ const usdcReview = {
 // https://github.com/trustwallet/wallet-core/blob/master/registry.json
 const trustCoinIds = new Map([
   ['ethereum', 60], ['base', 8453], ['arbitrum', 10042221],
-  ['optimism', 10000070], ['polygon', 966], ['avalanche', 10009000]
+  ['optimism', 10000070], ['polygon', 966], ['avalanche', 10009000],
+  ['evm-56', 20000714] // BNB Smart Chain (smartchain), not Smart Chain Legacy.
 ]);
 
 // Only called with the static market produced by a successful funding review.
