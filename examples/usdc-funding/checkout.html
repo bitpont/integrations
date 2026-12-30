@@ -89,7 +89,7 @@
       <div id="options" hidden>
         <label for="route" id="source">Optional funding source</label>
         <select id="route"></select>
-        <a class="action" id="open" target="_blank" rel="noopener noreferrer">Review on Bitpont ↗</a>
+        <a class="action" id="open" target="_blank" rel="noopener noreferrer" data-bitpont-invoice-market>Review on Bitpont ↗</a>
         <small id="notice">Check your own Base wallet, gas and minimum after fees. Replace any preset amount. Bitpont can earn fees. Confirm receipt before paying separately.</small>
       </div>
     </section>
@@ -119,6 +119,13 @@
   const gas = get('gas');
   const route = get('route');
   const link = get('open');
+  // Sticky summaries can copy the link while removing duplicate IDs and handlers.
+  const market = 'a[data-bitpont-invoice-market]';
+  function retireCopies() {
+    for (const copy of document.querySelectorAll(market)) {
+      if (copy !== link) copy.removeAttribute('href');
+    }
+  }
   const panel = get('options');
   const notice = get('notice');
   const warning = notice.textContent;
@@ -148,6 +155,7 @@
     get('explore').hidden = true;
     route.replaceChildren();
     link.removeAttribute('href');
+    retireCopies();
     link.textContent = '';
   }
   function hold(status) {
@@ -223,6 +231,7 @@
     return option;
   }
   function display(option) {
+    retireCopies();
     link.href = option.url;
     link.textContent = option.label + ' ↗';
   }
@@ -251,8 +260,16 @@
   const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
   for (const type of activations) {
     document.addEventListener(type, event => {
-      const copy = event.target.closest?.('#review a, a#open');
+      // A cached summary can be reinserted after a fresh check.
+      const copy = event.target.closest?.(market);
       if (copy && copy !== link) {
+        event.preventDefault();
+        copy.removeAttribute('href');
+        if (panel.contains(copy) || get('open') !== link) invalidate();
+        return;
+      }
+      const replacement = event.target.closest?.('#review a, a#open');
+      if (replacement && replacement !== link) {
         event.preventDefault();
         invalidate();
       }
