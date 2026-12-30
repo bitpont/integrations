@@ -1,4 +1,4 @@
-import { parseFundingOrder, reviewGasSource, reviewUsdcSource } from './funding.mjs';
+import { markets, parseFundingOrder, reviewGasSource, reviewUsdcSource } from './funding.mjs';
 
 const messages = {
   idle: 'Check the current balances and gas estimate.',
@@ -15,6 +15,20 @@ const messages = {
 function atomicDecimal(value, places) {
   const digits = value.padStart(places + 1, '0');
   return digits.slice(0, -places) + ('.' + digits.slice(-places)).replace(/\.?0+$/, '');
+}
+
+// Only used after the inspector has checked the exact asset, amount and gas.
+// Keep the input local. A market can open with its own preset amount.
+function checkedInput(source) {
+  const market = markets.find(m => m.network === source.network);
+  if (!market) {
+    // The source-only Binance-Peg USDC route uses 18 decimals.
+    return source.network === 'eip155:56' && source.decimals === 18
+      ? atomicDecimal(source.amount, 18) + ' Binance-Peg USDC on BNB Smart Chain' : undefined;
+  }
+  const native = source.asset === source.gas.asset;
+  const places = native ? (market.native === 'SOL' ? 9 : 18) : 6;
+  return atomicDecimal(source.amount, places) + ' ' + (native ? market.native : 'USDC') + ' on ' + market.name;
 }
 
 const gasReview = {
@@ -89,7 +103,12 @@ export function mountUsdcReview(root, order, read, options) {
   return mountReview(root, order, read, usdcReview, options);
 }
 
-function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}) {
+function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCurrent } = {}) {
+  // A checkout can change after the balance read and before a link is used.
+  function active() {
+    if (isCurrent === undefined) return true;
+    try { return isCurrent() === true; } catch { return false; }
+  }
   const terms = { ...order };
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
@@ -128,12 +147,15 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
     previous?.abort();
   }
 
-  function show(result, until) {
+  function show(result, until, source) {
     const delay = Number.isSafeInteger(until) ? remaining(until) : undefined;
     if (delay !== undefined && delay <= 0) return reset('expired');
     status.textContent = config.messages[result.state];
     if (result.state === 'shortfall') {
-      status.textContent = config.missing(result);
+      const input = checkedInput(source);
+      if (!input) return reset('check-source');
+      status.textContent = config.missing(result) + ' You checked ' + input +
+        '. Replace any preset amount on Bitpont.';
       function marketLink(label, href) {
         const link = doc.createElement('a');
         link.textContent = label;
@@ -141,7 +163,7 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         function open(event) {
-          if (destroyed || !review.contains(link) || remaining(until) <= 0) {
+          if (destroyed || !review.contains(link) || !active() || remaining(until) <= 0) {
             event.preventDefault();
             if (review.contains(link)) reset('expired');
             return;
@@ -185,7 +207,7 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
     if (destroyed) return;
     reset('checking');
     const delay = Number.isSafeInteger(terms.expiresAt) ? remaining(terms.expiresAt) : 0;
-    if (delay <= 0) return reset('expired');
+    if (delay <= 0 || !active()) return reset('expired');
     if (!parseFundingOrder(terms, config.mode)) return reset('unsupported');
     const current = pending = new AbortController();
     timer = setTimeout(() => reset('expired'), Math.min(delay, 2147483647));
@@ -193,9 +215,9 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
       const snapshot = await read(current.signal);
       if (current !== pending) return;
       clearTimeout(timer);
-      if (remaining(terms.expiresAt) <= 0) return reset('expired');
+      if (!active() || remaining(terms.expiresAt) <= 0) return reset('expired');
       const result = config.inspect(terms, snapshot);
-      show(result, result.validUntil);
+      show(result, result.validUntil, snapshot?.source);
     } catch {
       if (current === pending) reset('unknown');
     } finally {
