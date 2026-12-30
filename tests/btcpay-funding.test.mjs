@@ -49,8 +49,8 @@ test('rejects stale, mismatched and unready balances', () => {
 
 test('a verified zero Base balance shows the full shortfall for each supported source', () => {
   const destination = { ...destinationBalance, units: '0' };
-  assert.deepEqual(sources.slice(0, 7).map(s => s.id), [
-    'base-eth', 'ethereum-usdc', 'arbitrum-usdc', 'optimism-usdc', 'polygon-usdc', 'solana-usdc', 'avalanche-usdc'
+  assert.deepEqual(sources.map(s => s.id), [
+    'base-eth', 'ethereum-usdc', 'arbitrum-usdc', 'optimism-usdc', 'polygon-usdc', 'solana-usdc', 'avalanche-usdc', 'bnb-usdc'
   ]);
   for (const { id, network, asset, url } of sources) {
     const amount = id === 'bnb-usdc' ? { chainId: 56, decimals: 18, units: '50000000000000000000' } : { units: '50000000' };
@@ -129,4 +129,38 @@ test('only native Avalanche C-Chain USDC can fund a verified Base gap from Avala
   for (const change of [{status: 'pending'}, {status: 'paid'}, { expiresAt: now }, { amount: '18' }]) {
     assert.equal(review({}, { ...invoice, ...change }).url, undefined);
   }
+});
+
+test('Binance-Peg USDC funds a Base shortfall only with verified BNB Smart Chain balances', () => {
+  const id = 'bnb-usdc';
+  const source = { ...arbitrumSource, network: 'evm-56', chainId: 56, decimals: 18,
+    asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', units: '8000000000000000000', expiresAt: now + 3000 };
+  const review = (change = {}, order = invoice, balance = destinationBalance) =>
+    reviewBtcpayFunding(order, { destination: balance, source: { ...source, ...change } }, id, now);
+  const ready = review();
+  assert.equal(ready.state, 'shortfall');
+  assert.equal(ready.missingUnits, '7000000');
+  assert.equal(ready.validUntil, source.expiresAt);
+  assert.equal(ready.url, 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket');
+  assert.match(ready.label, /Binance-Peg USDC from BNB Smart Chain/);
+  assert.equal(ready.options.filter(s => s.id === id).length, 1);
+  assert.equal(JSON.stringify(ready).includes(invoice.accountId), false);
+  assert.equal(JSON.stringify(ready).includes(source.units), false);
+  assert.equal(review({ units: '1000000000000' }).url, ready.url);
+  for (const change of [
+    { asset: 'USDC' }, { asset: destination.asset }, { network: 'base' }, { chainId: 1 }, { chainId: '56' },
+    { chainId: undefined }, { decimals: undefined }, { decimals: 6 }, { decimals: '18' },
+    { units: '8000000' }, { units: '999999999999' }, { units: String(1n << 256n) },
+    { gasReady: false }, { accountId: 'other' }, { expiresAt: now }
+  ]) {
+    const denied = review(change);
+    assert.equal(denied.state, 'check-source');
+    assert.equal(denied.url, undefined);
+  }
+  for (const change of [{ network: 'evm-56' }, { asset: source.asset }, { chainId: 56 }, { decimals: 18 }]) {
+    assert.equal(review({}, { ...invoice, ...change }).state, 'unsupported');
+    assert.equal(review({}, invoice, { ...destinationBalance, ...change }).state, 'balance-unknown');
+  }
+  assert.equal(review({}, invoice, { ...destinationBalance, units: '25000000' }).state, 'covered');
+  assert.equal(review({}, { ...invoice, status: 'paid' }).state, 'unsupported');
 });
