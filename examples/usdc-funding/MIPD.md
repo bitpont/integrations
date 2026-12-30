@@ -6,7 +6,7 @@ The payer must already have connected that wallet and confirmed the same account
 
 ## Check one source
 
-Keep the adapter beside [funding.mjs](funding.mjs) and [source-panel.mjs](source-panel.mjs). Pass your existing mipd store and the original object the user selected from `store.getProviders()`. Explain that the wallet and the selected RPC services can see the payer address and balance requests. Mount only after the user chooses the source.
+Copy [mipd-funding.mjs](mipd-funding.mjs), [funding.mjs](funding.mjs) and [source-panel.mjs](source-panel.mjs) together from the same revision. Refresh cached modules together. Pass your existing mipd store and the original object the user selected from `store.getProviders()`. Explain that the wallet and the selected RPC services can see the payer address and balance requests. Mount only after the user chooses the source.
 
 ```js
 import { mountMipdFunding } from './mipd-funding.mjs';
@@ -38,8 +38,14 @@ Use the source the payer selects. Keep the independent Base balance check even i
 | Ethereum | 1 | `ethereum-usdc` | [Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) |
 | Arbitrum One | 42161 | `arbitrum-usdc` | [Arbitrum to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) |
 | OP Mainnet | 10 | `optimism-usdc` | [Optimism to Base](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket) |
+| [Avalanche C-Chain](https://build.avax.network/docs/primary-network) | 43114 | `avalanche-usdc` | [Avalanche to Base](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken) |
+| [Polygon PoS](https://docs.polygon.technology/pos/reference/rpc-endpoints) | 137 | `polygon-usdc` | [Polygon to Base](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) |
 
-Replace the source in the example with the chosen route. Pass a trusted, read-only Base [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) client as `baseRpc` alongside `store`. For example, a shopper on Arbitrum One can check an input of 8 USDC in millionths.
+Replace the source in the example with the chosen route. Pass a trusted, read-only Base [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) client as `baseRpc` alongside `store`. The bridge must fund the payer's own wallet on Base. Never substitute a merchant or checkout address.
+
+#### Ethereum, Arbitrum One and OP Mainnet
+
+These networks use ETH for gas. Use `reserveWei` and omit `gas`. For example, a shopper on Arbitrum One can check an input of 8 USDC in millionths.
 
 ```js
 const source = {
@@ -49,6 +55,26 @@ const source = {
 ```
 
 Supply a fresh total ETH reserve in wei as a decimal string. Include gas, approvals, network data fees and any additional source charge from the bridge. Use the earliest estimate expiry in Unix milliseconds. Check Base gas separately. If supplied, `source.network` must match the selected network in CAIP-2 form, `source.asset` must match the native USDC contract and `source.decimals` must be 6. The panel checks balances only. A fresh quote must cover the shortfall after fees.
+
+#### Avalanche C-Chain and Polygon PoS
+
+Use the full native USDC contract, network and decimal count on these two routes. Supply a separate gas estimate bound to the same payer and network. Omit `reserveWei`. For example, an Avalanche shopper can check 8 USDC using fresh estimates from the host.
+
+```js
+const network = 'eip155:43114';
+const source = {
+  kind: 'avalanche-usdc', network, decimals: 6,
+  asset: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',
+  amount: '8000000', expiresAt: inputExpiresAt,
+  gas: { network, symbol: 'AVAX', payer, units: totalAvaxAtomic, expiresAt: gasExpiresAt }
+};
+```
+
+For Polygon PoS, build a **new** estimate with `polygon-usdc`, `eip155:137`, `0x3c499c542cef5e3811e1192ce70d8cc03d5c3359` and `POL`. Use a positive integer string in 18-decimal native units for `gas.units`. Include the bridge's additional native charge, gas and approvals. Wrapped balances cannot pay gas. Check ETH on Base separately.
+
+Use the actual input and gas deadlines in Unix milliseconds. The first deadline across those estimates and the order ends the review. Recalculate both estimates when the payer, network or input changes. Skip the offer if a cost is unknown. The link opens at the source token so the customer can check both networks and enter a receiving address on a phone.
+
+### Verify the shortfall
 
 **Check funding balances** starts the reads. The example verifies the first exposed account, checks the networks before and after the reads, and pins balances to one recent block per network. It requests no account access, network switch or signature. With 18 USDC on Base, the example shows a 7 USDC gap only if the selected source can cover the input and reserve. The market link omits the address, order and amount. Check the actual minimum received, destination and [fees](https://www.bitpont.com/fees/) before deciding. Bitpont can earn fees on eligible routes.
 
