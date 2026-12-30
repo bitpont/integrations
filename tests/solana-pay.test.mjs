@@ -122,3 +122,50 @@ test('checks each reference as 32 bytes and keeps valid references out of the or
     assert.equal(solanaPayOrder(valid + '&%72eference=' + bad, terms), undefined);
   }
 });
+
+test('two invoices with the same merchant and amount require their own references', () => {
+  const first = '7'.repeat(44);
+  const second = '8'.repeat(44);
+  const terms = { ...checkout(), references: [first] };
+  const request = uri() + '&reference=' + second;
+  const snapshot = {
+    usdc: { accountId, network: sol.network, asset: mint, units: '18000000' },
+    source: { network: polygon.network, asset: polygon.asset, amount: '10000000',
+      gas: { accountId, network: polygon.network, asset: '0x' + '0'.repeat(40),
+        units: '2000000000000000000', requiredUnits: '1000000000000000' },
+      usdc: { accountId, network: polygon.network, asset: polygon.asset, units: '10000000' } },
+    validUntil: Date.now() + 15000
+  };
+  const stale = reviewUsdcSource(solanaPayOrder(request, terms), snapshot);
+  assert.equal(stale.url, undefined);
+  const order = solanaPayOrder(request, { ...terms, references: [second] });
+  assert.deepEqual(order, { network: sol.network, asset: mint, amount: terms.amount,
+    accountId, expiresAt: terms.expiresAt });
+  const review = reviewUsdcSource(order, snapshot);
+  assert.equal(review.missingUnits, '7000001');
+  assert.equal(review.url, 'https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket');
+});
+
+test('match the entire ordered reference list, including encoded parameters', () => {
+  const a = '1'.repeat(32);
+  const b = '9'.repeat(43);
+  const terms = { ...checkout(), references: [a, b] };
+  const pair = uri() + '&reference=' + a + '&%72eference=%39' + b.slice(1);
+  assert.equal(solanaPayOrder(pair, terms)?.amount, terms.amount);
+  for (const refs of [[], [a], [b, a], [a, a], [b, b], [a, b, b]]) {
+    const request = uri() + refs.map(ref => '&reference=' + ref).join('');
+    assert.equal(solanaPayOrder(request, terms), undefined);
+  }
+});
+
+test('distinguish an omitted reference policy from an empty or malformed list', () => {
+  const ref = '7'.repeat(44);
+  const request = uri() + '&reference=' + ref;
+  const terms = checkout();
+  const noRefs = { ...terms, references: [] };
+  assert.deepEqual(solanaPayOrder(uri(), noRefs), solanaPayOrder(request, terms));
+  assert.equal(solanaPayOrder(request, noRefs), undefined);
+  for (const references of [undefined, null, ref, { 0: ref, length: 1 }, Array(1), [null], ['']]) {
+    assert.equal(solanaPayOrder(request, { ...terms, references }), undefined);
+  }
+});
