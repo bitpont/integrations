@@ -231,8 +231,11 @@ export function reviewUsdcSource(order, snapshot) {
     o => o.from === from && o.inputSymbol === inputSymbol
   );
   if (!option || !coversFundingInput(from, source, accountId, source.gas?.requiredUnits)) return blocked;
-  return {
-    state: 'shortfall', validUntil, missingUnits: String(amount - available),
-    label: option.label, url: option.url
-  };
+  // On these two USDC forms, landing at the source token keeps the
+  // receiving address in view on narrow phones. Keep the reviewed path.
+  const focusToken = source.focusSourceToken === true &&
+    to.network === 'eip155:8453' && inputSymbol === 'USDC' &&
+    (from.network === 'eip155:43114' || from.network === 'eip155:137');
+  const url = focusToken ? option.url.replace(/#bridgeTicket$/, '#sourceToken') : option.url;
+  return { state: 'shortfall', validUntil, missingUnits: String(amount - available), label: option.label, url };
 }
