@@ -84,17 +84,12 @@ function picker(node) {
   }
 }
 
-// Check the exact bridge fragment used by each reviewed plugin build.
-const plugin = readFileSync(new URL('../examples/wordpress/coinbase-blocks/bitpont-base-blocks.php', import.meta.url), 'utf8');
-const version = plugin.match(/^ \* Version: ([^\s]+)$/m)?.[1];
-const bridgeAnchor = { '1.0.3': '#bridgeTicket', '1.0.4': '#sourceToken' }[version];
-assert.ok(bridgeAnchor);
 const fees = 'https://www.bitpont.com/fees/';
-const bnb = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/' + bridgeAnchor;
+const bnb = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken';
 // Checkout opens the same Base markets at the mobile form controls.
 const originals = fundingOptions(markets.find(m => m.name === 'Base')).map(route => {
   const market = new URL(route.url);
-  if (route.kind === 'bridge') market.hash = bridgeAnchor;
+  if (route.kind === 'bridge') market.hash = '#sourceToken';
   return market.href;
 });
 
@@ -233,13 +228,13 @@ test('the disclosure and each market have a touch target without styling the inl
 
 const sources = [
   ['ETH on Base', 'swap/base/eth/usdc/#swap-workspace'],
-  ['USDC on Ethereum', 'bridge/ethereum/usdc/base/usdc/' + bridgeAnchor],
-  ['USDC on Arbitrum One', 'bridge/arbitrum/usdc/base/usdc/' + bridgeAnchor],
-  ['USDC on OP Mainnet', 'bridge/optimism/usdc/base/usdc/' + bridgeAnchor],
-  ['USDC on Solana', 'bridge/solana/usdc/base/usdc/' + bridgeAnchor],
-  ['USDC on Polygon', 'bridge/polygon/usdc/base/usdc/' + bridgeAnchor],
-  ['USDC on Avalanche', 'bridge/avalanche/usdc/base/usdc/' + bridgeAnchor],
-  ['Binance-Peg USDC on BNB', 'bridge/evm-56/usdc/base/usdc/' + bridgeAnchor],
+  ['USDC on Ethereum', 'bridge/ethereum/usdc/base/usdc/#sourceToken'],
+  ['USDC on Arbitrum One', 'bridge/arbitrum/usdc/base/usdc/#sourceToken'],
+  ['USDC on OP Mainnet', 'bridge/optimism/usdc/base/usdc/#sourceToken'],
+  ['USDC on Solana', 'bridge/solana/usdc/base/usdc/#sourceToken'],
+  ['USDC on Polygon', 'bridge/polygon/usdc/base/usdc/#sourceToken'],
+  ['USDC on Avalanche', 'bridge/avalanche/usdc/base/usdc/#sourceToken'],
+  ['Binance-Peg USDC on BNB', 'bridge/evm-56/usdc/base/usdc/#sourceToken'],
 ];
 
 function choose(render, label) {
@@ -250,7 +245,7 @@ function choose(render, label) {
   return render(checkout);
 }
 
-test('the unnamed choice targets the exact market and form and ignores unknown sources', () => {
+test('the unnamed choice targets the swap workspace or bridge source token and ignores unknown sources', () => {
   const { render } = mount();
   const select = picker(render(checkout));
   assert.ok(select);
