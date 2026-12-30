@@ -7,7 +7,8 @@
         {%- assign show_usdc_help = false -%}
         {%- break -%}
       {%- endif -%}
-      {%- if item.error_message and item.error_message != blank -%}
+      {%- assign line_error = item.error_message | strip -%}
+      {%- if line_error != '' -%}
         {%- assign show_usdc_help = false -%}
         {%- break -%}
       {%- endif -%}
