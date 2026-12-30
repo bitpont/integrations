@@ -226,12 +226,13 @@ test('a fixed request-only Base reader still supports bridge checks', async t =>
   assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
 });
 
-function merchant(t, bridge, source) {
+function merchant(t, bridge, source, fields) {
   const { root, wallet, options, check, listeners, baseRpc } = setup(t, bridge);
   if (source) {
     options.source.kind = source.slug + '-usdc';
     wallet.chainId = source.chain;
   }
+  if (fields) Object.assign(options.source, fields);
   const invoice = { ...options.order, status: 'open', reviewId: 'version-1',
     checkoutId: 'a'.repeat(24), recipient: '0x' + '1'.repeat(40) };
   const checkout = { id: invoice.checkoutId, status: 'ACTIVE', address: invoice.recipient,
@@ -369,5 +370,38 @@ for (const source of [
     pending.resolve(word(8000000));
     await setImmediate();
     assert.equal(other.root.children[2].children.length, 0);
+  });
+}
+
+for (const checkout of [false, true]) {
+  const name = checkout ? 'Coinbase Business' : 'Wallet';
+  function baseSwap(t, fields) {
+    if (checkout) return merchant(t, false, undefined, fields);
+    const state = setup(t);
+    Object.assign(state.options.source, fields);
+    return { ...state, panel: state.mount() };
+  }
+
+  test(name + ' rejects stale source metadata before mounting a Base ETH swap', t => {
+    const arbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+    for (const fields of [
+      { amount: '8000000', network: 'eip155:42161', asset: arbitrum, decimals: 6 },
+      { network: 'eip155:1' }, { asset: base }, { asset: null },
+      { decimals: 6 }, { decimals: '18' }
+    ]) {
+      const { panel, root, wallet, listeners } = baseSwap(t, fields);
+      assert.equal(panel, undefined);
+      assert.equal(root.children.length, 0);
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(wallet.calls, []);
+    }
+  });
+
+  test(name + ' accepts matching native ETH metadata on Base', async t => {
+    const { wallet, check } = baseSwap(t, {
+      network: 'eip155:8453', asset: '0x' + '0'.repeat(40), decimals: 18
+    });
+    assert.deepEqual(wallet.calls, []);
+    assert.equal((await check()).href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
   });
 }
