@@ -4,10 +4,12 @@ Shoppers choose where they plan to pay. The helper offers these optional ways to
 
 | Intended payment network | Swap | Bridge native USDC from |
 | --- | --- | --- |
-| Base | [Base ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) | [Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket), [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), [Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [Avalanche](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket), [Polygon](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket) or [Optimism](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket) |
-| Solana | [SOL](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) | [Base](https://www.bitpont.com/bridge/base/usdc/solana/usdc/#bridgeTicket) |
+| Base | [Base ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) | [Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken), [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken), [Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken), [Avalanche](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken), [Polygon](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) or [Optimism](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken) |
+| Solana | [SOL](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) | [Base](https://www.bitpont.com/bridge/base/usdc/solana/usdc/#sourceToken) |
 
 For example, a shopper who holds native USDC on Ethereum and intends to pay on Base can choose **Base**, expand **Bridge USDC to Base from another network** and select **Ethereum**. These five extra sources never appear in the payment network picker. Check the source token contract before bridging. A bridged variant such as USDC.e may have a different contract.
+
+On a phone, the bridge opens at the source token. Check both networks, the amount and the receiving address before choosing **Compare routes**. Smaller screens may require scrolling. Swap links keep their original form target.
 
 Use this independent example for an existing USD checkout with [Stripe stablecoin payments](https://docs.stripe.com/payments/stablecoin-payments) enabled and a live PaymentIntent already bound to the Payment Element. Skip it for Stripe-hosted Checkout or an integration that creates the intent only on submit. Keep [stripe.mjs](stripe.mjs) beside [funding.mjs](funding.mjs).
 
@@ -90,6 +92,6 @@ Call `dispose()` **at the beginning of your submit handler**, before `elements.s
 
 Ask the shopper to verify [fees](https://www.bitpont.com/fees/), slippage, minimum received, gas and delivery time before approving a swap or bridge. Check delivery in their own wallet before returning to pay. Opening Bitpont or receiving funds in that wallet never settles the invoice.
 
-After a shopper follows a link, a local reminder names the destination network. The links still expire on schedule. A fresh network selection, payment method change or checkout teardown clears the reminder. No click is sent back to your server and the helper never infers delivery or payment from browser activity.
+After a shopper follows a link, a local reminder names the destination network. If the browser pauses timers in another tab, the helper checks the deadline and selected network when the checkout becomes visible again. An expired review removes the links and keeps only the reminder for the original selection. Choose a network again for a fresh check. A context menu alone creates no reminder. A fresh network selection, payment method change or checkout teardown clears the reminder. No click is sent back to your server and the helper never infers delivery or payment from browser activity.
 
 Run `node --test tests/stripe.test.mjs` from the repository root for offline coverage.
