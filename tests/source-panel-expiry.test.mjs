@@ -11,7 +11,7 @@ const start = 1700000000000;
 const row = (market, asset, units) => ({ accountId, network: market.network, asset, units });
 
 // Control both clocks independently and hold the browser's timer queue.
-function panel(t, gas = false) {
+function panel(t, gas = false, isCurrent) {
   const clock = { wall: 0, elapsed: 0 };
   t.mock.method(Date, 'now', () => start + clock.wall);
   t.mock.method(performance, 'now', () => clock.elapsed);
@@ -36,7 +36,7 @@ function panel(t, gas = false) {
         expiresAt: start + 5000 } }
   };
   const mount = gas ? mountGasReview : mountUsdcReview;
-  const view = mount(root, order, () => snapshot, { mobileWallet: 'trust' });
+  const view = mount(root, order, () => snapshot, { mobileWallet: 'trust', isCurrent });
   t.after(() => view.destroy());
   const [status, button, output] = root.children;
   function check() {
@@ -150,3 +150,92 @@ for (const gas of [false, true]) {
     });
   }
 }
+
+for (const gas of [false, true]) {
+  const market = gas ? 'gas' : 'USDC';
+  for (const [index, type] of [[0, 'click'], [3, 'auxclick'], [3, 'contextmenu']]) {
+    test(market + ' rejects ' + type + ' after the checkout changed', async t => {
+      let active = true;
+      const { check, output } = panel(t, gas, () => active);
+      await check();
+      const link = output.children[index];
+      assert.ok(link.href);
+      active = false;
+      const event = Object.assign(new Event(type, { cancelable: true }), { button: 1 });
+      assert.equal(link.dispatchEvent(event), false);
+      assert.equal(output.children.length, 0);
+      assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+    });
+  }
+}
+
+test('show the selected Base swap input separately from the payment gap and keep both out of URLs', async t => {
+  const { snapshot, status, output, check } = panel(t);
+  snapshot.source = {
+    network: base.network, asset: native, amount: '9000000000000000',
+    gas: { ...row(base, native, '11000000000000000'), requiredUnits: '2000000000000000' }
+  };
+  await check();
+  assert.match(status.textContent, /^7 USDC needed for this payment\. You checked 0\.009 ETH on Base\./);
+  assert.match(status.textContent, /Replace any preset amount on Bitpont/);
+  const market = 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace';
+  assert.equal(output.children[0].href, market);
+  assert.equal(output.children[3].href, 'https://link.trustwallet.com/open_url?coin_id=8453&url=' +
+    encodeURIComponent(market));
+  snapshot.source.amount = '9000000000000001';
+  await check();
+  assert.equal(output.children.length, 0);
+  assert.doesNotMatch(status.textContent, /You checked/);
+});
+
+test('bridge inputs use exact USDC and SOL units and disappear on return', async t => {
+  const { snapshot, status, output, check } = panel(t);
+  snapshot.source.amount = '8000001';
+  await check();
+  assert.match(status.textContent, /You checked 8\.000001 USDC on Ethereum\./);
+  const solana = markets.find(m => m.native === 'SOL');
+  const sol = '1'.repeat(32);
+  snapshot.source = {
+    network: solana.network, asset: sol, amount: '12345678901234567',
+    gas: { ...row(solana, sol, '12345678901234577'), requiredUnits: '10' }
+  };
+  await check();
+  assert.match(status.textContent, /You checked 12345678\.901234567 SOL on Solana\./);
+  output.children[0].dispatchEvent(new Event('click', { cancelable: true }));
+  assert.equal(output.children.length, 0);
+  assert.doesNotMatch(status.textContent, /You checked/);
+});
+
+test('gas funding keeps the source input distinct from the estimated ETH shortfall', async t => {
+  const { snapshot, status, output, check } = panel(t, true);
+  await check();
+  assert.match(status.textContent, /ETH needed for estimated gas\. You checked 8 USDC on Ethereum\./);
+  snapshot.source = {
+    network: ethereum.network, asset: native, amount: '10000000000000001',
+    gas: { ...row(ethereum, native, '10000000000000021'), requiredWei: '20' }
+  };
+  await check();
+  assert.match(status.textContent, /You checked 0\.010000000000000001 ETH on Ethereum\./);
+  assert.equal(output.children[0].href, 'https://www.bitpont.com/bridge/ethereum/eth/base/eth/#bridgeTicket');
+});
+
+test('checkout validation must succeed before and after the balance read', async t => {
+  let phase = 'ready';
+  const review = panel(t, false, () => {
+    if (phase === 'error') throw new Error('Checkout unavailable');
+    return phase === 'ready';
+  });
+  const pending = review.check();
+  phase = 'replaced';
+  await pending;
+  assert.equal(review.output.children.length, 0);
+  assert.match(review.status.textContent, /expired/);
+  phase = 'ready';
+  await review.check();
+  const link = review.output.children[0];
+  phase = 'error';
+  assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  assert.equal(review.output.children.length, 0);
+  await review.check();
+  assert.match(review.status.textContent, /expired/);
+});
