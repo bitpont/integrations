@@ -286,6 +286,33 @@ Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Play
 
 Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
 
+For a Base payment, a payer can also select [Binance-Peg USDC on BNB Smart Chain](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) as the input. Verify the contract and 18 decimals on both source records. The order and the [native USDC balance on Base](https://developers.circle.com/stablecoins/usdc-contract-addresses) use six decimals. Never use the pegged asset as payment.
+
+This synthetic example checks an 8-token input against a 7 USDC shortfall. In a checkout, supply fresh reads for the same payer and a current gas budget including any approval. Use the same snapshot with `mountUsdcReview` for the interactive version.
+
+```js
+import { reviewUsdcSource } from './funding.mjs';
+
+const accountId = 'local-session';
+const base = { accountId, network: 'eip155:8453', asset: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' };
+const peg = { network: 'eip155:56', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 };
+const order = { ...base, amount: '25010000', expiresAt: Date.now() + 60000 };
+const review = reviewUsdcSource(order, {
+  validUntil: Date.now() + 15000,
+  usdc: { ...base, units: '18010000' },
+  source: {
+    ...peg, amount: '8000000000000000000',
+    usdc: { ...peg, accountId, units: '9000000000000000000' },
+    gas: { accountId, network: peg.network, asset: '0x' + '0'.repeat(40),
+      units: '3000000000000000', requiredUnits: '2000000000000000' }
+  }
+});
+```
+
+Only offer the [BNB Smart Chain to Base market](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) while the review is fresh and returns a URL. The payer must enter their own Base wallet, check a fresh quote, [fees](https://www.bitpont.com/fees/), BNB gas and the minimum USDC received. Verify the actual Base credit and ETH for payment gas before requesting separate payment approval.
+
+For a same-network Base ETH swap, use this panel example.
+
 ```js
 import { mountUsdcReview } from './source-panel.mjs';
 
