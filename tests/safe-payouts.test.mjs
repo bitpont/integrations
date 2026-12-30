@@ -323,7 +323,7 @@ test('show one optional market for the net gap and clear it before a new read', 
   assert.equal(root.textContent, '7 USDC needed on Base.');
   assert.match(root.children[0].textContent, /Bitpont may earn fees/);
   const old = root.link;
-  assert.equal(old.href, reviewPayouts(batch(), opts).url);
+  assert.equal(old.href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken');
   assert.equal(old.rel, 'noopener noreferrer');
   assert.equal(old.target, '_blank');
   assert.ok(inspect(old) && inspect(old, 'auxclick'));
@@ -404,4 +404,26 @@ test('only the current request can invalidate a result and teardown stops new re
   await view.check(batch(), opts);
   assert.equal(root.textContent, '');
   assert.equal(calls.length, 6);
+});
+
+test('the browser distinguishes a wallet swap from a bridge to the Safe and checks the link again', async t => {
+  const { sdk } = mock();
+  const { view, root } = payoutView(t, sdk);
+  for (const chain of ['base', 'arbitrum', 'ethereum', 'optimism', 'polygon', 'avalanche', 'solana']) {
+    const swap = chain === 'base';
+    const source = swap ? 'base-eth' : chain + '-usdc';
+    const route = swap ? 'swap/base/eth/usdc/#swap-workspace' : 'bridge/' + chain + '/usdc/base/usdc/#sourceToken';
+    await view.check(batch(), { ...opts, source });
+    assert.equal(root.link.href, 'https://www.bitpont.com/' + route);
+    assert.match(root.children[0].textContent, swap ? /connected wallet/ : /receiving address on Base/);
+    root.link.href += '?unexpected';
+    assert.equal(inspect(root.link), false);
+    assert.equal(root.link, undefined);
+  }
+  for (const [field, value] of [['target', '_self'], ['rel', '']]) {
+    await view.check(batch(), opts);
+    root.link[field] = value;
+    assert.equal(inspect(root.link, 'click', 0), false);
+    assert.equal(root.link, undefined);
+  }
 });
