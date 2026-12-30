@@ -118,6 +118,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
         <option value="unknown">Balance unavailable</option>
         <option value="gas">No source gas</option>
         <option value="wrong">Different account</option>
+        <option value="chain">Wrong source network</option>
+        <option value="precision">Wrong token decimals</option>
         <option value="expired">Expired invoice</option>
         <option value="covered">Invoice paid</option>
         <option value="stale">Stale source balance</option>
@@ -184,7 +186,9 @@ async function simulateReview(id, signal) {
   if (chosen) snapshot.source = {
     accountId:mode === 'wrong' ? 'another-sample' : accountId,
     network:chosen.network, asset:chosen.asset, expiresAt:mode === 'stale' ? now : expiresAt,
-    ...(chosen.network === 'evm-56' ? {chainId:56, decimals:18} : {}),
+    // Simulate a provider returning a conflicting field despite a matching ticker.
+    chainId:mode === 'chain' ? (chosen.chainId === 1 ? 8453 : 1) : chosen.chainId,
+    decimals:mode === 'precision' ? (chosen.decimals === 6 ? 18 : 6) : chosen.decimals,
     units:chosen.network === 'evm-56' ? '8000000000000000000' :
       chosen.network === 'base' ? '30000000000000000' :
       chosen.network === 'avalanche' && demoBalance.value === '18' ? '8000000' : '50000000', gasReady:mode !== 'gas'
