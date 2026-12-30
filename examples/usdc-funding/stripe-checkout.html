@@ -76,7 +76,7 @@
     </article>
   </main>
   <script type="module">
-    import { mountStripeFunding, stripeFundingWindow } from './stripe.mjs';
+    import { mountStripeFundingPreview, stripeFundingWindow } from './stripe.mjs';
 
     const get = id => document.getElementById(id);
     const method = get('method'), state = get('state'), funding = get('funding');
@@ -112,32 +112,11 @@
       return snapshot;
     }
 
-    // Replace outbound URLs before interaction, including keyboard and context-menu use.
-    const markets = new WeakMap();
-    new MutationObserver(() => {
-      const notice = funding.querySelector('p');
-      const live = 'Bitpont opens in a new tab.';
-      if (notice?.textContent.includes(live)) {
-        notice.textContent = notice.textContent.replace(live, 'This demo previews Bitpont links locally.');
-      }
-      for (const link of funding.querySelectorAll('a')) {
-        if (markets.has(link)) continue;
-        markets.set(link, link.href);
-        link.href = '#route';
-        link.removeAttribute('target');
-      }
-    }).observe(funding, { childList: true, subtree: true });
-    function preview(event) {
-      const link = event.target.closest('a');
-      if (!link || event.defaultPrevented) return;
-      event.preventDefault();
-      if (event.type === 'auxclick' && event.button !== 1) return;
-      route.textContent = markets.get(link) || noRoute;
+    function preview(url) {
+      route.textContent = url;
       status.textContent = 'Local preview only. No new tab opened and no funds moved.';
       route.scrollIntoView({ block: 'nearest' });
     }
-    funding.addEventListener('click', preview);
-    funding.addEventListener('auxclick', preview);
     get('funding-form').addEventListener('reset', () => {
       route.textContent = noRoute;
       status.textContent = 'Network cleared. Choose a network to check again.';
@@ -155,8 +134,8 @@
       status.textContent = stage === 'paid' ? 'This sample order is already paid.' :
         stage === 'canceled' ? 'This sample order was canceled.' : 'No payment submitted.';
       if (submit.disabled) return;
-      dispose = mountStripeFunding(funding, element, 'sample', readWindow,
-        () => method.value === 'crypto' && state.value === stage && !submit.disabled);
+      dispose = mountStripeFundingPreview(funding, element, 'sample', readWindow,
+        () => method.value === 'crypto' && state.value === stage && !submit.disabled, preview);
       change({ elementType: 'payment', value: { type: method.value }, complete: true, collapsed: false });
     }
     method.addEventListener('change', render);
