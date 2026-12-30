@@ -8,40 +8,53 @@ This is an optional client example for apps already using [thirdweb wallets](htt
 
 The request helper accepts a narrow [EIP-681](https://eips.ethereum.org/EIPS/eip-681) form. It matches an explicit EVM mainnet chain ID, a supported native USDC contract, a hexadecimal recipient and an integer base-unit amount against the trusted invoice. The optional `pay-` prefix is supported. It skips transfers with missing chains, ENS names, scientific notation, extra parameters or other methods. It does not authenticate invoices.
 
-## Wire up the panel
+## Review from the source network
 
-Use the modules in this folder together. Pass a host-configured client, the active wallet, the verified payer address and your existing checkout data. The example uses Base as the payment network. The app supplies the user's input amount and an independently estimated source gas reserve as positive integer strings in base units. Pass Unix milliseconds for both deadlines.
+By default the wallet must be on the payment network. If the payer explicitly chooses Arbitrum USDC, the app can set `allowSourceChain: true` to let them stay on Arbitrum. The invoice still selects Base. This option requires the exact source contract and six decimals. A different connected network, USDC.e, a missing contract or a stale estimate prevents the review. The adapter never asks the wallet to switch chains.
+
+In an app using thirdweb v5, copy `thirdweb.mjs`, `erc20-request.mjs`, `source-panel.mjs` and `funding.mjs` together from the same reviewed repository revision. Retain the [license notice](../../LICENSE). The Partner Kit 1.2.0 ZIP omits the thirdweb adapter.
+
+Use a dedicated empty slot in an optional checkout component. Keep the payment controls independent so a missing module or an older cached reader cannot interrupt normal checkout.
 
 ```js
 import { base, arbitrum } from 'thirdweb/chains';
 import { getWalletBalance } from 'thirdweb/wallets';
 import { erc20PaymentOrder } from './erc20-request.mjs';
-import { thirdwebFundingReader } from './thirdweb.mjs';
-import { mountUsdcReview } from './source-panel.mjs';
+import * as thirdweb from './thirdweb.mjs';
 
 export function offerFunding(root, client, wallet, payer, invoice, uri, choice) {
   const order = erc20PaymentOrder(uri, invoice);
-  if (!order || !['base-eth', 'arbitrum-usdc'].includes(choice.id)) return;
+  if (!order || order.network !== 'eip155:8453' ||
+      typeof thirdweb.mountThirdwebFunding !== 'function') return;
+  const swap = choice?.id === 'base-eth';
+  if (!swap && choice?.id !== 'arbitrum-usdc') return;
+  const chain = swap ? base : arbitrum;
+  if (choice.network !== 'eip155:' + chain.id ||
+      !choice.asset || choice.decimals === undefined) return;
 
-  const swap = choice.id === 'base-eth';
-  const read = thirdwebFundingReader({
+  const panel = thirdweb.mountThirdwebFunding(root, {
     client, getWalletBalance, wallet, payer, order, destination: base,
+    allowSourceChain: !swap && choice.reviewOnSource === true,
     source: {
-      chain: swap ? base : arbitrum, token: swap ? 'native' : 'USDC',
-      amount: choice.units, gasReserve: choice.gasUnits, expiresAt: choice.expiresAt
+      chain, network: choice.network, token: swap ? 'native' : 'USDC',
+      asset: choice.asset, decimals: choice.decimals, amount: choice.units,
+      gasReserve: choice.gasUnits, expiresAt: choice.expiresAt
     }
   });
-  if (!read) return;
-  const panel = mountUsdcReview(root, order, read);
-  const clear = () => panel.destroy();
-  const unsubscribe = ['accountChanged', 'chainChanged', 'disconnect']
-    .map(event => wallet.subscribe(event, clear));
-  return () => {
-    clear();
-    unsubscribe.forEach(stop => stop());
-  };
+  if (panel) return () => panel.destroy();
 }
 ```
+
+Pass the original metadata from the payer's current selection and cost estimate. Never relabel a previous estimate after changing networks or tokens.
+
+| Choice | Network | Input asset | Decimals |
+| --- | --- | --- | --- |
+| `arbitrum-usdc` | `eip155:42161` | [Native USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) at `0xaf88d065e77c8cc2239327c5edb3a432268e5831` | 6 |
+| `base-eth` | `eip155:8453` | Native ETH, represented by `0x0000000000000000000000000000000000000000` | 18 |
+
+Use positive integer strings for `units` in the input's smallest unit and `gasUnits` in wei. Reserve enough ETH for source gas, approval costs and any additional native fees. Set `reviewOnSource` only after confirming the payer controls both addresses. Use Unix milliseconds for the estimate and invoice deadlines.
+
+Use distinct, trusted RPC endpoints for the two chains. Verify each provider's network and freshness independently. The SDK's balance response reports the requested chain and has no block timestamp. Withhold the option if a balance may be stale or committed elsewhere.
 
 For the 25 USDC example, `invoice` has the following fields.
 
@@ -54,13 +67,13 @@ For the 25 USDC example, `invoice` has the following fields.
 | `accountId` | Opaque local session ID for the payer |
 | `expiresAt` | Checkout deadline from the app |
 
-Use the returned cleanup function before changing an invoice, source or wallet, on payment start and on unmount. Create a new panel after revalidation. For a checkout that already has a verified [funding order](README.md#verify-one-source-for-a-usdc-shortfall), pass that order directly to the reader and skip the URI helper.
+Call the returned cleanup function if present before changing an invoice, estimate, payment method or wallet, on payment start and on unmount. Cancel, account changes, network changes and disconnects remove the panel and wallet subscriptions. Create a new panel only after revalidation. For a checkout that already has a verified [funding order](README.md#verify-one-source-for-a-usdc-shortfall), pass it directly to the panel and skip the URI helper. Custom interfaces using `thirdwebFundingReader` must manage their own subscriptions and clear stale results.
 
 ## What the customer sees
 
 1. **Check funding balances** uses [getWalletBalance](https://portal.thirdweb.com/references/typescript/latest/getWalletBalance) through the app’s configured client. The wallet address goes to its balance provider. No wallet address, recipient, amount or invoice goes into the Bitpont link.
 2. A covered balance stops the check. For a shortfall, the reader checks the selected input and source gas. Results expire after at most 15 seconds. Only use spendable balances. If funds are reserved elsewhere or the gas estimate is uncertain, withhold the option.
-3. On Bitpont.com, verify the receiving wallet, destination, [fees](https://www.bitpont.com/fees/), source costs and minimum received. In this example the minimum must cover 7 USDC. Keep ETH on Base for payment gas if needed. A market link cannot guarantee a quote or delivery.
+3. On Bitpont.com, verify the receiving wallet, destination, [fees](https://www.bitpont.com/fees/), source costs and minimum received. Send bridge funds only to the payer’s verified receiving wallet. In this example the minimum must cover 7 USDC after fees. Keep ETH on Base for payment gas if needed. A market link cannot guarantee a quote or delivery.
 4. On return, recheck receipt, spendable balances and invoice status. Review the original payment separately. No automatic retry or signature.
 
 Run `node --test tests/evm-wallet-funding.test.mjs` from the repository root. Tests use synthetic balance responses with no client credentials or network calls.
