@@ -136,6 +136,12 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         reset();
         if (keepReminder) result.append(reminder);
       };
+      // A phone can suspend the expiry timer while the shopper is in another tab.
+      // Recheck local state on return without fetching another checkout window.
+      const current = () => fresh() && selected();
+      doc.addEventListener('visibilitychange', () => {
+        if (!current()) expire();
+      }, { signal });
       timer = setTimeout(expire, remaining());
       result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
         'Bitpont opens in a new tab. Bitpont may earn a fee. Check gas, timing, your receiving wallet and minimum received. ' +
@@ -154,15 +160,19 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
           }
         }
         const link = make('a', item.label);
-        link.href = item.url;
+        // Open at the source token so the recipient and Compare routes fit on mobile.
+        const url = new URL(item.url);
+        if (item.kind === 'bridge') url.hash = 'sourceToken';
+        link.href = url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         const guard = event => {
-          if (!fresh() || !selected()) {
+          if (!current()) {
             event.preventDefault();
             expire();
             return;
           }
+          if (event.type === 'contextmenu') return;
           if (reminder || event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
           reminder = make('p', 'Check your wallet for USDC on ' + market.name +
             ' before trying again. Verify the order is still open and confirm payment separately with Stripe.');
@@ -170,6 +180,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         };
         link.addEventListener('click', guard);
         link.addEventListener('auxclick', guard);
+        link.addEventListener('contextmenu', guard);
         const row = make('p', '');
         row.append(link);
         (extra ? more : result).append(row);
