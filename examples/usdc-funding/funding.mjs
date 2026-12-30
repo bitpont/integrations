@@ -125,7 +125,8 @@ export function reviewGas(reserve, balance) {
 export function parseFundingOrder(order, mode) {
   const to = identify(order);
   if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
-  if (mode === 'usdc' && order.decimals !== undefined && order.decimals !== 6) return;
+  // Both modes check a USDC payment. Gas is priced separately in native units.
+  if (order.decimals !== undefined && order.decimals !== 6) return;
   if (mode === 'gas' && to.native !== 'ETH') return;
   const amount = units(order.amount, to);
   const { accountId, expiresAt } = order;
@@ -150,6 +151,7 @@ export function reviewGasSource(order, snapshot) {
   if (expiresAt <= Date.now()) return { state: 'expired' };
 
   function usdc(row, market) {
+    if (row?.decimals !== undefined && row.decimals !== 6) return;
     if (identify(row) === market && row.accountId === accountId) return units(row.units, market);
   }
   const available = usdc(snapshot.usdc, to);
@@ -157,6 +159,7 @@ export function reviewGasSource(order, snapshot) {
   if (available < amount) return { state: 'payment-shortfall', validUntil: expiresAt };
 
   const gas = snapshot.gas;
+  if (gas?.decimals !== undefined && gas.decimals !== 18) return { state: 'unknown' };
   const reserve = { network: to.network, accountId, asset: gasAsset(to).asset, units: gas?.requiredWei, expiresAt };
   const result = reviewGas(reserve, { ...gas, expiresAt });
   if (result.state === 'covered') return { state: 'covered', validUntil: expiresAt };
@@ -170,9 +173,15 @@ export function reviewGasSource(order, snapshot) {
   if (!coversFundingInput(from, source, accountId, source.gas?.requiredWei)) return blocked;
 
   const shortfall = { state: 'shortfall', missingWei: result.missingUnits, validUntil: expiresAt };
-  if (source.asset === option.from.asset) return { ...shortfall, label: option.label, url: option.url };
-  return { ...shortfall, label: 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name,
-    url: 'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket' };
+  // The source token and receiving field fit together on the two reviewed
+  // Arbitrum to Base gas forms. Other markets keep their original entry.
+  const focus = source.focusSourceToken === true &&
+    from.network === 'eip155:42161' && to.network === 'eip155:8453';
+  const native = source.asset === option.from.asset;
+  const label = native ? option.label : 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name;
+  const url = native ? option.url :
+    'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket';
+  return { ...shortfall, label, url: focus ? url.replace(/#bridgeTicket$/, '#sourceToken') : url };
 }
 
 // A source check needs its asset balance and enough native gas for the chosen
@@ -181,6 +190,11 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   const native = gasAsset(from);
   const input = units(source.amount, from);
   const gas = source.gas;
+  const tokenDecimals = from === binancePeg ? 18 : 6;
+  const inputDecimals = source.asset === native.asset ? native.decimals : tokenDecimals;
+  if ((source.accountId !== undefined && source.accountId !== accountId) ||
+      (source.decimals !== undefined && source.decimals !== inputDecimals) ||
+      (gas?.decimals !== undefined && gas.decimals !== native.decimals)) return false;
   if (!input || gas?.accountId !== accountId || gas.network !== from.network || gas.asset !== native.asset) {
     return false;
   }
@@ -189,6 +203,7 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   if (!fee || available === undefined || available < fee) return false;
   if (source.asset === native.asset) return available >= input + fee;
   const balance = source.usdc;
+  if (balance?.decimals !== undefined && balance.decimals !== tokenDecimals) return false;
   if (!matchesToken(source, from) || !matchesToken(balance, from) || balance.accountId !== accountId) return false;
   const tokens = units(balance.units, from);
   return tokens !== undefined && tokens >= input;
@@ -221,8 +236,6 @@ export function reviewUsdcSource(order, snapshot) {
   if (source?.network === binancePeg.network) {
     const base = to.network === 'eip155:8453';
     if (!base && to.native !== 'SOL') return blocked;
-    if ((source.accountId !== undefined && source.accountId !== accountId) ||
-        (source.gas?.decimals !== undefined && source.gas.decimals !== 18)) return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
