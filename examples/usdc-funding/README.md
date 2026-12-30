@@ -97,7 +97,11 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+Set the destination with `network` and `asset`. The panel starts with the local swap. Once the customer chooses a source, updating the destination on the same element keeps that exact asset and network when possible. For example, choosing USDC on Solana and changing the destination from Base to Ethereum gives the customer the [Solana to Ethereum USDC bridge](https://www.bitpont.com/bridge/solana/usdc/ethereum/usdc/#bridgeTicket).
+
+If that source no longer works, the panel asks for another source and hides the market link. This happens when the selected USDC is already on the destination network or a host disables native bridges. The previous choice returns if it becomes eligible again, unless the customer chose a replacement. A new element starts fresh. The panel stores no payment or wallet details.
+
+Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
 
 Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
