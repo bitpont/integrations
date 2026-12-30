@@ -425,6 +425,61 @@ test('a checkout store that disappears during activation retires the market', ()
   assert.deepEqual(links(view.render(checkout)).map(a => a.href), [fees]);
 });
 
+test('a responsive order summary cannot replay a copied market outside the React root', () => {
+  const view = mount();
+  const events = new Map(), anchors = [];
+  const marker = 'data-bitpont-blocks-market';
+  const scope = {
+    addEventListener(type, fn, capture) {
+      assert.equal(capture, true);
+      assert.ok(!events.has(type));
+      events.set(type, fn);
+    },
+    querySelectorAll(selector) {
+      return anchors.filter(a => selector === 'a[' + marker + '="' + a[marker] + '"]');
+    },
+  };
+  function mountMarket(source) {
+    picker(view.render(checkout)).props.onChange({ target: { value: source } });
+    const [market, fee] = links(view.render(checkout));
+    assert.equal(fee.ref, undefined);
+    const anchor = {
+      href: market.href, getRootNode: () => scope,
+      setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; },
+      closest(selector) { return selector === 'a[' + marker + ']' && this[marker] ? this : null; },
+    };
+    anchors.push(anchor);
+    market.ref?.(anchor);
+    return { anchor, detach: () => market.ref?.(null) };
+  }
+  function blocked(type, target) {
+    let cancelled = false;
+    events.get(type)?.({ target, preventDefault() { cancelled = true; } });
+    return cancelled;
+  }
+
+  const first = mountMarket('bnb'), next = mountMarket('base');
+  const summary = { ...first.anchor }, other = { ...next.anchor };
+  anchors.push(summary, other);
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const copy = { ...first.anchor };
+    assert.equal(blocked(type, copy), true);
+    assert.equal(copy.href, undefined);
+    assert.equal(blocked(type, first.anchor), false);
+    assert.equal(blocked(type, { href: fees }), false);
+  }
+  // Switching the method, changing the source or resetting the cart detaches the market ref.
+  first.detach();
+  assert.equal(summary.href, undefined);
+  assert.equal(other.href, next.anchor.href);
+  assert.equal(blocked('click', next.anchor), false);
+  next.detach();
+  assert.equal(other.href, undefined);
+  // A theme may cache a fragment and insert it after checkout changed.
+  assert.equal(blocked('click', { ...first.anchor }), true);
+});
+
 test('older sites without the Blocks API stay untouched', () => {
   for (const window of [{}, { wc: {} }, { wp: { plugins: { registerPlugin: assert.fail } } }]) {
     runInNewContext(script, { window });
