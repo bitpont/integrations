@@ -12,19 +12,26 @@ export const destination = Object.freeze({
 });
 
 export const sources = Object.freeze([
-  Object.freeze({ id: 'base-eth', network: 'base', asset: 'native', symbol: 'ETH',
+  Object.freeze({ id: 'base-eth', network: 'base', chainId: 8453, decimals: 18,
+    asset: 'native', symbol: 'ETH',
     label: 'Swap ETH for USDC on Base', url: 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' }),
-  Object.freeze({ id: 'ethereum-usdc', network: 'ethereum', asset: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', symbol: 'USDC',
+  Object.freeze({ id: 'ethereum-usdc', network: 'ethereum', chainId: 1, decimals: 6,
+    asset: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', symbol: 'USDC',
     label: 'Bridge USDC from Ethereum to Base', url: 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket' }),
-  Object.freeze({ id: 'arbitrum-usdc', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', symbol: 'USDC',
+  Object.freeze({ id: 'arbitrum-usdc', network: 'arbitrum', chainId: 42161, decimals: 6,
+    asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', symbol: 'USDC',
     label: 'Bridge USDC from Arbitrum to Base', url: 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket' }),
-  Object.freeze({ id: 'optimism-usdc', network: 'optimism', asset: '0x0b2c639c533813f4aa9d7837caf62653d097ff85', symbol: 'USDC',
+  Object.freeze({ id: 'optimism-usdc', network: 'optimism', chainId: 10, decimals: 6,
+    asset: '0x0b2c639c533813f4aa9d7837caf62653d097ff85', symbol: 'USDC',
     label: 'Bridge USDC from Optimism to Base', url: 'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket' }),
-  Object.freeze({ id: 'polygon-usdc', network: 'polygon', asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', symbol: 'USDC',
+  Object.freeze({ id: 'polygon-usdc', network: 'polygon', chainId: 137, decimals: 6,
+    asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', symbol: 'USDC',
     label: 'Bridge USDC from Polygon to Base', url: 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket' }),
-  Object.freeze({ id: 'solana-usdc', network: 'solana', asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC',
+  Object.freeze({ id: 'solana-usdc', network: 'solana', decimals: 6,
+    asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC',
     label: 'Bridge USDC from Solana to Base', url: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket' }),
-  Object.freeze({ id: 'avalanche-usdc', network: 'avalanche', asset: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', symbol: 'USDC',
+  Object.freeze({ id: 'avalanche-usdc', network: 'avalanche', chainId: 43114, decimals: 6,
+    asset: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', symbol: 'USDC',
     label: 'Bridge USDC from Avalanche C-Chain to Base', url: 'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket' }),
   Object.freeze({ id: 'bnb-usdc', network: 'evm-56', chainId: 56, decimals: 18,
     asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', symbol: 'Binance-Peg USDC',
@@ -74,7 +81,12 @@ function validUnits(value, limit = EVM_LIMIT) {
 
 function hasSourceUnits(source, balance) {
   if (!validUnits(balance.units, source.network === 'solana' ? SPL_LIMIT : EVM_LIMIT) || balance.units === '0') return false;
-  if (source.id !== 'bnb-usdc') return true;
+  // Legacy reads may omit these fields. A supplied value must agree with the
+  // selected asset. A Solana mint never has an EVM chain ID.
+  if (source.id !== 'bnb-usdc') {
+    return (balance.chainId === undefined || balance.chainId === source.chainId) &&
+      (balance.decimals === undefined || balance.decimals === source.decimals);
+  }
   // Reject dust below one millionth of a source token. Never add 18-decimal
   // source units to a six-decimal invoice or assume a bridge exchange rate.
   return balance.chainId === source.chainId && balance.decimals === source.decimals &&
