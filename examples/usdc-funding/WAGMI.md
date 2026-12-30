@@ -1,6 +1,6 @@
 # Review USDC funding with Wagmi Core and viem
 
-A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the panel can open a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). If they choose USDC on Arbitrum, it can open a [bridge to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket). The panel shows one market after checking the selected funds and gas. Bitpont can earn a fee on eligible routes.
+A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the panel can open a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace). If they choose USDC on Arbitrum, it can open a [bridge to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken). The panel shows one market after checking the selected funds and gas. Bitpont can earn a fee on eligible routes.
 
 ## Attach to an existing checkout
 
@@ -81,7 +81,7 @@ const panel = mountWagmiFunding(root, {
 
 For Arbitrum, a source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional for native USDC and gas tokens. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
 
-**Check funding balances** reads the destination from the verified order first. For example, 18 USDC against 25 on Base leaves 7 USDC to cover. Check the [Arbitrum to Base bridge](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) only if the selected source covers the input and reserve. Recheck the live minimum against the gap. Fund the payer's own wallet and verify credit before a separate checkout. The adapter never requests a network change or a signature. A connection change clears the review even when the new network is Base.
+**Check funding balances** reads the destination from the verified order first. For example, 18 USDC against 25 on Base leaves 7 USDC to cover. Check the [Arbitrum to Base bridge](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken) only if the selected source covers the input and reserve. Recheck the live minimum against the gap. Fund the payer's own wallet and verify credit before a separate checkout. The adapter never requests a network change or a signature. A connection change clears the review even when the new network is Base.
 
 ## Bridge Binance-Peg USDC to Base
 
