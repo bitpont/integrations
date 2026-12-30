@@ -18,7 +18,7 @@ export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
 
   // The URI helper and the source mapping make copies of the original terms.
   const payment = { ...order, asset: invoice.asset, recipient: invoice.recipient,
-    payer: invoice.payer, reviewId: invoice.reviewId, status: invoice.status };
+    payer: invoice.payer, decimals: invoice.decimals, reviewId: invoice.reviewId, status: invoice.status };
   const fields = ['chainId', 'token', 'network', 'asset', 'decimals', 'accountId', 'payer',
     'reviewId', 'usdcUnits', 'sourceReserveWei', 'estimateExpiresAt', 'openInMetaMask'];
   const selected = fields.map(key => choice[key]);
@@ -46,7 +46,7 @@ When a coupon drops a 25 USDC invoice to 18 USDC and the shopper already holds 1
 
 The adapter rechecks the order and estimate during balance reads and on direct or wallet link activation. When passing copies, use a synchronous `isCurrent` callback that returns exactly `true` only for the current checkout. The example detects edits in place. Destroy the panel before replacing the original objects, starting a payment or changing the method.
 
-Amounts and reserves are positive integer strings in atomic units. Use six decimals for USDC and 18 for native inputs. The host supplies a fresh reserve for gas and any additional native source charges. Include payment gas for a local swap and verify destination gas separately for a bridge. Both deadlines are Unix milliseconds.
+Amounts and reserves are positive integer strings in atomic units. Use six decimals for native USDC, 18 for Binance-Peg USDC and 18 for EVM gas tokens. The host supplies a fresh reserve for gas and any additional native source charges. Include payment gas for a local swap and verify destination gas separately for a bridge. Both deadlines are Unix milliseconds.
 
 - Use trusted public RPC transports. The selected providers see the payer address. The hosted link omits the address, invoice and amount.
 - The panel checks each RPC network before and after reading balances at one block on that network. A covered balance skips source reads. A network mismatch, failed read or expired estimate suppresses the link. A block must have a timestamp less than 30 seconds old and at most five seconds ahead of the local clock. The older block limits how long the review is displayed.
@@ -79,15 +79,51 @@ const panel = mountWagmiFunding(root, {
 });
 ```
 
-A source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
+For Arbitrum, a source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional for native USDC and gas tokens. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
 
 **Check funding balances** reads the destination from the verified order first. For example, 18 USDC against 25 on Base leaves 7 USDC to cover. Check the [Arbitrum to Base bridge](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) only if the selected source covers the input and reserve. Recheck the live minimum against the gap. Fund the payer's own wallet and verify credit before a separate checkout. The adapter never requests a network change or a signature. A connection change clears the review even when the new network is Base.
+
+## Bridge Binance-Peg USDC to Base
+
+If the payer is on BNB Smart Chain, keep their connected network selected. Offer [the Base bridge](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) only after they choose [Binance-Peg USDC](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d). Configure the Wagmi client with both `bsc` and `base` from `viem/chains` and trusted public transports. Keep `wagmi.mjs`, `funding.mjs` and `source-panel.mjs` from the same checkout.
+
+For example, a 25.01 USDC order and 18.01 USDC available on Base leave a 7 USDC gap. A selected input of 8 Binance-Peg USDC uses `'8000000000000000000'` atomic units. A 7 USDC gap uses `'7000000'` units on Base. Do not copy the destination shortfall into the source amount.
+
+```js
+import { mountWagmiFunding } from './wagmi.mjs';
+
+// The host verifies the open order and reads the payer's explicit choice.
+export function offerBnbBridge(root, config, payer, checkout) {
+  const { order, source, mobileWallet } = checkout;
+  if (order?.status !== 'open' || order.network !== 'eip155:8453' ||
+      source?.chainId !== 56 || source.token !== 'USDC') return;
+  return mountWagmiFunding(root, {
+    config, payer, order, source, mobileWallet, allowSourceChain: true,
+    isCurrent: () => checkout.order === order && checkout.source === source &&
+      checkout.mobileWallet === mobileWallet && checkout.pending === false
+  });
+}
+```
+
+Pass a live checkout object. Set `pending` to `false` only after ruling out pending approvals and payments. Destroy the panel before changing the payment method or replacing the checkout. The selected `source` must include all of these fields.
+
+| Field | Value |
+| --- | --- |
+| `chainId`, `token` | `56`, `'USDC'` |
+| `asset`, `decimals` | `'0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'`, `18` |
+| `amount` | The chosen token input as an integer string in 18-decimal units |
+| `gasReserve` | A fresh BNB budget in wei as an integer string, including applicable approvals |
+| `expiresAt` | Earliest estimate deadline in Unix milliseconds |
+
+The adapter checks the Base balance first. If funding is needed it checks BNB gas, the contract’s `decimals()` and the token balance at one BNB Chain block. A covered order skips BNB Chain reads. Both contract and precision are required even when connected on Base. BNB Smart Chain is a funding source only. The invoice must require [native USDC on Base](https://developers.circle.com/stablecoins/usdc-contract-addresses).
+
+On Bitpont, replace any preset with the chosen input. Verify the payer’s own Base address, quote expiry, [fees](https://www.bitpont.com/fees/), gas and minimum received. In the example the minimum after fees must cover 7 USDC. Wait for actual credit and check ETH for the Base payment before a separate approval. Neither opening the market nor returning to checkout confirms a transfer.
 
 ## Offer the same market in Trust Wallet or MetaMask
 
 Leave `mobileWallet` unset by default. When mounting the panel, use `mobileWallet: 'trust'` for a shopper who selects Trust Wallet or `mobileWallet: 'metamask'` for MetaMask. Keep that choice local to the checkout. Do not infer consent from the connected wallet or an invoice field.
 
-The direct Bitpont link stays available. A second [wallet browser link](ETHERS.md#offer-an-optional-wallet-browser) opens the same fixed market in the selected app. Trust Wallet also receives the source network. For example, an Arbitrum USDC to Base USDC bridge opens on Arbitrum. Both links expire together. Confirm the account and network again in the wallet app. On return, recheck balances before offering a separate payment approval.
+The direct Bitpont link stays available. A second [wallet browser link](ETHERS.md#offer-an-optional-wallet-browser) opens the same fixed market in the selected app. Trust Wallet also receives the source network. For example, an Arbitrum USDC to Base USDC bridge opens on Arbitrum. For Binance-Peg USDC, the [Wallet Core registry](https://github.com/trustwallet/wallet-core/blob/master/registry.json) identifies BNB Smart Chain as `smartchain` with coin ID `20000714`. Both links expire together. Confirm the account and network again in the wallet app. On return, recheck balances before offering a separate payment approval.
 
 ## Preview an x402 v2 payment
 
