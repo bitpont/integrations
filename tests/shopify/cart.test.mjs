@@ -129,8 +129,8 @@ test('Dawn staging wraps the same Liquid in an inert template and refuses to ove
   }).trim();
   const valid = view();
   assert.match(valid, /<script src="\/assets\/bitpont-dawn.js" defer="defer"><\/script>/);
-  assert.doesNotMatch(valid, /<template data-bitpont-dawn>/);
-  assert.equal(valid.match(/<template data-bitpont-dawn-v2>([\s\S]*?)<\/template>/)[1].trim(), render());
+  assert.doesNotMatch(valid, /<template data-bitpont-dawn(?:-v2)?>/);
+  assert.equal(valid.match(/<template data-bitpont-dawn-v3>([\s\S]*?)<\/template>/)[1].trim(), render());
   assert.doesNotMatch(valid.replace(/<template[\s\S]*?<\/template>/, ''), /href=|<form/);
   assert.match(valid, /<div data-bitpont-help><\/div>/);
   for (const mode of ['drawer', 'unknown', '', null]) assert.equal(view({}, true, mode), '');
@@ -153,7 +153,21 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
   const input = { validity: { valid: true }, value: '1', defaultValue: '1' };
   const error = { textContent: '' };
   const shell = { classList: { contains: () => false }, querySelectorAll: () => [input] };
-  const host = { isConnected: true, hasChildNodes: () => false, replaceChildren(node) { this.action = node; } };
+  const host = {
+    isConnected: true, hasChildNodes: () => false,
+    contains(link) { return this.market === link; },
+    querySelectorAll: () => host.market ? [host.market] : [],
+    replaceChildren(node) {
+      this.action = node;
+      const listeners = {};
+      this.market = node && {
+        href: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken',
+        addEventListener(type, fn) { listeners[type] = fn; },
+        removeAttribute(name) { delete this[name]; },
+        fire(type, preventDefault) { listeners[type]?.({ preventDefault }); }
+      };
+    },
+  };
   const wrapper = { id: 'shopify-section-template--123__help', querySelector: () => host };
   const original = {
     isConnected: true, closest: () => wrapper, innerHTML: render(),
@@ -173,7 +187,7 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
       querySelector: selector => selector.includes('cart-drawer') && !blocked ? null : shell,
       querySelectorAll: selector => {
         if (!selector.startsWith('template')) return [error];
-        const marker = legacy ? 'data-bitpont-dawn' : 'data-bitpont-dawn-v2';
+        const marker = legacy ? 'data-bitpont-dawn-v2' : 'data-bitpont-dawn-v3';
         return selector === 'template[' + marker + ']' ? [original] : [];
       },
       createElement: () => ({
@@ -199,7 +213,7 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
     saves.clear();
     await tick();
   };
-  return { host, error, callbacks, requests, edit, saved, tick };
+  return { host, input, saves, error, callbacks, requests, edit, saved, tick };
 }
 
 test('Dawn restores only the last matching local section after a successful save', async () => {
@@ -250,13 +264,80 @@ test('Dawn ignores an older section and unsupported cart controls', async () => 
   }
 });
 
-test('Dawn leaves full-cart and popup checkout submissions alone', async () => {
-  const { host, callbacks, requests } = await pageCart();
-  for (const form of ['cart-items', 'cart-notification']) {
-    callbacks.submit({ target: { closest: selector => selector === form } });
+test('Dawn retires funding on full-cart and popup submits without canceling checkout', async () => {
+  for (const id of ['cart', 'cart-notification-form']) {
+    const { host, callbacks, requests, saved } = await pageCart();
+    callbacks.submit({ target: { id: 'newsletter' } });
     assert.equal(host.action, 'local links');
+    const market = host.market;
+    callbacks.submit({ target: { id }, preventDefault: assert.fail });
+    assert.equal(host.action, undefined);
+    assert.equal(market.href, undefined);
+    await saved();
+    assert.equal(requests.length, 0);
   }
-  assert.equal(requests.length, 0);
+});
+
+test('a checkout submit aborts a pending section read and suppresses a late reply', async () => {
+  const { host, callbacks, requests, edit, saved, tick } = await pageCart();
+  edit();
+  await saved();
+  callbacks.submit({ target: { id: 'cart' }, preventDefault: assert.fail });
+  assert.equal(requests[0].options.signal.aborted, true);
+  requests[0].finish();
+  await tick();
+  assert.equal(host.action, undefined);
+});
+
+test('Dawn rechecks the visible cart and selected link before opening a market', async () => {
+  for (const type of ['click', 'auxclick', 'contextmenu']) {
+    for (const change of [
+      ({ input }) => { input.value = '51'; },
+      ({ input }) => { input.defaultValue = input.value = '2'; },
+      ({ error }) => { error.textContent = 'Out of stock'; },
+      ({ saves }) => { saves.add('pending'); },
+      ({ host }) => { host.market.href = 'https://example.invalid/'; },
+    ]) {
+      const fixture = await pageCart();
+      const { host, requests } = fixture;
+      const market = host.market;
+      market.fire(type, assert.fail);
+      assert.equal(host.action, 'local links');
+      change(fixture);
+      let blocked = false;
+      market.fire(type, () => { blocked = true; });
+      assert.equal(blocked, true);
+      assert.equal(market.href, undefined);
+      assert.equal(host.action, undefined);
+      assert.equal(requests.length, 0);
+    }
+  }
+});
+
+test('a late section response cannot validate a silently replaced quantity', async () => {
+  const { host, input, edit, saved, requests, tick } = await pageCart();
+  edit();
+  await saved();
+  input.defaultValue = input.value = '51';
+  requests[0].finish();
+  await tick();
+  assert.equal(host.action, undefined);
+});
+
+test('a detached link cannot open or clear a newly validated cart', async () => {
+  const { host, edit, saved, requests, tick } = await pageCart();
+  const old = host.market;
+  edit();
+  assert.equal(old.href, undefined);
+  await saved();
+  requests[0].finish();
+  await tick();
+  assert.notEqual(host.market, old);
+  let blocked = false;
+  old.fire('click', () => { blocked = true; });
+  assert.ok(blocked);
+  host.market.fire('click', assert.fail);
+  assert.equal(host.action, 'local links');
 });
 
 test('a product submit hides help without waiting for a Shopify event or response', async () => {
