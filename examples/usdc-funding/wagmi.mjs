@@ -15,6 +15,7 @@ const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigI
 export function wagmiX402Order(context, invoice) {
   const terms = parseFundingOrder(invoice, 'usdc');
   if (!terms || !terms.to.network.startsWith('eip155:') || invoice.expiresAt <= Date.now()) return;
+  if (invoice.status !== undefined && invoice.status !== 'open') return;
   const { resourceUrl, recipient, amount, accountId, expiresAt } = invoice;
   if (typeof resourceUrl !== 'string' || resourceUrl !== context?.paymentRequired?.resource?.url ||
       !URL.canParse(resourceUrl) || typeof recipient !== 'string' ||
@@ -31,7 +32,8 @@ export function wagmiX402Order(context, invoice) {
   return { network: market.network, asset: market.asset, amount, accountId, expiresAt };
 }
 
-export function mountWagmiFunding(root, { config, payer, order, source, mobileWallet, allowSourceChain }) {
+export function mountWagmiFunding(root, options) {
+  const { config, payer, order, source, mobileWallet, allowSourceChain, isCurrent: hostCurrent } = options;
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { chainId, token, amount, gasReserve, expiresAt } = source ?? {};
@@ -48,9 +50,13 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
   // Check metadata even after the shopper switches back to the payment network.
-  const { asset, decimals, payer: sourcePayer } = source;
-  if (sourcePayer !== undefined && (typeof sourcePayer !== 'string' ||
-      sourcePayer.toLowerCase() !== payer.toLowerCase())) return;
+  const { asset, decimals } = source;
+  if (order.status !== undefined && order.status !== 'open') return;
+  if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
+  if (source.reviewId !== undefined && source.reviewId !== order.reviewId) return;
+  for (const owner of [order.payer, source.payer]) {
+    if (owner !== undefined && (typeof owner !== 'string' || owner.toLowerCase() !== payer.toLowerCase())) return;
+  }
   if (source.network !== undefined && source.network !== from.network) return;
   if (source.accountId !== undefined && source.accountId !== terms.accountId) return;
   const expected = token === 'USDC' ? from.asset : native;
@@ -74,16 +80,22 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
     const values = fields.map(key => record[key]);
     return () => fields.every((key, index) => record[key] === values[index]);
   }
-  const sameOrder = unchanged(order, [
-    'network', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'recipient'
+  const sameOptions = unchanged(options, [
+    'config', 'payer', 'order', 'source', 'mobileWallet', 'allowSourceChain', 'isCurrent'
   ]);
-  const sameSource = unchanged(source, [
-    'chainId', 'network', 'asset', 'decimals', 'token', 'amount', 'gasReserve', 'expiresAt', 'accountId', 'payer'
-  ]);
+  const shared = ['network', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'payer'];
+  const sameOrder = unchanged(order, [...shared, 'recipient', 'resourceUrl', 'status']);
+  const sameSource = unchanged(source, [...shared, 'chainId', 'token', 'gasReserve', 'decimals']);
+  let disposed = false;
   function isCurrent() {
-    return sameOrder() && sameSource() && matches(getConnection(config));
+    try {
+      return !disposed && (hostCurrent === undefined || hostCurrent() === true) &&
+        sameOptions() && sameOrder() && sameSource() && matches(getConnection(config));
+    } catch { return false; }
   }
+  if (!isCurrent()) return;
 
+  let marketDeadline = 0;
   async function read(signal) {
     let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
@@ -142,15 +154,48 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
     };
     if (token === 'USDC') input.usdc = await sourceBlock.balance(from.asset);
     await sourceBlock.verifyChain();
+    check();
+    marketDeadline = validUntil;
     return { validUntil, usdc, source: input };
   }
 
-  // The panel also destroys itself on Cancel, so all exits must detach the watcher.
+  // The standalone panel predates isCurrent. Recheck both the direct and
+  // wallet links even when background timers or connection events are late.
+  const actions = ['click', 'auxclick', 'contextmenu'];
+  const capture = { capture: true };
+  function guard(event) {
+    const link = event.target.closest?.('a');
+    if (!link || link.href === 'https://www.bitpont.com/fees/') return;
+    if (isCurrent()) {
+      // Both panel versions handle expiry on click and show a refresh prompt.
+      // Only the newer panel checks a context menu opened after the deadline.
+      if (event.type !== 'contextmenu' || Date.now() < marketDeadline) return;
+    }
+    event.preventDefault();
+    panel.destroy();
+  }
+  let unwatch;
   const panel = mountUsdcReview(root, request, read, {
     mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
     isCurrent,
-    onDestroy: () => unwatch()
+    onDestroy() {
+      disposed = true;
+      for (const action of actions) root.removeEventListener(action, guard, capture);
+      unwatch?.();
+    }
   });
-  const unwatch = watchConnection(config, { onChange: panel.destroy });
-  return { destroy: panel.destroy };
+  try {
+    for (const action of actions) root.addEventListener(action, guard, capture);
+    const stop = watchConnection(config, { onChange: panel.destroy });
+    if (typeof stop !== 'function') return panel.destroy();
+    if (disposed) {
+      stop();
+      return;
+    }
+    unwatch = stop;
+    if (isCurrent()) return { destroy: panel.destroy };
+  } catch {
+    // An incomplete subscription cannot protect an active offer.
+  }
+  panel.destroy();
 }
