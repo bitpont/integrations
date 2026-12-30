@@ -20,12 +20,13 @@ function fixture() {
   return { stripe, invoice, intent };
 }
 
-test('return only a short window for the authorized merchant revision', async () => {
+test('return only a short window for the authorized merchant revision', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const { stripe, invoice } = fixture();
   const review = () => stripeFundingWindow(stripe, () => invoice);
-  assert.deepEqual(await review(), { revision, expiresAt: invoice.expiresAt });
+  assert.deepEqual(await review(), { revision, validForMs: 20000 });
   invoice.expiresAt = Date.now() + 90000;
-  assert.ok((await review()).expiresAt <= Date.now() + 30000);
+  assert.deepEqual(await review(), { revision, validForMs: 30000 });
   for (const patch of [{ status: 'paid' }, { amountCents: 0 }, { amountCents: 1000001 },
     { currency: 'eur' }, { expiresAt: Date.now() }, { revision: ' ' }, { intentId: 'cs_123' }]) {
     assert.equal(await stripeFundingWindow({}, () => ({ ...invoice, ...patch })), null);
@@ -109,7 +110,7 @@ test('ignore late responses on network changes, checkout submission and page exi
   await panel.choose('Base');
   await panel.choose('Solana');
   assert.ok(requests[0].signal.aborted);
-  const window = { revision, expiresAt: Date.now() + 10000 };
+  const window = { revision, validForMs: 10000 };
   requests[0].resolve(window);
   await setImmediate();
   assert.equal(panel.all('a').length, 0);
@@ -125,8 +126,8 @@ test('ignore late responses on network changes, checkout submission and page exi
 test('fail closed on unavailability, mismatched revision, expiry and delayed timers', async t => {
   const now = Date.now();
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
-  const snapshots = [null, { revision: 'other', expiresAt: now + 500 }, { revision, expiresAt: now },
-    { revision, expiresAt: now + 60000 }, { revision, expiresAt: now + 500 }];
+  const snapshots = [null, { revision: 'other', validForMs: 500 }, { revision, expiresAt: now + 500 },
+    ...[0, -1, 0.5, '500', 30001, 500].map(validForMs => ({ revision, validForMs }))];
   const panel = ui(t, async () => {
     const snapshot = snapshots.shift();
     if (!snapshot) throw new Error('offline');
@@ -147,7 +148,7 @@ test('fail closed on unavailability, mismatched revision, expiry and delayed tim
 test('remove expired links automatically and suppress them immediately before payment', async t => {
   const now = Date.now();
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
-  const panel = ui(t, () => ({ revision, expiresAt: Date.now() + 2000 }));
+  const panel = ui(t, () => ({ revision, validForMs: 2000 }));
   panel.method('crypto');
   await panel.choose('Solana');
   assert.equal(panel.all('a').length, 2);
@@ -169,7 +170,78 @@ test('cancel a stalled merchant review and never display its eventual response',
   await panel.choose('Base');
   t.mock.timers.tick(30000);
   assert.ok(pending.signal.aborted);
-  pending.resolve({ revision, expiresAt: Date.now() + 1000 });
+  pending.resolve({ revision, validForMs: 1000 });
   await setImmediate();
   assert.equal(panel.all('a').length, 0);
+});
+
+test('a slow shopper clock must not extend an invoice deadline', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const { stripe, invoice } = fixture();
+  invoice.expiresAt = now + 5000;
+  const snapshot = await stripeFundingWindow(stripe, () => invoice);
+  t.mock.timers.setTime(now - 10000);
+  const panel = ui(t, () => snapshot);
+  panel.method('crypto');
+  await panel.choose('Base');
+  assert.equal(panel.all('a').length, 2);
+  const [link] = panel.all('a');
+  t.mock.timers.tick(6000);
+  assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('one second of clock skew must not hide a fresh 30-second funding window', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const { stripe, invoice } = fixture();
+  invoice.expiresAt = now + 60000;
+  const snapshot = await stripeFundingWindow(stripe, () => invoice);
+  t.mock.timers.setTime(now - 1000);
+  const panel = ui(t, () => snapshot);
+  panel.method('crypto');
+  await panel.choose('Solana');
+  assert.equal(panel.all('a').length, 2);
+  t.mock.timers.tick(30000);
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('time spent waiting for the merchant response consumes the funding window', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const { stripe, invoice } = fixture();
+  invoice.expiresAt = now + 5000;
+  const snapshot = await stripeFundingWindow(stripe, () => invoice);
+  t.mock.timers.setTime(now - 10000);
+  let deliver;
+  const panel = ui(t, () => new Promise(resolve => { deliver = resolve; }));
+  panel.method('crypto');
+  await panel.choose('Base');
+  t.mock.timers.tick(4000);
+  deliver(snapshot);
+  await setImmediate();
+  assert.equal(panel.all('a').length, 2);
+  t.mock.timers.tick(1000);
+  assert.equal(panel.all('a').length, 0);
+  await panel.choose('Solana');
+  t.mock.timers.tick(5000);
+  deliver(snapshot);
+  await setImmediate();
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('use the earlier invoice deadline after the merchant rechecks the order', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  for (const [first, second] of [[5000, 9000], [9000, 5000], [1000, 9000]]) {
+    t.mock.timers.setTime(now);
+    const { stripe, invoice } = fixture();
+    let reads = 0;
+    const window = await stripeFundingWindow(stripe, () => {
+      if (++reads === 2) t.mock.timers.setTime(now + 1000);
+      return { ...invoice, expiresAt: now + (reads === 1 ? first : second) };
+    });
+    assert.deepEqual(window, first === 1000 ? null : { revision, validForMs: 4000 });
+  }
 });
