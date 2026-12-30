@@ -226,8 +226,13 @@ test('a fixed request-only Base reader still supports bridge checks', async t =>
   assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
 });
 
-function merchant(t, bridge) {
+function merchant(t, bridge, source, fields) {
   const { root, wallet, options, check, listeners, baseRpc } = setup(t, bridge);
+  if (source) {
+    options.source.kind = source.slug + '-usdc';
+    wallet.chainId = source.chain;
+  }
+  if (fields) Object.assign(options.source, fields);
   const invoice = { ...options.order, status: 'open', reviewId: 'version-1',
     checkoutId: 'a'.repeat(24), recipient: '0x' + '1'.repeat(40) };
   const checkout = { id: invoice.checkoutId, status: 'ACTIVE', address: invoice.recipient,
@@ -242,12 +247,12 @@ function merchant(t, bridge) {
   options.order.amount = '1';
   const panel = mountCoinbaseWallet(root, initial, read, options);
   t.after(() => {
-    panel.destroy();
+    panel?.destroy();
     assert.equal(listeners.size, 0);
     assert.deepEqual(wallet.eventNames(), []);
     assert.deepEqual(baseRpc.eventNames(), []);
   });
-  return { root, wallet, check, checkout, listeners };
+  return { root, wallet, check, checkout, listeners, panel };
 }
 
 test('Coinbase Business uses the selected provider for either funding source and cleans up on disconnect', async t => {
@@ -292,3 +297,184 @@ test('missing review or mismatched connected account leaves no wallet listeners 
     assert.deepEqual(wallet.calls, []);
   }
 });
+
+for (const source of [
+  { slug: 'arbitrum', chain: '0xa4b1', network: 'eip155:42161', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' },
+  { slug: 'optimism', chain: '0xa', network: 'eip155:10', asset: '0x0b2c639c533813f4aa9d7837caf62653d097ff85' },
+  { slug: 'avalanche', chain: '0xa86a', network: 'eip155:43114', symbol: 'AVAX',
+    asset: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', bridged: '0xa7d7079b0fead91f3e65f86e8915cb59c1a4c664' },
+  { slug: 'polygon', chain: '0x89', network: 'eip155:137', symbol: 'POL',
+    asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', bridged: '0x2791bca1f2de4661ed88a30c99a7a9449aa84174' }
+]) {
+  const kind = source.slug + '-usdc';
+  const target = source.symbol ? '#sourceToken' : '#bridgeTicket';
+  const url = 'https://www.bitpont.com/bridge/' + source.slug + '/usdc/base/usdc/' + target;
+
+  function estimate() {
+    const { network, asset, symbol } = source;
+    const token = { kind, network, asset, decimals: 6 };
+    if (!symbol) return token;
+    const gas = { network, symbol, payer, units: '20', expiresAt: Date.now() + 10000 };
+    return { ...token, reserveWei: undefined, gas };
+  }
+
+  test(kind + ' reads native USDC and gas for the selected payer only after a Base shortfall', async t => {
+    const { wallet, baseRpc, options, mount, check } = setup(t, true);
+    Object.assign(options.source, estimate());
+    wallet.chainId = source.chain;
+    wallet.available = 20n;
+    assert.ok(mount());
+    assert.deepEqual(wallet.calls, []);
+    assert.deepEqual(baseRpc.calls, []);
+    baseRpc.balance = word(25000000);
+    assert.equal(await check(), undefined);
+    assert.deepEqual(wallet.calls.map(([method]) => method),
+      ['eth_accounts', 'eth_chainId', 'eth_accounts', 'eth_chainId']);
+
+    baseRpc.balance = word(18000000);
+    const link = await check();
+    assert.equal(link.href, url);
+    const data = '0x70a08231' + '0'.repeat(24) + payer.slice(2);
+    assert.deepEqual(baseRpc.calls.at(-2), ['eth_call', [{ to: base, data }, '0x11']]);
+    assert.deepEqual(wallet.calls.slice(-4), [
+      ['eth_getBalance', [payer, '0x22']], ['eth_call', [{ to: source.asset, data }, '0x22']],
+      ['eth_accounts', []], ['eth_chainId', []]
+    ]);
+    wallet.available--;
+    assert.equal(await check(), undefined);
+    wallet.available++;
+    wallet.balance = word(7999999);
+    assert.equal(await check(), undefined);
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  });
+
+  test(kind + ' refuses conflicting terms and a wrong or changing chain', async t => {
+    for (const fields of [{ network: 'eip155:1' }, { asset: ethereum }, { decimals: 18 }]) {
+      const { options, mount, wallet } = setup(t, true);
+      Object.assign(options.source, estimate(), fields);
+      assert.equal(mount(), undefined);
+      assert.deepEqual(wallet.calls, []);
+    }
+    const { wallet, baseRpc, options, mount, check } = setup(t, true);
+    Object.assign(options.source, estimate());
+    assert.ok(mount());
+    assert.equal(await check(), undefined);
+    assert.deepEqual(baseRpc.calls, []);
+    wallet.chainId = source.chain;
+    Object.defineProperty(wallet, 'balance', { get() { wallet.chainId = '0x1'; return word(8000000); } });
+    assert.equal(await check(), undefined);
+  });
+
+  test(kind + ' clears the Coinbase bridge on disconnect and withholds it during payment', async t => {
+    const current = merchant(t, true, source, estimate());
+    assert.ok(current.panel);
+    const link = await current.check();
+    assert.equal(link.href, url);
+    current.wallet.emit('disconnect');
+    assert.equal(current.root.children.length, 0);
+    assert.equal(link.dispatchEvent(new Event('auxclick', { cancelable: true })), false);
+
+    const other = merchant(t, true, source, estimate());
+    const pending = Promise.withResolvers();
+    other.wallet.balance = pending.promise;
+    await other.check();
+    assert.equal(other.wallet.calls.at(-1)[0], 'eth_call');
+    other.checkout.status = 'PROCESSING';
+    pending.resolve(word(8000000));
+    await setImmediate();
+    assert.equal(other.root.children[2].children.length, 0);
+  });
+
+  if (!source.symbol) continue;
+
+  test(kind + ' requires native USDC and a separate, matching gas estimate before either provider is read', t => {
+    const { gas } = estimate();
+    const wrongGas = [
+      { symbol: 'ETH' }, { symbol: 'W' + source.symbol }, { network: 'eip155:1' },
+      { payer: '0x' + '1'.repeat(40) }, { payer: undefined }, { units: '0' }, { units: 20 },
+      { units: String(2n ** 256n) }, { expiresAt: Date.now() }, { expiresAt: undefined }
+    ];
+    for (const change of [
+      { network: undefined }, { asset: undefined }, { asset: source.bridged }, { decimals: undefined },
+      { gas: undefined }, { reserveWei: '20' }, { gas: undefined, reserveWei: '20' },
+      ...wrongGas.map(fields => ({ gas: { ...gas, ...fields } }))
+    ]) {
+      const fields = { ...estimate(), ...change };
+      const { options, mount, wallet, baseRpc } = setup(t, true);
+      Object.assign(options.source, fields);
+      assert.equal(mount(), undefined);
+      assert.deepEqual(wallet.calls, []);
+      assert.deepEqual(baseRpc.calls, []);
+      const checkout = merchant(t, true, source, fields);
+      assert.equal(checkout.panel, undefined);
+      assert.deepEqual(checkout.wallet.calls, []);
+    }
+  });
+
+  test(kind + ' drops an offer at gas expiry even when the order and input are still valid', async t => {
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const fields = estimate();
+    const { check, wallet } = merchant(t, true, source, fields);
+    const link = await check();
+    assert.equal(link.href, url);
+    now = fields.gas.expiresAt;
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+    const count = wallet.calls.length;
+    assert.equal(await check(), undefined);
+    assert.equal(wallet.calls.length, count);
+  });
+
+  test(kind + ' stops a pending source read at the gas deadline', async t => {
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const { options, mount, wallet, root, check } = setup(t, true);
+    const fields = estimate();
+    Object.assign(options.source, fields);
+    wallet.chainId = source.chain;
+    const pending = Promise.withResolvers();
+    wallet.balance = pending.promise;
+    assert.ok(mount());
+    await check();
+    assert.equal(wallet.calls.at(-1)[0], 'eth_call');
+    now = fields.gas.expiresAt;
+    pending.resolve(word(8000000));
+    await setImmediate();
+    assert.equal(root.children[2].children.length, 0);
+    assert.equal(wallet.calls.at(-1)[0], 'eth_call');
+  });
+}
+
+for (const checkout of [false, true]) {
+  const name = checkout ? 'Coinbase Business' : 'Wallet';
+  function baseSwap(t, fields) {
+    if (checkout) return merchant(t, false, undefined, fields);
+    const state = setup(t);
+    Object.assign(state.options.source, fields);
+    return { ...state, panel: state.mount() };
+  }
+
+  test(name + ' rejects stale source metadata before mounting a Base ETH swap', t => {
+    const arbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+    for (const fields of [
+      { amount: '8000000', network: 'eip155:42161', asset: arbitrum, decimals: 6 },
+      { network: 'eip155:1' }, { asset: base }, { asset: null },
+      { gas: { network: 'eip155:137', symbol: 'POL', payer, units: '20', expiresAt: Date.now() + 10000 } },
+      { decimals: 6 }, { decimals: '18' }
+    ]) {
+      const { panel, root, wallet, listeners } = baseSwap(t, fields);
+      assert.equal(panel, undefined);
+      assert.equal(root.children.length, 0);
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(wallet.calls, []);
+    }
+  });
+
+  test(name + ' accepts matching native ETH metadata on Base', async t => {
+    const { wallet, check } = baseSwap(t, {
+      network: 'eip155:8453', asset: '0x' + '0'.repeat(40), decimals: 18
+    });
+    assert.deepEqual(wallet.calls, []);
+    assert.equal((await check()).href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+  });
+}
