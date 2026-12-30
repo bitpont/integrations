@@ -25,8 +25,10 @@ function checkout() {
   const list = { children: items,
     addEventListener(type, fn) { on(this, type, fn); },
     before(label) { assert.ok(label.children.includes(picker)); } };
-  const panel = { dataset: { picker: /data-picker="([^"]+)/.exec(markup)[1] }, open: false, hidden: true, querySelector: s => s === 'ul.bitpont-sources' ? list : null };
-  const method = { checked: true, disabled: false };
+  const panel = { dataset: { picker: /data-picker="([^"]+)/.exec(markup)[1] }, open: false, hidden: true,
+    querySelector: s => s === 'ul.bitpont-sources' ? list : s === 'select' ? panel.replacement || picker : null };
+  const method = { checked: true, disabled: false,
+    matches: s => s === ':disabled' && (method.disabled || method.locked) };
   const form = {
     querySelector(selector) {
       if (selector === '#payment_method_coinbase_commerce_gateway') return method;
@@ -41,6 +43,7 @@ function checkout() {
       if (tag === 'label') return { append(...children) { this.children = children; } };
       assert.equal(tag, 'select');
       picker = { selectedIndex: 0, options: [], add(option) { this.options.push(option); },
+        matches: s => s === ':disabled' && (picker.disabled || picker.locked),
         addEventListener(event, fn) { on(this, event, fn); } };
       return picker;
     }
@@ -56,7 +59,7 @@ function checkout() {
   function jQuery(target) {
     if (typeof target === 'function') return target(jQuery);
     return { on(events, fn) {
-      if (target === picker && events === 'change') jqueryChange = fn;
+      if (target === picker && events.split(' ').includes('change')) jqueryChange = fn;
       on(target, events, fn);
       return this;
     } };
@@ -65,16 +68,17 @@ function checkout() {
   function Option(text, value = text) { Object.assign(this, { text, value }); }
   runInNewContext(script, { document, window, jQuery, Option });
   function send(action = 'update_order_review') {
-    let finish;
-    const xhr = { done(fn) { finish = fn; } };
+    let finish, complete;
+    const xhr = { done(fn) { finish = fn; }, always(fn) { complete = fn; } };
     emit(document, 'ajaxSend', {}, xhr, { url: '/store/?wc-ajax=' + action + '&locale=en' });
-    return body => finish?.(body);
+    return body => { finish?.(body); complete?.(); };
   }
   const signal = event => emit(document.body, event, {});
   const refresh = () => { signal('update_checkout'); send()(success); };
   return { panel, method, form, signal, send, refresh, items,
     get picker() { return picker; },
     choose(index) { picker.selectedIndex = index; emit(picker, 'change'); },
+    input(index) { picker.selectedIndex = index; emit(picker, 'input'); },
     activate(index, type) {
       let allowed = true;
       emit(list, type, { type, button: type === 'mouseup' ? 2 : 0,
@@ -85,6 +89,7 @@ function checkout() {
     jqueryChoose(index) { picker.selectedIndex = index; jqueryChange?.(); },
     visible: () => items.filter(item => !item.hidden).map(item => item.link.href),
     submit: () => emit(form, 'checkout_place_order', {}),
+    nativeSubmit: () => emit(form, 'submit', {}),
     resetForm: () => emit(form, 'reset', {}),
     restore: () => emit(window, 'pageshow', { persisted: true }) };
 }
@@ -206,7 +211,7 @@ test('review invalidation clears the choice even if the payment fragment is reus
   c.refresh();
   const picker = c.picker;
   for (const invalidate of [() => { c.method.checked = false; c.signal('payment_method_selected'); },
-    () => c.signal('checkout_error'), () => c.send('apply_coupon'), () => c.send(), c.restore, c.submit]) {
+    () => c.signal('checkout_error'), () => c.send('apply_coupon')({}), () => c.send(), c.restore, c.submit]) {
     c.choose(3);
     assert.equal(c.visible().length, 1);
     invalidate();
@@ -340,4 +345,70 @@ test('a rewritten market or lost tab isolation cannot open from the picker', () 
       assert.deepEqual(c.visible(), []);
     }
   }
+});
+
+test('input updates or clears the market before change fires', () => {
+  const c = checkout();
+  c.refresh();
+  c.panel.open = true;
+  for (let from = 1; from <= 8; from++) {
+    for (let to = 0; to <= 8; to++) {
+      c.choose(from);
+      c.input(to);
+      assert.deepEqual(c.visible(), to ? [c.items[to - 1].link.href] : []);
+      if (to) assert.equal(c.activate(to, 'click'), true);
+    }
+  }
+});
+
+test('a replaced picker or a disabled fieldset cannot authorize a stale link', () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
+    for (const control of ['replacement', 'picker', 'method']) {
+      const c = checkout();
+      c.refresh();
+      c.panel.open = true;
+      c.choose(5);
+      if (control === 'replacement') c.panel.replacement = { selectedIndex: 2 };
+      else c[control].locked = true;
+      assert.equal(c.activate(5, type), false);
+      assert.deepEqual(c.visible(), []);
+    }
+  }
+});
+
+test('a native submit clears the source without waiting for checkout_place_order', () => {
+  const c = checkout();
+  c.refresh();
+  c.panel.open = true;
+  c.choose(2);
+  assert.equal(c.nativeSubmit(), undefined);
+  assert.equal(c.panel.hidden, true);
+  assert.deepEqual(c.visible(), []);
+  c.refresh();
+  assert.equal(c.picker.selectedIndex, 0);
+});
+
+test('only a review started after all coupon requests settle can restore funding', () => {
+  const c = checkout();
+  c.refresh();
+  c.choose(5);
+  const apply = c.send('apply_coupon');
+  const remove = c.send('remove_coupon');
+  c.refresh();
+  assert.equal(c.panel.hidden, true);
+  apply({ result: 'success' });
+  const stale = c.send();
+  c.refresh();
+  assert.equal(c.panel.hidden, true);
+  const late = c.send();
+  remove(); // Transport errors still settle the request.
+  late(success);
+  assert.equal(c.panel.hidden, true);
+  assert.deepEqual(c.visible(), []);
+  c.refresh();
+  assert.equal(c.panel.hidden, false);
+  assert.equal(c.picker.selectedIndex, 0);
+  c.choose(7);
+  stale(success);
+  assert.deepEqual(c.visible(), [c.items[6].link.href]);
 });
