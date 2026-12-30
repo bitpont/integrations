@@ -345,3 +345,71 @@ test('mobile funding is opt-in and shares only the reviewed swap or bridge marke
     }
   }
 });
+
+test('skip pending payments, an earlier invoice and invalid host checks before subscribing', t => {
+  for (const change of [
+    o => { o.order.status = 'pending'; },
+    o => { o.order.payer = recipient; },
+    o => { o.order.reviewId = 'new'; o.source.reviewId = 'previous'; },
+    o => { o.isCurrent = () => 'yes'; },
+    o => { o.isCurrent = () => { throw new Error('Checkout unavailable'); }; }
+  ]) {
+    const { options, mount, calls, listeners } = fundingChoice(t, false);
+    change(options);
+    assert.equal(mount(), undefined);
+    assert.equal(listeners.size, 0);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('a discount, payment or source change during the Base read stops further requests', async t => {
+  for (const swap of [true, false]) {
+    for (const change of [
+      o => { o.order.amount = '18000000'; }, // The payer now has the full amount.
+      o => { o.order.expiresAt = Date.now() - 1; },
+      o => { o.order.status = 'approved'; },
+      o => { o.order = { ...o.order }; },
+      o => { o.source.amount = '1'; },
+      o => { o.source.gasReserve = '999'; },
+      o => { o.source = { ...o.source }; }
+    ]) {
+      const { options, mount, check, calls } = fundingChoice(t, swap, 'metamask');
+      const read = options.getWalletBalance;
+      options.getWalletBalance = request => {
+        change(options);
+        return read(request);
+      };
+      assert.ok(mount());
+      assert.equal(await check(), undefined);
+      assert.equal(calls.length, 1);
+    }
+  }
+});
+
+test('recheck direct and app links with the original checkout before navigation', async t => {
+  for (const type of ['click', 'auxclick', 'contextmenu']) {
+    for (const mobile of [false, true]) {
+      const { options, root, listeners, calls, mount, check } = fundingChoice(t, mobile, 'trust');
+      let current = true;
+      options.isCurrent = () => current;
+      assert.ok(mount());
+      const direct = await check();
+      const link = mobile ? root.children[2].children[3] : direct;
+      assert.ok(link.href);
+      const count = calls.length;
+      // The test DOM has no propagation. Model the link target during root capture.
+      function activate() {
+        const event = new Event(type, { cancelable: true });
+        Object.defineProperty(event, 'target', { value: { closest: () => link } });
+        return root.dispatchEvent(event);
+      }
+      assert.equal(activate(), true);
+      if (mobile) current = false;
+      else options.order.amount = '18000000';
+      assert.equal(activate(), false);
+      assert.equal(calls.length, count);
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(root.children, []);
+    }
+  }
+});
