@@ -5,14 +5,21 @@ import { runInNewContext } from 'node:vm';
 
 const addon = readFileSync(new URL('../examples/wordpress/coinbase/bitpont-base-help.php', import.meta.url), 'utf8');
 const fragment = '.woocommerce-checkout-payment';
-const success = { result: 'success', has_errors: false, reload: false,
-  fragments: { [fragment]: '<details class="bitpont-base-help" hidden></details>' } };
+// Use the add-on's static description for simulated review responses.
+const markup = addon.match(/'<details class="bitpont-base-help"[\s\S]*?<\/details>'/)?.[0]
+  .slice(1, -1).replace(/'\s*\.\s*'/g, '');
+assert.ok(markup);
+const success = { result: 'success', has_errors: false, reload: false, fragments: { [fragment]: markup } };
 
 function checkout() {
   const script = addon.match(/<<<'JS'\n([\s\S]*?)\nJS\b/)?.[1];
   assert.ok(script, 'The checkout must wait for a current review before displaying funding');
   const handlers = new Map();
-  const panel = { open: false, hidden: true };
+  const items = Array.from(markup.matchAll(/<li hidden data-source="([^"]+)"><a [^>]+href="([^"]+)"/g),
+    ([, source, href]) => ({ hidden: true, dataset: { source }, href }));
+  let picker;
+  const list = { children: items, before(label) { assert.ok(label.children.includes(picker)); } };
+  const panel = { open: false, hidden: true, querySelector: s => s === 'ul.bitpont-sources' ? list : null };
   const method = { checked: true, disabled: false };
   const form = {
     querySelector(selector) {
@@ -22,7 +29,16 @@ function checkout() {
     },
     classList: { contains: name => name === 'processing' && Boolean(form.processing) }
   };
-  const document = { body: {}, querySelector: s => s === 'form.checkout' ? form : null };
+  const document = {
+    body: {}, querySelector: s => s === 'form.checkout' ? form : null,
+    createElement(tag) {
+      if (tag === 'label') return { append(...children) { this.children = children; } };
+      assert.equal(tag, 'select');
+      picker = { selectedIndex: 0, options: [], add(option) { this.options.push(option); },
+        addEventListener(event, fn) { on(this, event, fn); } };
+      return picker;
+    }
+  };
   function on(target, events, fn) {
     for (const event of events.split(' ')) handlers.set(event, { target, fn });
   }
@@ -36,7 +52,8 @@ function checkout() {
     return { on(events, fn) { on(target, events, fn); return this; } };
   }
   const window = { addEventListener(name, fn) { on(window, name, fn); } };
-  runInNewContext(script, { document, window, jQuery });
+  function Option(text, value = text) { Object.assign(this, { text, value }); }
+  runInNewContext(script, { document, window, jQuery, Option });
   function send(action = 'update_order_review') {
     let finish;
     const xhr = { done(fn) { finish = fn; } };
@@ -45,13 +62,17 @@ function checkout() {
   }
   const signal = event => emit(document.body, event, {});
   const refresh = () => { signal('update_checkout'); send()(success); };
-  return { panel, method, form, signal, send, refresh,
+  return { panel, method, form, signal, send, refresh, items,
+    get picker() { return picker; },
+    choose(index) { picker.selectedIndex = index; emit(picker, 'change'); },
+    visible: () => items.filter(item => !item.hidden).map(item => item.href),
     submit: () => emit(form, 'checkout_place_order', {}),
+    resetForm: () => emit(form, 'reset', {}),
     restore: () => emit(window, 'pageshow', { persisted: true }) };
 }
 
 test('the classic payment panel starts hidden and gives market links room to tap', () => {
-  assert.match(addon, /<details class="bitpont-base-help" hidden>/);
+  assert.match(markup, /^<details class="bitpont-base-help"[^>]* hidden>/);
   assert.match(addon, /summary[^}]+min-height:\s*44px/);
   assert.match(addon, /li a[^}]+min-height:\s*44px/);
 });
