@@ -36,7 +36,7 @@ export function fundingOptions(token, settings) {
   // Aptos currently has a verified same-chain Panora market here, but no verified
   // incoming bridge in this example. Never manufacture a cross-chain option.
   const sources = to.network.startsWith('aptos') ? []
-    : markets.filter(m => m !== to && !m.network.startsWith('aptos:'));
+    : markets.filter(m => m !== to && !m.network.startsWith('aptos'));
   function option(from, inputSymbol) {
     const swap = from === to;
     const path = swap
@@ -113,7 +113,7 @@ export function reviewGas(reserve, balance) {
 
   // Aptos has no verified incoming bridge in this example. Do not expose
   // speculative gas routes when only the same-chain APT swap is verified.
-  if (market.network.startsWith('aptos:')) {
+  if (market.network.startsWith('aptos')) {
     return {state: 'shortfall', missingUnits: String(needed - available),
       expiresAt: Math.min(reserve.expiresAt, balance.expiresAt), options: []};
   }
