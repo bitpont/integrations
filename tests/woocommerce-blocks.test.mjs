@@ -97,14 +97,12 @@ test('checkout displays collapsed help with public Base routes and fees', () => 
   assert.equal(panel.props.open, undefined);
   const all = links(panel);
   const select = picker(panel);
-  if (select) {
-    for (const option of select.children.slice(1)) {
-      select.props.onChange({ target: { value: option.props.value } });
-      all.push(...links(render(checkout)));
-    }
+  assert.ok(select);
+  for (const option of select.children.slice(1)) {
+    select.props.onChange({ target: { value: option.props.value } });
+    all.push(...links(render(checkout)));
   }
-  const expected = [...originals, fees];
-  if (select) expected.push(bnb);
+  const expected = [...originals, fees, bnb];
   assert.deepEqual([...new Set(all.map(a => a.href))].sort(), expected.sort());
   for (const a of all) {
     assert.equal(a.target, '_blank');
@@ -177,7 +175,7 @@ test('a restored checkout waits for a successful cart read despite a cached tota
   finished = failed = true;
   assert.equal(render(checkout), null, 'failed reads also finish');
   failed = false;
-  assert.ok(links(render(checkout)).some(a => a.href === fees));
+  assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
   for (const field of ['hasFinishedResolution', 'hasResolutionFailed', 'getCartErrors']) {
     const saved = cart[field];
     delete cart[field];
@@ -211,7 +209,7 @@ test('an updated cart can drop the gateway before the payment store catches up',
   payment.getAvailablePaymentMethods = () => ({});
   assert.equal(render(checkout), null);
   payment.getAvailablePaymentMethods = () => ({ [id]: { name: id } });
-  assert.ok(links(render(checkout)).some(a => a.href === fees));
+  assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
 });
 
 test('the disclosure and each market have a touch target without styling the inline fee link', () => {
@@ -220,6 +218,69 @@ test('the disclosure and each market have a touch target without styling the inl
   for (const a of links(panel)) {
     if (a.href.endsWith('/fees/')) assert.equal(a.style, undefined);
     else assert.equal(a.style?.minHeight, 44);
+  }
+});
+
+const sources = [
+  ['ETH on Base', 'swap/base/eth/usdc/#swap-workspace'],
+  ['USDC on Ethereum', 'bridge/ethereum/usdc/base/usdc/#bridgeTicket'],
+  ['USDC on Arbitrum One', 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+  ['USDC on OP Mainnet', 'bridge/optimism/usdc/base/usdc/#bridgeTicket'],
+  ['USDC on Solana', 'bridge/solana/usdc/base/usdc/#bridgeTicket'],
+  ['USDC on Polygon', 'bridge/polygon/usdc/base/usdc/#bridgeTicket'],
+  ['USDC on Avalanche', 'bridge/avalanche/usdc/base/usdc/#bridgeTicket'],
+  ['Binance-Peg USDC on BNB', 'bridge/evm-56/usdc/base/usdc/#bridgeTicket'],
+];
+
+function choose(render, label) {
+  const select = picker(render(checkout));
+  const option = select.children.find(child => child.children[0] === label);
+  assert.ok(option, label);
+  select.props.onChange({ target: { value: option.props.value } });
+  return render(checkout);
+}
+
+test('the unnamed choice shows only its matching market and ignores unknown sources', () => {
+  const { render } = mount();
+  const select = picker(render(checkout));
+  assert.ok(select);
+  assert.equal(select.props.name, undefined);
+  assert.equal(select.props.required, undefined);
+  assert.equal(select.props.autoComplete, 'off');
+  assert.equal(select.props.style.minHeight, 44);
+  assert.equal(select.props.value, '');
+  assert.equal(select.children.length, 9);
+  for (const [label, path] of sources) {
+    const panel = choose(render, label);
+    assert.deepEqual(links(panel).map(a => a.href).sort(), [fees, 'https://www.bitpont.com/' + path].sort());
+    assert.doesNotMatch(JSON.stringify(panel), /1542|private@/);
+    if (label.includes('Binance-Peg')) assert.match(JSON.stringify(panel), /BNB Smart Chain/);
+  }
+  for (const value of ['', 'https://example.org/', '__proto__', 'USDC.e']) {
+    select.props.onChange({ target: { value } });
+    assert.equal(picker(render(checkout)).props.value, '');
+    assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
+  }
+});
+
+test('a different total, form reset or invalidated cart clears the previous source', () => {
+  const { render, cartStore, reset } = mount();
+  let total = 1550;
+  cartStore.getCartTotals = () => ({ currency_code: 'USD', total_price: String(total) });
+  for (const [label] of sources) {
+    assert.equal(links(choose(render, label)).length, 2);
+    total++;
+    assert.equal(picker(render(checkout)).props.value, '');
+    choose(render, label);
+    reset();
+    assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
+    const old = picker(choose(render, label));
+    cartStore.hasFinishedResolution = () => false;
+    assert.equal(render(checkout), null);
+    cartStore.hasFinishedResolution = () => true;
+    old.props.onChange({ target: { value: old.props.value } });
+    assert.equal(picker(render(checkout)).props.value, '');
+    assert.deepEqual(links(render(checkout)).map(a => a.href), [fees]);
   }
 });
 
