@@ -36,6 +36,27 @@ Amounts and reserves are positive integer strings in atomic units. Use six decim
 - A [connection change](https://wagmi.sh/core/api/actions/watchConnection) removes the panel, including pending results. Call `panel?.destroy()` on unmount or whenever the order, payer, provider configuration, funding choice or estimate changes. Revalidate before mounting again.
 - A balance check does not guarantee spendability or output. Check the recipient, live minimum, fees and gas on Bitpont. After funding, verify settlement and balances again before requesting separate payment approval. Keep the original checkout available.
 
+## Review from the source network
+
+By default the connected wallet must be on the payment network. If the payer has native USDC on Arbitrum One and an unpaid Base invoice, the app can also offer a review while the wallet is still on Arbitrum. Confirm the payer controls the same address on both networks. Ask which source to use. Check both RPC configurations independently.
+
+```js
+// After the payer chooses native Arbitrum USDC for an existing Base order.
+const panel = mountWagmiFunding(root, {
+  config, payer, order, allowSourceChain: true,
+  source: {
+    chainId: 42161, token: 'USDC', decimals: 6,
+    asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+    amount: choice.usdcUnits, gasReserve: choice.sourceReserveWei,
+    expiresAt: choice.estimateExpiresAt
+  }
+});
+```
+
+A source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
+
+**Check funding balances** reads the destination from the verified order first. For example, 18 USDC against 25 on Base leaves 7 USDC to cover. Check the [Arbitrum to Base bridge](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) only if the selected source covers the input and reserve. Recheck the live minimum against the gap. Fund the payer's own wallet and verify credit before a separate checkout. The adapter never requests a network change or a signature. A connection change clears the review even when the new network is Base.
+
 ## Offer the same market in Trust Wallet or MetaMask
 
 Leave `mobileWallet` unset by default. When mounting the panel, use `mobileWallet: 'trust'` for a shopper who selects Trust Wallet or `mobileWallet: 'metamask'` for MetaMask. Keep that choice local to the checkout. Do not infer consent from the connected wallet or an invoice field.
