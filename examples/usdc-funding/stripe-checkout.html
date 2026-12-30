@@ -115,7 +115,10 @@
     function preview(url) {
       route.textContent = url;
       status.textContent = 'Local preview only. No new tab opened and no funds moved.';
-      route.scrollIntoView({ block: 'nearest' });
+      // The panel appends the first wallet reminder after the preview callback.
+      queueMicrotask(() => {
+        if (route.textContent === url) route.scrollIntoView({ block: 'nearest' });
+      });
     }
     get('funding-form').addEventListener('reset', () => {
       route.textContent = noRoute;
