@@ -12,8 +12,12 @@ Shoppers can expand **Need USDC on Base?** after selecting the gateway. **Funds 
 | USDC on OP Mainnet (Optimism) | Bridge to Base | ETH |
 | USDC on Solana | Bridge to Base | SOL |
 | Binance-Peg USDC on BNB Smart Chain | Bridge to Base | BNB |
+| Native USDC on Polygon PoS | Bridge to Base | POL |
+| Native USDC on Avalanche C-Chain | Bridge to Base | AVAX |
 
-All six markets lead to native USDC on Base. For Arbitrum One and OP Mainnet, use [Circle’s native USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses). The legacy USDC.e token is unsupported. Check any extra bridge charge in ETH as well as gas and approval costs. A small transfer can be expensive. Always check the recipient and minimum received on a fresh quote.
+All eight markets lead to native USDC on Base. For Arbitrum One, OP Mainnet, Polygon PoS and Avalanche C-Chain, use [Circle’s native USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses). The legacy USDC.e token is unsupported. Keep the source gas token for network fees, approvals and any extra bridge charge. Check the ETH needed for your separate payment on Base. A small transfer can be expensive. Always check the recipient and minimum received on a fresh quote.
+
+For Polygon PoS (137) and Avalanche C-Chain (43114), confirm the exact source network and native USDC in the wallet before requesting a quote. Use your own address on Base (8453) as the destination. The add-on does not inspect your wallet or check token contracts.
 
 The bridge opens at the source token so the shopper can check both networks and the receiving address on a small screen. Scroll to compare routes if needed. The Base swap uses the connected wallet as the recipient.
 
@@ -29,17 +33,17 @@ The panel uses the [classic payment template](https://github.com/woocommerce/woo
 
 ## Check refresh and recovery
 
-Version 1.0.3 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
+Version 1.0.4 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
 
-WooCommerce can label an informational notice as a failed review. Version 1.0.3 accepts that response only when WooCommerce explicitly reports no errors, supplies a nonempty notice and returns the current eligible payment panel without requesting a reload. The picker starts empty after each refresh.
+WooCommerce can label an informational notice as a failed review. Version 1.0.4 accepts that response only when WooCommerce explicitly reports no errors, supplies a nonempty notice and returns the current eligible payment panel without requesting a reload. The picker starts empty after each refresh.
 
 Try these checks on a staging store before enabling the add-on.
 
-1. Expand the panel on a phone. Choose USDC on Arbitrum One, then OP Mainnet. Only the matching link should appear. Clear the source using your theme’s picker. All markets should disappear. Adding a placeholder or reordering the menu should keep each original option tied to its market.
+1. Expand the panel on a phone. Choose USDC on Arbitrum One, then OP Mainnet. Repeat with Polygon PoS and Avalanche C-Chain. Check that the selected link shows POL or AVAX respectively and excludes USDC.e. Only the matching link should appear. Clear the source using your theme’s picker. All markets should disappear. Adding a placeholder or reordering the menu should keep each original option tied to its market.
 2. Switch payment methods and back. The picker should close and clear. Apply a full discount, remove it and reselect the gateway. Confirm that an informational notice on a valid paid cart leaves a fresh picker available. A checkout error should hide it until a new review succeeds.
 3. Return from the market and recheck the total. If the panel remains hidden, refresh the checkout. The picker checks the source, payment method and link when opening a market. It cannot revoke a copied link or an already opened tab.
 
-Keep the standard classic checkout scripts and payment template active. Custom checkout AJAX endpoints, blocked inline scripts or a missing payment fragment can keep the panel hidden. Clear cached checkout HTML and scripts together after upgrading. Mixing the old and new payment fragments can leave help unavailable.
+Keep the standard classic checkout scripts and payment template active. Custom checkout AJAX endpoints, blocked inline scripts or a missing payment fragment can keep the panel hidden. Clear cached checkout HTML and scripts together after upgrading. Version 1.0.4 hides the picker if a cached six-source payment fragment or an older script is still in use.
 
 ## Payment stays with the merchant
 
@@ -47,6 +51,6 @@ Each link opens a fixed market in a new tab without referrer, order data, custom
 
 ## Offline check
 
-Run `php test.php` in this folder. It exercises 26 simulated script, gateway and checkout cases, including empty descriptions and repeated renders. It checks the six fixed markets and token labels, the fee disclosure and the removal of the temporary filter. It does not process a payment.
+Run `php test.php` in this folder. It exercises 26 simulated script, gateway and checkout cases, including empty descriptions and repeated renders. It checks the eight fixed markets and token labels, the fee disclosure and the removal of the temporary filter. It does not process a payment.
 
 From a repository checkout, run `node --test tests/woocommerce-classic.test.mjs` with Node.js 24 to simulate delayed replies, notices, errors, native and jQuery changes, rewritten links, form resets, coupons, cached responses and page restoration.
