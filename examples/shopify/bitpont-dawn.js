@@ -15,6 +15,10 @@
       !PUB_SUB_EVENTS.cartUpdate) return;
 
   const original = source.innerHTML;
+  const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  const marker = 'data-bitpont-dawn-market';
+  const selector = 'a[' + marker + ']';
+  const mounted = new Set();
   let revision = 0;
   let active;
   let waitForEdit = false;
@@ -25,7 +29,9 @@
     active?.abort();
     active = undefined;
     // A long press or another handler can retain a link after the panel is gone.
-    for (const link of host.querySelectorAll('a[href]')) link.removeAttribute('href');
+    for (const link of mounted) link.removeAttribute('href');
+    mounted.clear();
+    for (const copy of document.querySelectorAll(selector)) copy.removeAttribute('href');
     host.replaceChildren();
   }
 
@@ -53,6 +59,16 @@
       current.every(({ input, value }, i) => input === review[i].input && value === review[i].value);
   }
 
+  // A sticky summary can copy the markup without copying the link listeners.
+  // Check identity even when a cached copy appears after another cart refresh.
+  function rejectCopy(event) {
+    const link = event.target.closest?.(selector);
+    if (!link || mounted.has(link)) return;
+    event.preventDefault();
+    link.removeAttribute('href');
+  }
+  for (const type of activations) document.addEventListener(type, rejectCopy, true);
+
   function show(review) {
     if (!review) return;
     // Only the local, server-rendered template can supply link markup.
@@ -61,12 +77,16 @@
     // A restored quantity or late error can appear without an input event.
     for (const link of host.querySelectorAll('a[href]')) {
       const expected = link.href;
+      link.setAttribute(marker, '');
+      mounted.add(link);
       function guard(event) {
-        if (host.contains(link) && link.href === expected && matchesCart(review)) return;
+        const current = mounted.has(link) && host.contains(link);
+        if (current && link.href === expected && matchesCart(review)) return;
         event.preventDefault();
-        if (host.contains(link)) clear();
+        if (current) clear();
+        else link.removeAttribute('href');
       }
-      for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) link.addEventListener(type, guard);
+      for (const type of activations) link.addEventListener(type, guard);
     }
 
     // Dawn hides the native disclosure marker. Keep summary as the only control.
