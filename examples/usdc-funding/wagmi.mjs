@@ -48,7 +48,9 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
   // Check metadata even after the shopper switches back to the payment network.
-  const { asset, decimals } = source;
+  const { asset, decimals, payer: sourcePayer } = source;
+  if (sourcePayer !== undefined && (typeof sourcePayer !== 'string' ||
+      sourcePayer.toLowerCase() !== payer.toLowerCase())) return;
   if (source.network !== undefined && source.network !== from.network) return;
   if (source.accountId !== undefined && source.accountId !== terms.accountId) return;
   const expected = token === 'USDC' ? from.asset : native;
@@ -67,10 +69,25 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
   if (!matches(wallet) || deadline <= Date.now() ||
       !config.chains.some(c => c.id === chainId) || !config.chains.some(c => c.id === targetId)) return;
 
+  // A checkout can refresh an estimate or invoice without a connection event.
+  function unchanged(record, fields) {
+    const values = fields.map(key => record[key]);
+    return () => fields.every((key, index) => record[key] === values[index]);
+  }
+  const sameOrder = unchanged(order, [
+    'network', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'recipient'
+  ]);
+  const sameSource = unchanged(source, [
+    'chainId', 'network', 'asset', 'decimals', 'token', 'amount', 'gasReserve', 'expiresAt', 'accountId', 'payer'
+  ]);
+  function isCurrent() {
+    return sameOrder() && sameSource() && matches(getConnection(config));
+  }
+
   async function read(signal) {
     let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
-      if (signal.aborted || Date.now() >= validUntil || !matches(getConnection(config))) {
+      if (signal.aborted || Date.now() >= validUntil || !isCurrent()) {
         throw new Error('Refresh the wallet and checkout');
       }
     }
@@ -131,6 +148,7 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
   // The panel also destroys itself on Cancel, so all exits must detach the watcher.
   const panel = mountUsdcReview(root, request, read, {
     mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
+    isCurrent,
     onDestroy: () => unwatch()
   });
   const unwatch = watchConnection(config, { onChange: panel.destroy });
