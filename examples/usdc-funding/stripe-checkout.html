@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>USDC checkout rehearsal · Bitpont</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f1f5f4; color: #152f30; font: 1rem/1.5 system-ui, sans-serif }
+    main { max-width: 62rem; margin: auto; padding: 5vh min(5vw, 2rem) }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); letter-spacing: -.04em; margin: .25rem 0 }
+    h2 { font-size: 1.15rem; margin: 0 0 1rem }
+    header, .total { display: flex; justify-content: space-between; align-items: center; gap: .75rem }
+    header { color: #086155; font-size: .9rem; font-weight: 650 }
+    article { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; margin-top: 1.75rem }
+    section, aside { min-width: 0; border: 1px solid #d5e0dc; border-radius: 1rem; padding: min(5vw, 1.6rem) }
+    section { background: white }
+    aside { background: #e4efec; align-self: start }
+    label { display: block; font-weight: 600 }
+    select, button { font: inherit; border: 1px solid #96b0ad; border-radius: .55rem; padding: .65rem; cursor: pointer }
+    select { color: inherit; background: white; margin: .4rem 0 1rem; width: 100% }
+    button { font-weight: 600; background: transparent; color: inherit }
+    #submit { width: 100%; background: #085c53; color: white; border: 0; margin-top: .5rem }
+    :disabled { opacity: .6; cursor: default }
+    a, summary { color: #06594e; font-weight: 600; cursor: pointer; display: block; padding: .65rem 0 }
+    summary { display: list-item }
+    #funding p { margin: .3rem 0 }
+    #funding p:has(a) { border-top: 1px solid #e1ebe7 }
+    output { display: block; overflow-wrap: anywhere; font: .9rem/1.6 monospace }
+    @media (max-width: 43rem) { article { grid-template-columns: 1fr } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>Bitpont · Offline example <button id="reset" type="button">Reset</button></header>
+    <h1>Try a USDC checkout</h1>
+    <p>Choose Crypto and a destination. Select a swap or bridge to inspect its URL here.
+      This rehearsal uses a sample order and stays on this page.</p>
+    <article>
+      <section>
+        <h2 class="total">Sample order <span>$15.99 USD</span></h2>
+        <label>Payment method
+          <select id="method"><option value="card">Card</option><option value="crypto">Crypto</option></select>
+        </label>
+        <div id="funding"></div>
+        <button id="submit" type="button">Simulate checkout submission</button>
+        <p id="status" role="status">No wallet, Stripe account or payment required.</p>
+      </section>
+      <aside>
+        <h2>Merchant controls</h2>
+        <label>Checkout state
+          <select id="state">
+            <option value="open">Open order</option>
+            <option value="offline">Funding check unavailable</option>
+            <option value="paid">Order already paid</option>
+          </select>
+        </label>
+        <strong>Market preview</strong>
+        <output id="route">No market selected.</output>
+        <p>In this demo, links expire after 12 seconds. After choosing a route, wait for the links to clear.
+          Check the reminder, then change the payment method or simulate submission.</p>
+      </aside>
+    </article>
+  </main>
+  <script type="module">
+    import { mountStripeFunding, stripeFundingWindow } from './stripe.mjs';
+
+    const get = id => document.getElementById(id);
+    const method = get('method'), state = get('state'), funding = get('funding');
+    const submit = get('submit'), status = get('status'), route = get('route');
+    const noRoute = route.textContent;
+    let dispose, change;
+
+    // Synthetic objects only. In production the merchant runs this check on the server.
+    const element = {
+      on(name, listener) { if (name === 'change') change = listener; },
+      off(name, listener) { if (name === 'change' && change === listener) change = undefined; }
+    };
+    async function readWindow() {
+      if (state.value === 'offline') throw new Error('Simulated outage');
+      const invoice = { revision: 'sample', intentId: 'pi_example', status: state.value,
+        currency: 'usd', amountCents: 1599, expiresAt: Date.now() + 12000 };
+      const mock = { paymentIntents: { retrieve: async () => ({
+        object: 'payment_intent', id: invoice.intentId, currency: 'usd', amount: 1599,
+        livemode: true, payment_method_types: ['card', 'crypto'], status: 'requires_payment_method',
+        payment_method: null, latest_charge: null, last_payment_error: null, next_action: null,
+        canceled_at: null, processing: null, amount_received: 0, amount_capturable: 0
+      }) } };
+      return stripeFundingWindow(mock, () => invoice);
+    }
+
+    // Replace outbound URLs before interaction, including keyboard and context-menu use.
+    const markets = new WeakMap();
+    new MutationObserver(() => {
+      const notice = funding.querySelector('p');
+      const live = 'Bitpont opens in a new tab.';
+      if (notice?.textContent.includes(live)) {
+        notice.textContent = notice.textContent.replace(live, 'This demo previews Bitpont links locally.');
+      }
+      for (const link of funding.querySelectorAll('a')) {
+        if (markets.has(link)) continue;
+        markets.set(link, link.href);
+        link.href = '#route';
+        link.removeAttribute('target');
+      }
+    }).observe(funding, { childList: true, subtree: true });
+    function preview(event) {
+      const link = event.target.closest('a');
+      if (!link || event.defaultPrevented) return;
+      event.preventDefault();
+      if (event.type === 'auxclick' && event.button !== 1) return;
+      route.textContent = markets.get(link) || noRoute;
+      status.textContent = 'Local preview only. No new tab opened and no funds moved.';
+      route.scrollIntoView({ block: 'nearest' });
+    }
+    funding.addEventListener('click', preview);
+    funding.addEventListener('auxclick', preview);
+    funding.addEventListener('change', () => {
+      route.textContent = noRoute;
+      status.textContent = 'Only this sample order is being checked.';
+    });
+
+    function render() {
+      dispose?.();
+      route.textContent = noRoute;
+      submit.disabled = state.value === 'paid';
+      status.textContent = submit.disabled ? 'This sample order is already paid.' : 'No payment submitted.';
+      if (submit.disabled) return;
+      dispose = mountStripeFunding(funding, element, 'sample', readWindow);
+      change({ elementType: 'payment', value: { type: method.value }, complete: true, collapsed: false });
+    }
+    method.addEventListener('change', render);
+    state.addEventListener('change', render);
+    submit.addEventListener('click', () => {
+      dispose();
+      route.textContent = noRoute;
+      submit.disabled = method.disabled = state.disabled = true;
+      status.textContent = 'Funding controls removed before submission. No payment sent. Reset to try again.';
+    });
+    get('reset').addEventListener('click', () => {
+      method.disabled = state.disabled = false;
+      method.value = 'card';
+      state.value = 'open';
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
