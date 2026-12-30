@@ -13,14 +13,24 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
   const terms = parseFundingOrder(request, 'gas');
   const { provider, chainId, token, amount, reserveWei, expiresAt } = source ?? {};
   const { requiredWei, expiresAt: gasDeadline } = gas ?? {};
+  if (!Number.isSafeInteger(chainId)) return;
   const from = markets.find(m => m.network === 'eip155:' + chainId);
-  if (!terms || from?.native !== 'ETH' || from === terms.to || !Number.isSafeInteger(chainId) ||
+  if (!terms || from?.native !== 'ETH' || from === terms.to ||
       !['USDC', 'ETH'].includes(token) || !positive(amount) || !positive(reserveWei) ||
       gas?.paidBy !== 'payer' || gas.accountId !== terms.accountId || gas.network !== terms.to.network ||
       gas.amount !== request.amount || !positive(requiredWei) || !Number.isSafeInteger(gasDeadline) ||
       !Number.isSafeInteger(expiresAt) || !provider || typeof wallet?.request !== 'function' ||
       typeof wallet.on !== 'function' || typeof wallet.removeListener !== 'function' ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === ZeroAddress) return;
+
+  // An older host may supply only a chain ID and ticker. Never reinterpret
+  // a more specific selection as a different token or payer session.
+  const { network, accountId: sourceAccount, asset, decimals, focusSourceToken } = source;
+  const inputAsset = token === 'ETH' ? ZeroAddress : from.asset;
+  if (network !== undefined && network !== from.network) return;
+  if (sourceAccount !== undefined && sourceAccount !== terms.accountId) return;
+  if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== inputAsset)) return;
+  if (decimals !== undefined && decimals !== (token === 'ETH' ? 18 : 6)) return;
 
   const deadline = Math.min(request.expiresAt, expiresAt, gasDeadline);
   if (deadline <= Date.now()) return;
@@ -43,7 +53,9 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
     }
     async function verifyChain(rpc, id) {
       check();
-      if (await rpc.send('eth_chainId', []) !== '0x' + id.toString(16) ||
+      const chain = await rpc.send('eth_chainId', []);
+      check();
+      if (chain !== '0x' + id.toString(16) ||
           (await rpc.getNetwork()).chainId !== BigInt(id)) throw new Error('Check the RPC network');
       check();
     }
@@ -87,7 +99,7 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
           await verifyChain(provider, chainId);
           const sourceBlock = await block(provider);
           const input = {
-            network: from.network, amount, asset: token === 'ETH' ? ZeroAddress : from.asset,
+            network: from.network, amount, asset: inputAsset, focusSourceToken,
             gas: await eth(provider, from, sourceBlock, reserveWei)
           };
           if (token === 'USDC') input.usdc = await usdc(provider, from, sourceBlock);
@@ -102,10 +114,26 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
     }
   }
 
+  let disposed = false;
   function cleanup() {
-    for (const event of events) wallet.removeListener(event, panel.destroy);
+    disposed = true;
+    for (const event of events) {
+      try { wallet.removeListener(event, panel.destroy); } catch { /* Continue removing the others. */ }
+    }
   }
+  // Expire the panel even while a wallet or source RPC is still pending.
+  request.expiresAt = deadline;
   const panel = mountGasReview(root, request, read, { mobileWallet, onDestroy: cleanup });
-  for (const event of events) wallet.on(event, panel.destroy);
-  return panel;
+  try {
+    for (const event of events) {
+      wallet.on(event, panel.destroy);
+      if (disposed) break;
+    }
+    if (!disposed && Date.now() < deadline) return panel;
+  } catch {
+    // An incomplete subscription cannot guard a visible review.
+  }
+  // A wallet may signal a change synchronously before attaching the handler.
+  if (disposed) cleanup();
+  else panel.destroy();
 }
