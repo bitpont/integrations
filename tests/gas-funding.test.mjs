@@ -80,3 +80,23 @@ test('a fresh gas balance closes the gap without rounding, payment or retry', ()
     assert.deepEqual(reviewGas(reserve, snapshot(base, units)), {state:'covered', options:[]});
   }
 });
+
+test('gas estimates and balances must agree on native precision and EVM chain ID when supplied', () => {
+  for (const market of markets) {
+    const decimals = market === solana ? 9 : 18;
+    const metadata = {decimals};
+    if (market !== solana) metadata.chainId = Number(market.network.split(':')[1]);
+    const reserve = {...snapshot(market, '10'), ...metadata};
+    for (const amount of ['0', '10']) {
+      const balance = {...snapshot(market, amount), ...metadata};
+      const good = reviewGas(reserve, balance);
+      assert.equal(good.state, amount === '0' ? 'shortfall' : 'covered');
+      assert.equal(good.options.length, amount === '0' ? 6 : 0);
+      for (const bad of [{decimals: 6}, {decimals: String(decimals)}, {decimals: null},
+        {chainId: market === ethereum ? 8453 : 1}, {chainId: String(metadata.chainId)}, {chainId: null}]) {
+        assert.deepEqual(reviewGas({...reserve, ...bad}, balance), {state: 'unsupported', options: []});
+        assert.deepEqual(reviewGas(reserve, {...balance, ...bad}), {state: 'balance-unknown', options: []});
+      }
+    }
+  }
+});
