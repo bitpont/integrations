@@ -49,6 +49,8 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
 
   // Check metadata even after the shopper switches back to the payment network.
   const { asset, decimals } = source;
+  if (source.network !== undefined && source.network !== from.network) return;
+  if (source.accountId !== undefined && source.accountId !== terms.accountId) return;
   const expected = token === 'USDC' ? from.asset : native;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
   if (decimals !== undefined && decimals !== (token === 'USDC' ? 6 : 18)) return;
