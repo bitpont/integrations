@@ -112,3 +112,41 @@ test('a clock advance observed during review cannot be taken back to extend it',
   assert.equal(output.children[0].dispatchEvent(event), false);
   assert.equal(output.children.length, 0);
 });
+
+for (const gas of [false, true]) {
+  const market = gas ? 'gas' : 'USDC';
+  for (const [index, target] of [[0, 'browser'], [3, 'wallet']]) {
+    test(market + ' ' + target + ' menu checks expiry without consuming a fresh review', async t => {
+      const { clock, check, output, status } = panel(t, gas);
+      const menu = link => link.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+      await check();
+      const link = output.children[index];
+      assert.ok(menu(link));
+      assert.equal(output.children[index], link);
+      // The timer is still queued when the shopper long presses.
+      clock.elapsed = 5000;
+      assert.equal(menu(link), false);
+      assert.match(status.textContent, /expired/);
+      assert.equal(output.children.length, 0);
+    });
+
+    test(market + ' ' + target + ' inspection and cancelled clicks preserve the current choice', async t => {
+      const { check, output } = panel(t, gas);
+      await check();
+      const previous = output.children[index];
+      await check();
+      const link = output.children[index];
+      const cancelled = new Event('click', { cancelable: true });
+      cancelled.preventDefault();
+      link.dispatchEvent(cancelled);
+      assert.equal(output.children[index], link);
+      const aux = button => Object.assign(new Event('auxclick', { cancelable: true }), { button });
+      assert.ok(link.dispatchEvent(aux(2)));
+      assert.equal(output.children[index], link);
+      assert.equal(previous.dispatchEvent(new Event('contextmenu', { cancelable: true })), false);
+      assert.equal(output.children[index], link);
+      assert.ok(link.dispatchEvent(aux(1)));
+      assert.equal(output.children.length, 0);
+    });
+  }
+}
