@@ -24,6 +24,7 @@ test('total the whole batch and return only the selected market, without financi
     ['base-eth', 'swap/base/eth/usdc/#swap-workspace'],
     ['arbitrum-usdc', 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
     ['optimism-usdc', 'bridge/optimism/usdc/base/usdc/#bridgeTicket'],
+    ['polygon-usdc', 'bridge/polygon/usdc/base/usdc/#bridgeTicket'],
     ['avalanche-usdc', 'bridge/avalanche/usdc/base/usdc/#bridgeTicket']
   ]) {
     const result = reviewPayouts(batch(), { ...opts, source });
@@ -236,7 +237,8 @@ test('moving the clock backwards cannot extend a pending review', async t => {
 
 test('new treasury funding choices require an independent fresh Base USDC shortfall', async () => {
   for (const [source, chain] of [
-    ['arbitrum-usdc', 'Arbitrum'], ['optimism-usdc', 'Optimism'], ['avalanche-usdc', 'Avalanche']
+    ['arbitrum-usdc', 'Arbitrum'], ['optimism-usdc', 'Optimism'],
+    ['polygon-usdc', 'Polygon'], ['avalanche-usdc', 'Avalanche']
   ]) {
     const options = { ...opts, source };
     const { sdk } = mock();
