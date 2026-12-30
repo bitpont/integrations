@@ -66,7 +66,7 @@
         event.preventDefault();
         if (host.contains(link)) clear();
       }
-      for (const type of ['click', 'auxclick', 'contextmenu']) link.addEventListener(type, guard);
+      for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) link.addEventListener(type, guard);
     }
 
     // Dawn hides the native disclosure marker. Keep summary as the only control.
