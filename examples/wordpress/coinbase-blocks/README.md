@@ -5,7 +5,7 @@ After selecting CoderPress Coinbase Business, expand **Need USDC on Base?** in t
 ### Check the source token
 
 - Swap ETH on Base or bridge native USDC from Ethereum, Arbitrum One, OP Mainnet, Solana, Polygon or Avalanche C-Chain. Check [Circle’s contract list](https://developers.circle.com/stablecoins/usdc-contract-addresses). A USDC.e balance cannot fund these native routes.
-- For [BNB Smart Chain to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket), use [Binance-Peg USDC](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d), also labeled Binance Bridged USDC. This source uses 18 decimals on chain 56. The destination is native USDC on Base, chain 8453, with six decimals.
+- For [BNB Smart Chain to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken), use [Binance-Peg USDC](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d), also labeled Binance Bridged USDC. This source uses 18 decimals on chain 56. The destination is native USDC on Base, chain 8453, with six decimals.
 - Check the recipient, gas, approvals, any additional source charge and the minimum received after fees on a fresh quote. The panel cannot check balances, cost or delivery. Keep the merchant’s payment confirmation in place.
 
 This independent Bitpont example targets the [CoderPress gateway 2.0.0](https://wordpress.org/plugins/commerce-coinbase-for-woocommerce/) in live Base USDC mode, PHP 8.2+ and the [WooCommerce Checkout Block](https://developer.woocommerce.com/docs/block-development/extensible-blocks/cart-and-checkout-blocks/available-slot-fills/) APIs in WooCommerce 11.4.2. The order metadata slot is experimental. Recheck it after updates. For shortcode checkout use the [classic plugin](../coinbase/README.md).
@@ -26,7 +26,9 @@ Run `node --test tests/woocommerce-blocks.test.mjs` from the kit root for offlin
 
 ## Check an upgrade or build from source
 
-Version 1.0.3 adds the source picker and the Binance-Peg USDC bridge. The unnamed selector stays out of checkout form data. Choosing a source never opens a link, changes the payment method or requests a quote. A restored cart must finish refreshing successfully before help returns. If the cart selectors are unavailable, checkout continues without the panel.
+Version 1.0.4 opens each bridge at the source token. On a phone, open the [Polygon example](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) and look for the amount, receiving address and **Compare routes**. Check the source network and Base destination. Smaller screens may require scrolling. The [ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) still opens at the swap form.
+
+Version 1.0.3 added the source picker and the Binance-Peg USDC bridge. The unnamed selector stays out of checkout form data. Choosing a source never opens a link, changes the payment method or requests a quote. A restored cart must finish refreshing successfully before help returns. If the cart selectors are unavailable, checkout continues without the panel.
 
 The WordPress script version is the first 12 hex digits of the SHA-256 digest of `checkout.js`. After an upgrade, verify the browser requests the new version. Clear any cache that ignores query parameters. If the file is absent, unreadable or empty, the plugin skips the panel.
 

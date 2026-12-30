@@ -11,17 +11,18 @@
   const h = element.createElement;
   const gateway = 'coinbase_commerce_gateway';
   const native = 'Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.';
+  // Start at the source token to keep the recipient and Compare routes in view on phones.
   const markets = [
     ['base', 'ETH on Base', 'Swap ETH on Base for USDC', '/swap/base/eth/usdc/#swap-workspace'],
-    ['ethereum', 'USDC on Ethereum', 'Bridge USDC from Ethereum', '/bridge/ethereum/usdc/base/usdc/#bridgeTicket', native],
-    ['arbitrum', 'USDC on Arbitrum One', 'Bridge USDC from Arbitrum', '/bridge/arbitrum/usdc/base/usdc/#bridgeTicket', native],
-    ['optimism', 'USDC on OP Mainnet', 'Bridge USDC from Optimism', '/bridge/optimism/usdc/base/usdc/#bridgeTicket', native],
-    ['solana', 'USDC on Solana', 'Bridge USDC from Solana', '/bridge/solana/usdc/base/usdc/#bridgeTicket'],
-    ['polygon', 'USDC on Polygon', 'Bridge USDC from Polygon', '/bridge/polygon/usdc/base/usdc/#bridgeTicket',
+    ['ethereum', 'USDC on Ethereum', 'Bridge USDC from Ethereum', '/bridge/ethereum/usdc/base/usdc/#sourceToken', native],
+    ['arbitrum', 'USDC on Arbitrum One', 'Bridge USDC from Arbitrum', '/bridge/arbitrum/usdc/base/usdc/#sourceToken', native],
+    ['optimism', 'USDC on OP Mainnet', 'Bridge USDC from Optimism', '/bridge/optimism/usdc/base/usdc/#sourceToken', native],
+    ['solana', 'USDC on Solana', 'Bridge USDC from Solana', '/bridge/solana/usdc/base/usdc/#sourceToken'],
+    ['polygon', 'USDC on Polygon', 'Bridge USDC from Polygon', '/bridge/polygon/usdc/base/usdc/#sourceToken',
       'Use native USDC. USDC.e is unsupported. Keep POL for gas.'],
-    ['avalanche', 'USDC on Avalanche', 'Bridge USDC from Avalanche', '/bridge/avalanche/usdc/base/usdc/#bridgeTicket',
+    ['avalanche', 'USDC on Avalanche', 'Bridge USDC from Avalanche', '/bridge/avalanche/usdc/base/usdc/#sourceToken',
       'Use native USDC on the C-Chain. USDC.e is unsupported. Keep AVAX for gas.'],
-    ['bnb', 'Binance-Peg USDC on BNB', 'Bridge Binance-Peg USDC to Base', '/bridge/evm-56/usdc/base/usdc/#bridgeTicket',
+    ['bnb', 'Binance-Peg USDC on BNB', 'Bridge Binance-Peg USDC to Base', '/bridge/evm-56/usdc/base/usdc/#sourceToken',
       'Use the 18-decimal Binance-Peg token on BNB Smart Chain. Keep BNB for gas.'],
   ].map(([id, source, label, path, note]) => ({ id, source, label, path, note }));
 
