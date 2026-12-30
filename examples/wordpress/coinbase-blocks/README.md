@@ -28,6 +28,8 @@ Run `node --test tests/woocommerce-blocks.test.mjs` from the kit root for offlin
 
 ## Check an upgrade or build from source
 
+Version 1.0.6 prevents a copied mobile order summary from opening a stale market. Use a single live funding panel. If your theme duplicates the summary, choose a source, switch to another payment method and check that the copy no longer offers the previous market. Return to Coinbase Business and choose a source again. Only the original checkout control should open that market.
+
 Version 1.0.5 rechecks the visible source, market URL, checkout status and cart total before opening a market. If the selection has changed without an input or change event, the previous link is canceled. Choose the source again after the cart settles. The same checks apply to middle clicks, context menus and dragging. A theme that hides or duplicates the picker, disables the selected option, changes either label or removes the new tab or referrer protection also cancels the link. The fee link remains available independently of the source choice.
 
 Version 1.0.4 opens each bridge at the source token. On a phone, open the [Polygon example](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) and look for the amount, receiving address and **Compare routes**. Check the source network and Base destination. Smaller screens may require scrolling. The [ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) still opens at the swap form.
