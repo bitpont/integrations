@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bitpont Base USDC help for Checkout Blocks
  * Description: Optional wallet funding links for USD checkout with CoderPress Coinbase Business Gateway 2.0.0.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce, commerce-coinbase-for-woocommerce
  */
