@@ -49,7 +49,7 @@ test('rejects stale, mismatched and unready balances', () => {
 
 test('a verified zero Base balance shows the full shortfall for each supported source', () => {
   const destination = { ...destinationBalance, units: '0' };
-  assert.equal(sources.length, 6);
+  assert.equal(sources.length, 7);
   for (const { id, network, asset, url } of sources) {
     const source = { ...arbitrumSource, network, asset, units: '50000000' };
     const result = reviewBtcpayFunding(invoice, { destination, source }, id, now);
@@ -100,4 +100,30 @@ test('invalid amounts and clocks cannot be interpreted as a funded or empty wall
   const solana = sources.find(s => s.network === 'solana');
   const source = { ...arbitrumSource, network: 'solana', asset: solana.asset, units: String(1n << 64n) };
   assert.equal(reviewBtcpayFunding(invoice, { ...snapshot, source }, solana.id, now).url, undefined);
+});
+
+test('only native Avalanche C-Chain USDC can fund a verified Base gap from Avalanche', () => {
+  const id = 'avalanche-usdc';
+  const native = '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E';
+  const source = { ...arbitrumSource, network: 'avalanche', asset: native, units: '8000000', expiresAt: now + 3000 };
+  const review = (change = {}, order = invoice) =>
+    reviewBtcpayFunding(order, { destination: destinationBalance, source: { ...source, ...change } }, id, now);
+  const ready = review();
+  assert.equal(ready.state, 'shortfall');
+  assert.equal(ready.missingUnits, '7000000');
+  assert.equal(ready.validUntil, source.expiresAt);
+  assert.equal(ready.url, 'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket');
+  assert.equal(review({ asset: native.toLowerCase() }).url, ready.url);
+  assert.match(ready.label, /Avalanche C-Chain/);
+  assert.ok(ready.options.every(item => !item.url));
+  for (const change of [{ asset: 'USDC.e' }, { asset: destination.asset }, { asset: 'native' },
+    { network: 'ethereum' }, { units: '0' }, { gasReady: false }, { accountId: 'other' },
+    { expiresAt: now }]) {
+    const blocked = review(change);
+    assert.equal(blocked.state, 'check-source');
+    assert.equal(blocked.url, undefined);
+  }
+  for (const change of [{status: 'pending'}, {status: 'paid'}, { expiresAt: now }, { amount: '18' }]) {
+    assert.equal(review({}, { ...invoice, ...change }).url, undefined);
+  }
 });
