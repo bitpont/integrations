@@ -50,17 +50,18 @@ test('reject test mode, mismatched totals, disabled crypto and every in-progress
   }
 });
 
-function ui(t, read, form) {
+function ui(t, read, form, isCurrent) {
   const doc = new EventTarget();
   doc.defaultView = new EventTarget();
   doc.createElement = tag => Object.assign(new EventTarget(), {
     tag, form: tag === 'select' ? form : null, ownerDocument: doc, children: [], setAttribute() {},
+    contains(node) { return this === node || this.children.some(c => c.contains(node)); },
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; }
   });
   const root = doc.createElement('div');
   const element = new EventEmitter();
-  const close = mountStripeFunding(root, element, revision, read);
+  const close = mountStripeFunding(root, element, revision, read, isCurrent);
   t.after(close);
   function all(tag, node = root) {
     return node.tag === tag ? [node] : node.children.flatMap(n => all(tag, n));
@@ -494,4 +495,87 @@ test('returning with a different network clears the old reminder without another
   assert.equal(panel.all('a').length, 0);
   assert.equal(panel.all('p').length, 0);
   assert.equal(reads, 1);
+});
+
+test('reject a detached, disabled or moved network picker', async t => {
+  for (const change of ['replace', 'disabled', 'other-form']) {
+    const panel = ui(t, () => ({ revision, validForMs: 20000 }), new EventTarget());
+    panel.method('crypto');
+    await panel.choose('Base');
+    const [link] = panel.all('a');
+    const [choice] = panel.all('select');
+    if (change === 'replace') panel.all('label')[0].replaceChildren({ ...choice, value: 'Solana' });
+    else if (change === 'disabled') choice.disabled = true;
+    else choice.form = new EventTarget();
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false, change);
+    assert.equal(panel.all('a').length, 0);
+  }
+});
+
+test('native form submission retires the review without canceling payment', async t => {
+  for (const pending of [false, true]) {
+    const form = new EventTarget();
+    const gate = Promise.withResolvers();
+    let signal;
+    const panel = ui(t, s => { signal = s; return gate.promise; }, form);
+    const snapshot = { revision, validForMs: 20000 };
+    panel.method('crypto');
+    if (!pending) gate.resolve(snapshot);
+    await panel.choose('Solana');
+    const prior = panel.all('a');
+    assert.equal(prior.length, pending ? 0 : 2);
+    assert.equal(form.dispatchEvent(new Event('submit', { cancelable: true })), true);
+    assert.equal(signal.aborted, true);
+    gate.resolve(snapshot);
+    await setImmediate();
+    assert.equal(panel.all('a').length, 0);
+    assert.equal(panel.element.listenerCount('change'), 0);
+    for (const link of prior) {
+      assert.equal(link.dispatchEvent(new Event('contextmenu', { cancelable: true })), false);
+    }
+  }
+});
+
+test('ignore a response to a checkout that closed during the merchant check', async t => {
+  const gate = Promise.withResolvers();
+  let open = true;
+  const panel = ui(t, () => gate.promise, null, () => open);
+  panel.method('crypto');
+  await panel.choose('Base');
+  open = false;
+  gate.resolve({ revision, validForMs: 20000 });
+  await setImmediate();
+  assert.equal(panel.all('a').length, 0);
+  assert.equal(panel.element.listenerCount('change'), 0);
+});
+
+test('a local checkout update blocks stale links and reminders without a second request', async t => {
+  for (const event of ['click', 'auxclick', 'contextmenu', 'visibilitychange']) {
+    for (const updated of [() => false, () => { throw Error('Unavailable'); }, async () => true]) {
+      let current = () => true, reads = 0;
+      const panel = ui(t, () => { reads++; return { revision, validForMs: 20000 }; },
+        null, () => current());
+      panel.method('crypto');
+      await panel.choose('Solana');
+      const [link] = panel.all('a');
+      link.dispatchEvent(new Event('click'));
+      assert.ok(panel.all('p').some(p => p.textContent.includes('Check your wallet')));
+      current = updated;
+      if (event === 'visibilitychange') panel.doc.dispatchEvent(new Event(event));
+      else assert.equal(link.dispatchEvent(new Event(event, { cancelable: true })), false);
+      assert.equal(panel.all('a').length, 0);
+      assert.equal(panel.all('p').length, 0);
+      assert.equal(reads, 1);
+    }
+  }
+});
+
+test('an order that is no longer current cannot start a merchant read', async t => {
+  let open = true, reads = 0;
+  const panel = ui(t, () => { reads++; return null; }, null, () => open);
+  panel.method('crypto');
+  open = false;
+  await panel.choose('Base');
+  assert.equal(reads, 0);
+  assert.equal(panel.all('select').length, 0);
 });
