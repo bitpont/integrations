@@ -36,7 +36,7 @@ function transfer(tx, safe) {
     recipient = decodedRecipient;
     amount = decodedAmount;
   }
-  if (recipient && recipient !== safe && recipient !== base.asset && amount) return amount;
+  if (recipient && recipient !== safe && recipient !== base.asset && amount) return { recipient, amount };
 }
 
 function totals(batch, owner) {
@@ -45,13 +45,15 @@ function totals(batch, owner) {
       !Number.isSafeInteger(batch.createdAt) || batch.createdAt <= 0 ||
       address(batch.meta?.createdFromSafeAddress) !== safe || !Array.isArray(batch.transactions) ||
       !batch.transactions.length || batch.transactions.length > 500) return;
+  const payouts = [];
   let total = 0n;
   for (const tx of batch.transactions) {
-    const n = transfer(tx, safe);
-    if (!n || total + n >= limit) return;
-    total += n;
+    const payout = transfer(tx, safe);
+    if (!payout || total + payout.amount >= limit) return;
+    payouts.push(payout);
+    total += payout.amount;
   }
-  return { count: batch.transactions.length, total };
+  return { count: payouts.length, total, payouts };
 }
 
 function compare(summary, available, source) {
@@ -76,16 +78,20 @@ export function reviewPayouts(batch, { safeAddress, balanceUnits, source } = {})
 
 // For a trusted Safe Apps SDK instance in an existing Safe App. Supply any
 // additional USDC earmarked outside this batch, including pending obligations.
-export async function readSafePayouts(sdk, batch, { safeAddress, reservedUnits, source, signal } = {}) {
+export async function readSafePayouts(sdk, batch, options = {}) {
+  const { safeAddress, reservedUnits, source, signal } = options;
   const owner = address(safeAddress);
   const summary = totals(batch, owner);
   const reserve = units(reservedUnits);
   if (!summary || reserve === undefined) return { state: 'unsupported' };
-  let validUntil = Date.now() + 15000;
+  let lastCheck = Date.now();
+  let validUntil = lastCheck + 15000;
   let timer;
   const unavailable = { state: 'unavailable' };
   function stop() {
-    if (signal?.aborted || Date.now() >= validUntil) throw Error('Refresh Safe review');
+    const now = Date.now();
+    if (signal?.aborted || now < lastCheck || now >= validUntil) throw Error('Refresh Safe review');
+    lastCheck = now;
   }
   async function checkSafe() {
     stop();
@@ -99,6 +105,7 @@ export async function readSafePayouts(sdk, batch, { safeAddress, reservedUnits, 
   async function read() {
     await checkSafe();
     const block = await sdk.eth.getBlockByNumber(['latest', false]);
+    stop();
     // Safe's RPC host passes hex quantities. The SDK also types numeric block fields.
     function quantity(v) {
       if (typeof v === 'string' && /^0x[1-9a-f][0-9a-f]{0,12}$/i.test(v)) v = Number(v);
@@ -107,7 +114,7 @@ export async function readSafePayouts(sdk, batch, { safeAddress, reservedUnits, 
     const height = quantity(block?.number);
     const time = quantity(block?.timestamp) * 1000;
     if (!height) return unavailable;
-    if (!Number.isSafeInteger(time) || time > Date.now() + 5000) return unavailable;
+    if (!Number.isSafeInteger(time) || time > lastCheck + 5000) return unavailable;
     validUntil = Math.min(validUntil, time + 30000);
     stop();
     const data = '0x70a08231' + owner.slice(2).padStart(64, '0');
@@ -126,7 +133,15 @@ export async function readSafePayouts(sdk, batch, { safeAddress, reservedUnits, 
     signal?.addEventListener('abort', cancel, { once: true });
   });
   try {
-    return await Promise.race([read(), timeout]);
+    const result = await Promise.race([read(), timeout]);
+    if (result === unavailable || options.signal !== signal || options.source !== source ||
+        address(options.safeAddress) !== owner || options.reservedUnits !== reservedUnits) return unavailable;
+    // Equal totals can hide a changed beneficiary or a redistribution between payouts.
+    const current = totals(batch, owner);
+    if (current?.count !== summary.count || current.payouts.some(({ recipient, amount }, i) =>
+      recipient !== summary.payouts[i].recipient || amount !== summary.payouts[i].amount)) return unavailable;
+    stop();
+    return result;
   } catch {
     return unavailable;
   } finally {
