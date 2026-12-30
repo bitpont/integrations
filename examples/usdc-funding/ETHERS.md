@@ -35,19 +35,33 @@ Use [ethers v6](https://docs.ethers.org/v6/api/providers/) with a wallet the cus
 import { erc20PaymentOrder } from './erc20-request.mjs';
 import { mountEthersGas } from './ethers-gas.mjs';
 
-export function reviewBaseGas(root, { uri, invoice, wallet, payer, estimate, arbitrumRpc, choice }) {
+export function reviewBaseGas(root, checkout) {
+  const { uri, invoice, wallet, payer, estimate, arbitrumRpc, choice } = checkout;
   const order = erc20PaymentOrder(uri, invoice);
   if (!order || order.network !== 'eip155:8453' || !choice ||
       (choice.chainId !== undefined && choice.chainId !== 42161) ||
       (choice.token !== undefined && choice.token !== 'USDC')) return;
+  // Keep the original invoice and picker in sync with their local projections.
+  const selected = { ...choice };
+  const fields = ['chainId', 'network', 'token', 'asset', 'decimals', 'accountId', 'payer',
+    'reviewId', 'usdcUnits', 'reserveWei', 'expiresAt', 'focusSourceToken', 'openInMetaMask'];
+  const payment = { ...order, asset: invoice.asset, recipient: invoice.recipient, status: invoice.status,
+    reviewId: invoice.reviewId, payer: invoice.payer };
   return mountEthersGas(root, {
-    order, wallet, payer,
+    order: payment, wallet, payer,
+    isCurrent: () => checkout.invoice === invoice && checkout.uri === uri &&
+      checkout.wallet === wallet && checkout.payer === payer && checkout.estimate === estimate &&
+      checkout.arbitrumRpc === arbitrumRpc && checkout.choice === choice &&
+      Object.keys(payment).every(key => invoice[key] === payment[key]) &&
+      fields.every(key => choice[key] === selected[key]),
     gas: estimate,
     source: {
       provider: arbitrumRpc,
       chainId: 42161,
       network: choice.network,
       accountId: choice.accountId,
+      payer: choice.payer,
+      reviewId: choice.reviewId,
       token: 'USDC',
       asset: choice.asset,
       decimals: choice.decimals,
@@ -64,9 +78,11 @@ export function reviewBaseGas(root, { uri, invoice, wallet, payer, estimate, arb
 - Use a [validated EIP-681 request](THIRDWEB.md) or an equivalent verified order. Bind its local `accountId` to the verified payer address. Pass the selected [EIP-1193 provider](https://eips.ethereum.org/EIPS/eip-1193) as `wallet`, and the host's trusted ethers JSON-RPC provider for the source chain as `arbitrumRpc`.
 - Supply an independent payment estimate with `paidBy: 'payer'`, the order's `network`, `accountId` and `amount`, and the estimated `requiredWei` and `expiresAt`. Refresh it if the recipient or transaction changes. Use Unix milliseconds for every expiry.
 - Pass the original source selection through unchanged. For Arbitrum USDC, expect `network` of `eip155:42161`, the verified local `accountId`, `asset` of `0xaf88d065e77c8cc2239327c5edb3a432268e5831` and numeric `decimals` of `6`. Reject USDC.e. For native ETH the asset is the zero address and the precision is 18. Older callers may omit these four fields. Any supplied mismatch stops the review before either provider is queried.
+- Pass the local payer address in `payer` and an opaque checkout revision in `reviewId` when available. Any payer on the order, estimate or source must match the connected payer. A revision on the source or estimate requires the same nonempty revision on the order. A recipient on the gas estimate requires the same verified recipient on the order. If present, the invoice status must be `open`.
 - Use positive integer strings in atomic units. For an ETH input set `token: 'ETH'` and supply wei. USDC uses six decimals. Reserve source gas and all additional native charges in `reserveWei`. The customer chooses the input independently of the gas shortfall.
 - For a small gas shortfall, compare all costs with the ETH needed. An additional source charge can exceed the gap. Keep the existing payment and cancellation controls available.
 - The panel reads balances when the customer asks. Each RPC sees the payer address. The source is checked only if the USDC is available and the payment gas is short. Both balances on each network use the same block height. The example rejects blocks at least 30 seconds old or more than five seconds ahead of the local clock. The older block can shorten the 15-second review window. The earliest order, gas estimate or source expiry also stops a pending check. The supported ETH networks are Ethereum, Arbitrum, Base and Optimism.
+- The optional `isCurrent` callback must synchronously return `true` while the host still accepts this checkout. Only inspect local state. Refresh merchant data outside the callback. Keep the same checkout object current or close the review when replacing it. The adapter checks for changes during balance reads and again when a link is used. It cannot revoke a copied link or an already open tab.
 - Call `panel?.destroy()` on unmount or when any order, source, estimate or provider changes. Remount only after a new review. The panel removes itself on account and network changes or disconnection. The host retains ownership of its source provider.
 
 ## Open the receiving field on mobile
