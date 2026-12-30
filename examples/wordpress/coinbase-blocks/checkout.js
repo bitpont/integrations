@@ -64,9 +64,53 @@
       typeof totals.total_price === 'string' && /^[1-9][0-9]*$/.test(totals.total_price) && totals.total_price;
   }
 
+  // Responsive themes can clone a whole order summary outside the React root.
+  // A copy keeps the URL but loses React's checkout and source checks.
+  const marker = 'data-bitpont-blocks-market';
+  const originals = new WeakSet();
+  const watched = new WeakSet();
+  let nextMarket = 0;
+
+  function rejectCopy(event) {
+    const copy = event.target.closest?.('a[' + marker + ']');
+    if (copy && !originals.has(copy)) {
+      event.preventDefault();
+      copy.removeAttribute('href');
+    }
+  }
+
+  function marketRef() {
+    let anchor, scope, id;
+    return node => {
+      if (node) {
+        anchor = node;
+        scope = node.getRootNode();
+        id = String(++nextMarket);
+        node.setAttribute(marker, id);
+        originals.add(node);
+        // Keep one listener per action and root, including for cached fragments
+        // inserted after a payment method change has unmounted the picker.
+        if (!watched.has(scope)) {
+          watched.add(scope);
+          for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+            scope.addEventListener(type, rejectCopy, true);
+          }
+        }
+      } else if (anchor) {
+        originals.delete(anchor);
+        // React may reuse the original anchor for the next source.
+        for (const copy of scope.querySelectorAll('a[' + marker + '="' + id + '"]')) {
+          if (copy !== anchor) copy.removeAttribute('href');
+        }
+        anchor = null;
+      }
+    };
+  }
+
   function link(label, path, style, guard) {
     return h('a', {
       href: 'https://www.bitpont.com' + path, target: '_blank', rel: 'noopener noreferrer', style,
+      ref: guard ? marketRef() : undefined,
       onClick: guard, onAuxClick: guard, onContextMenu: guard, onDragStart: guard,
     }, label);
   }
