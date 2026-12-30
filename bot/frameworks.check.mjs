@@ -25,16 +25,20 @@ for (const name of ['Telegraf', 'grammY']) {
     });
     createBitpontBot(noNetwork).installTelegram(bot);
     let id = 0;
-    for (const command of ['/bitpont@otherbot', '/bitpont@testbot']) {
+    for (const [command, args] of [['/bitpont@otherbot', market], ['/bitpont@testbot', market],
+      ['/bitpont', 'usdc solana']]) {
       const sender = {id: 42, is_bot: false, first_name: 'Trader'};
       await bot.handleUpdate({update_id:++id, message:{
         message_id:id, chat:{type:'private', id:sender.id}, from:sender, date:Math.floor(Date.now()/1000),
-        text:command + ' ' + market, entities:[{type:'bot_command',offset:0,length:command.length}]
+        text:command + ' ' + args, entities:[{type:'bot_command',offset:0,length:command.length}]
       }});
     }
-    assert.equal(replies.length, 1);
+    assert.equal(replies.length, 2);
     assert.match(replies[0].text, /Pair link only/);
     assert.equal(replies[0].options.reply_markup.inline_keyboard[0][0].url, destination);
+    const buttons = replies[1].options.reply_markup.inline_keyboard.flat();
+    assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'));
+    assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/swap/usdt/usdc/'));
   });
 }
 
