@@ -425,3 +425,54 @@ test('unchanged values cannot mask new order captions or hidden text inside the 
     assert.equal(get('open').href, undefined);
   }
 });
+
+test('sticky invoice summaries lose their markets when the review ends', async () => {
+  for (const retire of [
+    ({ change }) => change('invoice', 'settled'),
+    ({ change }) => change('funds', '25000000'),
+    ({ change }) => change('gas', '0'),
+    ({ window }) => window.dispatchEvent(new Event('pagehide')),
+    ({ get }) => get('cancel').onclick(),
+    ({ stall, activate }) => { stall(); assert.ok(activate('contextmenu', 2)); }
+  ]) {
+    const view = await page();
+    view.change('route', bridge);
+    const copy = view.copyMarket();
+    retire(view);
+    assert.equal(view.get('open').href, undefined);
+    assert.equal(copy.href, undefined);
+  }
+});
+
+test('changing sources or rechecking retires copies without disabling the current market', async () => {
+  const { get, change, copyMarket } = await page();
+  const swap = copyMarket();
+  change('route', bridge);
+  assert.equal(swap.href, undefined);
+  assert.equal(get('open').href, bridge);
+  const old = copyMarket();
+  const pending = get('check').onclick();
+  assert.equal(old.href, undefined);
+  await pending;
+  assert.equal(get('open').href, bridge);
+  const current = copyMarket();
+  change('invoice', 'discount');
+  await get('check').onclick();
+  assert.equal(get('amount').textContent, 'Balance sufficient');
+  assert.equal(current.href, undefined);
+});
+
+test('a late copy without its original ID cannot open or cancel a fresh review', async () => {
+  const { get, change, dispatch, copyMarket, activate } = await page();
+  const stale = get('open').href;
+  change('route', bridge);
+  for (const [type, button] of [['click', 0], ['auxclick', 1], ['contextmenu', 2], ['dragstart', 0]]) {
+    const copy = copyMarket(stale);
+    assert.equal(dispatch(type, copy), true, type);
+    assert.equal(copy.href, undefined);
+    assert.equal(dispatch(type, get('open')), false);
+    assert.equal(activate(type, button), false);
+    assert.equal(get('open').href, bridge);
+  }
+  assert.match(html, /<a\b[^>]*\bid="open"[^>]*\bdata-bitpont-invoice-market\b/);
+});
