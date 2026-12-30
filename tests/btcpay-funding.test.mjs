@@ -49,9 +49,12 @@ test('rejects stale, mismatched and unready balances', () => {
 
 test('a verified zero Base balance shows the full shortfall for each supported source', () => {
   const destination = { ...destinationBalance, units: '0' };
-  assert.equal(sources.length, 7);
+  assert.deepEqual(sources.slice(0, 7).map(s => s.id), [
+    'base-eth', 'ethereum-usdc', 'arbitrum-usdc', 'optimism-usdc', 'polygon-usdc', 'solana-usdc', 'avalanche-usdc'
+  ]);
   for (const { id, network, asset, url } of sources) {
-    const source = { ...arbitrumSource, network, asset, units: '50000000' };
+    const amount = id === 'bnb-usdc' ? { chainId: 56, decimals: 18, units: '50000000000000000000' } : { units: '50000000' };
+    const source = { ...arbitrumSource, network, asset, ...amount };
     const result = reviewBtcpayFunding(invoice, { destination, source }, id, now);
     assert.equal(result.state, 'shortfall');
     assert.equal(result.missingUnits, '25000000');
