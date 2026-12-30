@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createConfig, connect, custom, disconnect, getConnection, mock, switchChain } from '@wagmi/core';
-import { base, arbitrum, bsc } from 'viem/chains';
+import { base, arbitrum, bsc, mainnet, optimism, polygon, avalanche } from 'viem/chains';
 import { JSDOM } from 'jsdom';
 import { erc20PaymentOrder } from './erc20-request.mjs';
 import { x402Client } from '@x402/core/client';
@@ -50,10 +50,12 @@ async function fixture(t, options = {}) {
     }
   }, { retryCount: 0 });
 
+  const extra = options.extraChain;
   const config = createConfig({
-    chains: [base, arbitrum, bsc], connectors: [mock({ accounts: [payer] })],
+    chains: extra ? [base, arbitrum, bsc, extra] : [base, arbitrum, bsc], connectors: [mock({ accounts: [payer] })],
     storage: null, multiInjectedProviderDiscovery: false, batch: { multicall: false },
     transports: {
+      ...(extra && { [extra.id]: rpc(extra, options.source.asset, '0x44', 10000000n) }),
       [base.id]: rpc(base, asset, '0x11', options.paid ?? 18000000n),
       [bsc.id]: rpc(bsc, peg, '0x33', options.funds ?? 0n),
       [arbitrum.id]: rpc(arbitrum, arbAsset, '0x22', options.funds ?? 10000000n)
@@ -85,7 +87,7 @@ async function fixture(t, options = {}) {
 test('reads only after a click and pins one block per network', async t => {
   const { calls, root, check, config } = await fixture(t);
   assert.deepEqual(calls, []);
-  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   assert.match(root.textContent, /7 USDC needed/);
   assert.deepEqual(calls, [
     [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'], [8453, 'eth_chainId'],
@@ -100,7 +102,7 @@ const walletLink = root => root.querySelector('a[href^="https://link.metamask.io
 
 test('explicit MetaMask choice opens the same bridge or swap without checkout data', async t => {
   for (const [source, path] of [
-    [input, '/bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    [input, '/bridge/arbitrum/usdc/base/usdc/#sourceToken'],
     [local, '/swap/base/eth/usdc/#swap-workspace']
   ]) {
     const { root, check, config } = await fixture(t, { source, override: { mobileWallet: 'metamask' } });
@@ -120,7 +122,7 @@ test('explicit MetaMask choice opens the same bridge or swap without checkout da
 
 test('Trust Wallet opens the exact market on the source network and expires on disconnect', async t => {
   for (const [source, coinId, path] of [
-    [input, 10042221, '/bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    [input, 10042221, '/bridge/arbitrum/usdc/base/usdc/#sourceToken'],
     [local, 8453, '/swap/base/eth/usdc/#swap-workspace']
   ]) {
     const { root, check, config } = await fixture(t, { source, override: { mobileWallet: 'trust' } });
@@ -272,7 +274,7 @@ test('withholds a market when the source block expires before link activation', 
   const { check, root } = await fixture(t, {
     blockAge: { 42161: 29000 }, override: { mobileWallet: 'metamask' }
   });
-  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   const links = [walletLink(root), root.querySelector('a')];
   now += 1000;
   for (const link of links) {
@@ -308,7 +310,7 @@ test('a payer on Arbitrum can check a Base shortfall without changing networks',
     ...onArbitrum, override: { ...onArbitrum.override, mobileWallet: 'metamask' }
   });
   assert.deepEqual(calls, []);
-  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   assert.match(root.textContent, /7 USDC needed/);
   assert.deepEqual(calls, [
     [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'], [8453, 'eth_chainId'],
@@ -317,7 +319,7 @@ test('a payer on Arbitrum can check a Base shortfall without changing networks',
   ]);
   assert.equal(getConnection(config).chainId, arbitrum.id);
   const mobile = walletLink(root);
-  assert.equal(mobile.href, 'https://link.metamask.io/dapp/www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(mobile.href, 'https://link.metamask.io/dapp/www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   await switchChain(config, { chainId: base.id });
   assert.equal(root.childElementCount, 0);
   assert.equal(mobile.dispatchEvent(new root.ownerDocument.defaultView.Event('click', { cancelable: true })), false);
@@ -419,7 +421,7 @@ test('x402 preview checks the selected invoice before a Wagmi read and never cre
   });
   const { check, root, calls } = await fixture(t, { paid: 100000n, override: { order } });
   assert.deepEqual(calls, []);
-  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   assert.match(root.textContent, /0\.15 USDC needed/);
   assert.equal(attempted, false);
 });
@@ -455,7 +457,7 @@ test('rejects a previous network or payer session before any balance read', asyn
       const links = [...root.querySelectorAll('a')].map(a => a.href);
       if (!Object.keys(change).length) {
         assert.equal(url, kind === 'swap' ? 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' :
-          'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+          'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
       } else if (panel || calls.length || links.length) exposed.push({kind,change,url});
     }
   }
@@ -707,5 +709,25 @@ test('reject a stale RPC chain, changed contract or changed payer during the BNB
     assert.equal(await check(), undefined);
     assert.equal(root.querySelector('a'), null);
     assert.equal(calls.at(-1)[1], change === 'network' ? 'eth_chainId' : 'eth_call');
+  }
+});
+
+test('selected USDC bridges to Base keep the source network and match the wallet link', async t => {
+  for (const [chain, slug, asset, coin] of [
+    [mainnet, 'ethereum', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 60],
+    [optimism, 'optimism', '0x0b2c639c533813f4aa9d7837caf62653d097ff85', 10000070],
+    [polygon, 'polygon', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', 966],
+    [avalanche, 'avalanche', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', 10009000]
+  ]) {
+    const { root, check, config } = await fixture(t, {
+      extraChain: chain, connected: chain.id, source: { chainId: chain.id, asset, decimals: 6 },
+      override: { allowSourceChain: true, mobileWallet: 'trust' }
+    });
+    const market = 'https://www.bitpont.com/bridge/' + slug + '/usdc/base/usdc/#sourceToken';
+    assert.equal(await check(), market);
+    assert.equal(root.querySelector('a[href^="https://link.trustwallet.com/"]').href,
+      'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(market));
+    assert.equal(getConnection(config).chainId, chain.id);
+    await disconnect(config);
   }
 });
