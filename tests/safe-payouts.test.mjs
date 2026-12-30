@@ -257,6 +257,42 @@ test('new treasury funding choices require an independent fresh Base USDC shortf
   }
 });
 
+test('Binance-Peg USDC is an explicit funding source only for a Base payout gap', () => {
+  const options = { ...opts, source: 'bnb-usdc' };
+  const draft = batch();
+  const result = reviewPayouts(draft, options);
+  assert.deepEqual(result, {
+    state: 'shortfall', count: 2, totalUnits: '25000000', missingUnits: '7000000',
+    label: 'Bridge Binance-Peg USDC from BNB Smart Chain to Base',
+    url: 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket'
+  });
+  for (const source of [undefined, 'bnb', 'bnb-bnb', 'bnb-usdc ', 'BNB-USDC', 'evm-56-usdc', result.url]) {
+    assert.equal(reviewPayouts(draft, { ...options, source }).url, undefined);
+  }
+  assert.equal(reviewPayouts(draft, { ...options, balanceUnits: '25000000' }).url, undefined);
+  assert.equal(reviewPayouts({ ...draft, chainId: '56' }, options).state, 'unsupported');
+  draft.transactions[0].to = '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d';
+  assert.equal(reviewPayouts(draft, options).state, 'unsupported');
+});
+
+test('the BNB choice still reads only Base USDC and deducts treasury reserves', async () => {
+  const { sdk, calls, head } = mock();
+  const options = { ...opts, source: 'bnb-usdc' };
+  const result = await readSafePayouts(sdk, batch(), options);
+  assert.equal(result.url, 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket');
+  assert.equal(result.missingUnits, '7000000');
+  assert.ok(result.validUntil > Date.now());
+  assert.deepEqual(calls, [['latest', false], [{ to: usdc.toLowerCase(), data: '0x70a08231' + word(safeAddress) }, '0x123']]);
+  sdk.eth.call = async () => '0x' + word(27000000);
+  const covered = await readSafePayouts(sdk, batch(), options);
+  assert.equal(covered.state, 'covered');
+  assert.equal(covered.url, undefined);
+  sdk.eth.call = async () => '0x' + word(26999999);
+  assert.equal((await readSafePayouts(sdk, batch(), options)).missingUnits, '1');
+  head.timestamp = Math.floor(Date.now() / 1000) - 30;
+  assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' });
+});
+
 test('elapsed time limits both the SDK read and block freshness when a timer is delayed', async t => {
   const start = 1798624800000;
   let wall, elapsed;
@@ -433,6 +469,31 @@ test('the browser distinguishes a wallet swap from a bridge to the Safe and chec
     assert.equal(inspect(root.link, 'click', 0), false);
     assert.equal(root.link, undefined);
   }
+});
+
+test('the BNB bridge requires the Safe contract warning and an unchanged source choice', async t => {
+  const { root, view } = payoutView(t, mock().sdk);
+  const options = { ...opts, source: 'bnb-usdc' };
+  await view.check(batch(), options);
+  assert.equal(root.textContent, '7 USDC needed on Base.');
+  assert.equal(root.link?.href, 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken');
+  assert.equal(root.link.target, '_blank');
+  assert.equal(root.link.rel, 'noopener noreferrer');
+  const notice = root.children[0];
+  for (const warning of ['receiving address on Base', 'Safe contract', 'Binance-Peg USDC', 'chain 56',
+    '18 decimals', 'native Circle USDC', 'BNB for approvals and gas', 'fresh quote', 'minimum received', 'Base credit', 'separately']) {
+    assert.ok(notice.textContent.includes(warning), warning);
+  }
+  assert.ok(inspect(root.link));
+  notice.textContent = notice.textContent.replace('Safe contract', 'wallet');
+  assert.equal(inspect(root.link, 'click', 0), false);
+  assert.equal(root.link, undefined);
+  await view.check(batch(), options);
+  options.source = 'polygon-usdc';
+  assert.equal(inspect(root.link, 'dragstart', 0), false);
+  assert.equal(root.link, undefined);
+  await view.check(batch(), options);
+  assert.equal(root.link.href, 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken');
 });
 
 test('a Safe handoff requires the reviewed shortfall, market and visible recipient guidance', async t => {
