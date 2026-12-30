@@ -32,12 +32,21 @@ export function offerFunding(root, client, wallet, payer, invoice, uri, choice) 
   if (choice.network !== 'eip155:' + chain.id ||
       !choice.asset || choice.decimals === undefined) return;
 
+  // The URI helper and the source mapping both make copies. Keep checking
+  // the original merchant invoice and the payer's selection as well.
+  const payment = { ...order, asset: invoice.asset, recipient: invoice.recipient,
+    payer: invoice.payer, reviewId: invoice.reviewId, status: invoice.status };
+  const fields = ['id', 'network', 'asset', 'decimals', 'units', 'gasUnits', 'expiresAt',
+    'accountId', 'payer', 'reviewId', 'reviewOnSource', 'mobileWallet'];
+  const selected = fields.map(key => choice[key]);
   const panel = thirdweb.mountThirdwebFunding(root, {
-    client, getWalletBalance, wallet, payer, order, destination: base,
+    client, getWalletBalance, wallet, payer, order: payment, destination: base,
+    isCurrent: () => Object.keys(payment).every(key => invoice[key] === payment[key]) &&
+      fields.every((key, index) => choice[key] === selected[index]),
     mobileWallet: choice.mobileWallet,
     allowSourceChain: !swap && choice.reviewOnSource === true,
     source: {
-      accountId: choice.accountId, payer: choice.payer,
+      accountId: choice.accountId, payer: choice.payer, reviewId: choice.reviewId,
       chain, network: choice.network, token: swap ? 'native' : 'USDC',
       asset: choice.asset, decimals: choice.decimals, amount: choice.units,
       gasReserve: choice.gasUnits, expiresAt: choice.expiresAt
@@ -68,6 +77,10 @@ For the 25 USDC example, `invoice` has the following fields.
 | `recipient` | Independently verified merchant address |
 | `accountId` | Opaque local session ID for the payer |
 | `expiresAt` | Checkout deadline from the app |
+
+If a discount takes the example invoice from 25 to 18 USDC while the payer has 18 USDC, the old 7 USDC shortfall no longer applies. Discard that review and recheck the new invoice. If supplied, `status` must be `'open'`, `payer` must match the connected account and the selection's `reviewId` must match the invoice's nonempty local string. Keep these values out of the market URL.
+
+The adapter checks the current order and source before and after balance requests and when a link is used. Use a synchronous `isCurrent` callback when the adapter receives copies. Return exactly `true` only while the host still accepts this review. The example detects edits in place. If the host replaces the invoice or picker object, dispose of the old panel before replacement.
 
 Call the returned cleanup function if present before changing an invoice, estimate, payment method or wallet, on payment start and on unmount. Cancel, account changes, network changes and disconnects remove the panel and wallet subscriptions. Create a new panel only after revalidation. For a checkout that already has a verified [funding order](README.md#verify-one-source-for-a-usdc-shortfall), pass it directly to the panel and skip the URI helper. Custom interfaces using `thirdwebFundingReader` must manage their own subscriptions and clear stale results.
 
