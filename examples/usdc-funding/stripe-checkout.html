@@ -41,6 +41,9 @@
     <h1>Try a USDC checkout</h1>
     <p>Choose Crypto and a destination. Select a swap or bridge to inspect its URL here.
       This rehearsal uses a sample order and stays on this page.</p>
+    <p id="startup" role="status">If the controls do not respond, check that JavaScript is enabled.
+      For a local file, open <strong>Bitpont-Stripe-checkout-test.html</strong> at the top of the review ZIP
+      or follow the local server instructions in STRIPE.md.</p>
     <article>
       <section>
         <h2 class="total">Sample order <span>$15.99 USD</span></h2>
@@ -156,6 +159,7 @@
       render();
     });
     render();
+    get('startup').remove();
   </script>
 </body>
 </html>
