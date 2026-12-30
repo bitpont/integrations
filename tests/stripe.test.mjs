@@ -50,9 +50,9 @@ test('reject test mode, mismatched totals, disabled crypto and every in-progress
   }
 });
 
-function ui(t, read) {
+function ui(t, read, form) {
   const doc = { defaultView: new EventTarget(), createElement: tag => Object.assign(new EventTarget(), {
-    tag, ownerDocument: doc, children: [], setAttribute() {},
+    tag, form: tag === 'select' ? form : null, ownerDocument: doc, children: [], setAttribute() {},
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; }
   }) };
@@ -341,4 +341,93 @@ test('a new review or disposal clears the previous network reminder immediately'
   assert.match(reminders()[0].textContent, /Solana/);
   panel.close();
   assert.equal(reminders().length, 0);
+});
+
+test('a checkout form reset clears the chosen network, links and return reminder', async t => {
+  const form = new EventTarget();
+  const signals = [];
+  const panel = ui(t, signal => {
+    signals.push(signal);
+    return { revision, validForMs: 20000 };
+  }, form);
+  panel.method('crypto');
+  for (const [network, count] of [['Base', 7], ['Solana', 2]]) {
+    await panel.choose(network);
+    const links = panel.all('a');
+    assert.equal(links.length, count);
+    links[1].dispatchEvent(new Event('click'));
+    assert.ok(panel.all('p').some(p => p.textContent.includes('Check your wallet')));
+    // Native reset fires on the form, without a change event on the select.
+    assert.ok(form.dispatchEvent(new Event('reset', { cancelable: true })));
+    assert.ok(signals.at(-1).aborted);
+    assert.equal(panel.all('select')[0].value, '');
+    assert.equal(panel.all('a').length, 0);
+    assert.equal(panel.all('p').length, 0);
+    for (const link of links) for (const type of ['click', 'auxclick']) {
+      assert.equal(link.dispatchEvent(new Event(type, { cancelable: true })), false);
+    }
+  }
+  assert.equal(signals.length, 2);
+});
+
+test('reset cancels the pending check and a late reply cannot replace a fresh choice', async t => {
+  const form = new EventTarget();
+  const requests = [];
+  const panel = ui(t, signal => new Promise(resolve => requests.push({ signal, resolve })), form);
+  panel.method('crypto');
+  await panel.choose('Base');
+  form.dispatchEvent(new Event('reset'));
+  assert.ok(requests[0].signal.aborted);
+  assert.equal(panel.all('p').length, 0);
+  await panel.choose('Solana');
+  requests[1].resolve({ revision, validForMs: 15000 });
+  await setImmediate();
+  requests[0].resolve({ revision, validForMs: 20000 });
+  await setImmediate();
+  assert.equal(panel.all('select')[0].value, 'Solana');
+  assert.equal(panel.all('a').length, 2);
+  assert.ok(!requests[1].signal.aborted);
+});
+
+test('a silent network change cannot display or activate an old market', async t => {
+  for (const phase of ['pending', 'click', 'auxclick']) {
+    let finish;
+    const panel = ui(t, () => new Promise(resolve => { finish = resolve; }));
+    panel.method('crypto');
+    await panel.choose('Base');
+    const [choice] = panel.all('select');
+    if (phase === 'pending') choice.value = '';
+    finish({ revision, validForMs: 20000 });
+    await setImmediate();
+    if (phase !== 'pending') {
+      choice.value = 'Solana';
+      const [old] = panel.all('a');
+      assert.equal(old.dispatchEvent(new Event(phase, { cancelable: true })), false);
+    }
+    assert.equal(panel.all('a').length, 0);
+    assert.equal(panel.all('p').length, 0);
+  }
+});
+
+test('reset and silent network changes clear the previous destination reminder', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  const form = new EventTarget();
+  const panel = ui(t, () => ({ revision, validForMs: 20000 }), form);
+  panel.method('crypto');
+  for (const action of ['reset', 'silent', 'input']) {
+    await panel.choose('Base');
+    panel.all('a')[0].dispatchEvent(new Event('click'));
+    const [choice] = panel.all('select');
+    if (action !== 'reset') choice.value = 'Solana';
+    if (action === 'input') {
+      choice.dispatchEvent(new Event('input'));
+      assert.equal(panel.all('a').length, 0);
+    }
+    t.mock.timers.tick(20000);
+    if (action === 'reset') {
+      assert.match(panel.all('p')[0].textContent, /USDC on Base/);
+      form.dispatchEvent(new Event('reset'));
+    }
+    assert.equal(panel.all('p').length, 0);
+  }
 });
