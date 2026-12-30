@@ -29,7 +29,8 @@ Open [the local checkout](http://127.0.0.1:8080/stripe-checkout.html). The [exam
 2. Wait 12 seconds. The links disappear. A reminder still tells you which network to check. Select a network again to request a fresh check.
 3. Choose **Clear network**. The links, local preview and reminder disappear. Crypto stays selected. Choose **Slow funding check**, select a network and clear it within four seconds. The delayed reply must leave the picker blank. Select another network and wait for fresh links.
 4. Switch to **Card** or simulate checkout submission. The funding controls and reminder disappear.
-5. Reset, select **Funding check unavailable** and try Crypto again. Payment stays available without funding links. Changing the state to **Order already paid** removes the controls and disables submission.
+5. Reset, choose **Crypto**, then choose **Cancel during check** and a network. The sample cancels the order just before the earlier check returns. Neither funding links nor a payment attempt should appear. Choose **Open order** and a network again to restart.
+6. Reset, select **Funding check unavailable** and try Crypto again. Payment stays available without funding links. Changing the state to **Order already paid** removes the controls and disables submission.
 
 ## Check the active checkout on the merchant server
 
@@ -72,21 +73,29 @@ Put an empty `<div id="funding"></div>` beside the Payment Element on the mercha
 import { mountStripeFunding } from './stripe.mjs';
 
 const payment = elements.create('payment');
+const { revision, amountCents } = currentCheckout();
 const dispose = mountStripeFunding(
-  document.querySelector('#funding'), payment, checkout.revision,
+  document.querySelector('#funding'), payment, revision,
   async signal => {
     const response = await fetch('/checkout/funding', {
       signal, mode: 'same-origin', cache: 'no-store', redirect: 'error'
     });
     return response.ok ? response.json() : null;
+  },
+  () => {
+    const view = currentCheckout();
+    return view?.status === 'open' && view.submitting === false &&
+      view.revision === revision && view.amountCents === amountCents;
   }
 );
 payment.mount('#payment-element');
 ```
 
+In this example, `currentCheckout()` reads the merchant page's current local state synchronously. Return the displayed amount in cents, the revision, the order status and a boolean submission flag. Update that state before starting confirmation. The optional fifth argument must return exactly `true` for the same open checkout. The helper rechecks it around the merchant request, when the shopper returns and before a market opens. These checks make no additional requests. Without that callback, the host must notify the helper of every local update by calling `dispose()`.
+
 The [change listener](https://docs.stripe.com/js/element/events/on_change) watches the [Payment Element selection](https://github.com/stripe/stripe-js/blob/master/types/stripe-js/elements/payment.d.ts). Only a complete, expanded crypto selection offers a network picker. The helper waits for an explicit network choice before calling the merchant. It reads no wallet balance and sends no Stripe data, referrer, order ID, amount or address to Bitpont.
 
-When the picker is inside a form, a native form reset clears the network and reminder, removes the links and cancels any pending check. Only a fresh selection starts another check. This leaves the Payment Element alone. Mount the helper after placing its container in the form. If the host changes the invoice or replaces the form, dispose of the helper and mount a fresh one. Setting a select value in JavaScript does not trigger a new review.
+When the picker is inside a form, a native form reset clears the network and reminder, removes the links and cancels any pending check. Only a fresh selection starts another check. This leaves the Payment Element alone. Mount the helper after placing its container in the form. If the host changes the invoice or replaces the form, dispose of the helper and mount a fresh one. Setting a select value in JavaScript does not trigger a new review. A replaced, moved or disabled network picker invalidates its links. Remount after replacing the picker. A native submit on its owning form also retires the review without preventing payment.
 
 Call `dispose()` **at the beginning of your submit handler**, before `elements.submit()` or `stripe.confirmPayment()`. Also call it when replacing the invoice, leaving checkout, receiving an order update or unmounting the Element. It removes the links, cancels pending reads and detaches the listener. Restart with a fresh checkout after a failed payment. Keep the existing [Stripe confirmation and webhook flow](https://docs.stripe.com/payments/accept-stablecoin-payments?payment-ui=elements&api-integration=paymentintents) in charge of fulfillment.
 
