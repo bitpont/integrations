@@ -54,7 +54,14 @@ function ui(t, read, form, isCurrent) {
   const doc = new EventTarget();
   doc.defaultView = new EventTarget();
   doc.createElement = tag => Object.assign(new EventTarget(), {
-    tag, form: tag === 'select' ? form : null, ownerDocument: doc, children: [], setAttribute() {},
+    tag, form: tag === 'select' ? form : null, ownerDocument: doc, children: [],
+    setAttribute(name, value) { this[name] = value; },
+    hasAttribute(name) { return Object.hasOwn(this, name); },
+    removeAttribute(name) { delete this[name]; },
+    closest(selector) {
+      return tag === 'a' && selector === 'a[data-bitpont-stripe-market]' &&
+        this.hasAttribute('data-bitpont-stripe-market') ? this : null;
+    },
     contains(node) { return this === node || this.children.some(c => c.contains(node)); },
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; }
@@ -653,4 +660,109 @@ test('a fresh mount on the same container retires the old review and keeps its o
   panel.close();
   assert.equal(old.dispatchEvent(new Event('click', { cancelable: true })), false);
   assert.equal(panel.all('a').length, 2);
+});
+
+// A responsive order summary can copy the HTML outside the checkout panel.
+// A DOM clone preserves attributes but loses the original link's listeners.
+function summaries(t) {
+  const form = new EventTarget();
+  const read = () => ({ revision, validForMs: 20000 });
+  const panel = ui(t, read, form);
+  const tree = new EventTarget();
+  const doc = panel.doc;
+  panel.all('div')[0].getRootNode = () => tree;
+  for (const scope of [doc, tree]) {
+    scope.summary = new Set();
+    scope.querySelectorAll = selector => [...scope.summary].filter(link => link.closest(selector));
+  }
+  function copy(link, scope) {
+    const node = doc.createElement('a');
+    for (const key of ['data-bitpont-stripe-market', 'href', 'target', 'rel']) {
+      if (link.hasAttribute(key)) node.setAttribute(key, link[key]);
+    }
+    scope?.summary.add(node);
+    return node;
+  }
+  function activate(scope, link, type) {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'target', { value: link });
+    return scope.dispatchEvent(event);
+  }
+  panel.method('crypto');
+  return { ...panel, tree, form, read, copy, activate };
+}
+
+test('retire original and copied Stripe markets on checkout changes without blocking payment', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  for (const end of ['card', 'reset', 'submit', 'expiry', 'dispose', 'pagehide', 'network']) {
+    const p = summaries(t);
+    await p.choose('Base');
+    const original = p.all('a');
+    assert.equal(original.length, 7);
+    const copies = original.flatMap(a => [p.copy(a, p.doc), p.copy(a, p.tree)]);
+    assert.ok(copies.every(a => a.hasAttribute('href')));
+    if (end === 'card') p.method('card');
+    if (end === 'reset' || end === 'submit') {
+      assert.equal(p.form.dispatchEvent(new Event(end, { cancelable: true })), true);
+    }
+    if (end === 'expiry') t.mock.timers.tick(20000);
+    if (end === 'dispose') p.close();
+    if (end === 'pagehide') p.page.dispatchEvent(new Event('pagehide'));
+    if (end === 'network') await p.choose('Solana');
+    assert.equal(p.all('a').length, end === 'network' ? 2 : 0, end);
+    for (const link of [...original, ...copies]) assert.equal(link.hasAttribute('href'), false, end);
+    p.close();
+  }
+});
+
+test('reject copied actions in the document and panel tree, even when restored after teardown', async t => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const p = summaries(t);
+    await p.choose('Solana');
+    const bridge = p.all('a')[1];
+    const cached = p.copy(bridge);
+    for (const scope of [p.doc, p.tree]) {
+      const copy = p.copy(bridge, scope);
+      assert.equal(p.activate(scope, copy, type), false, type);
+      assert.equal(copy.hasAttribute('href'), false);
+      assert.equal(p.activate(scope, bridge, type), true);
+    }
+    assert.equal(bridge.dispatchEvent(new Event('contextmenu', { cancelable: true })), true);
+    p.close();
+    assert.ok(cached.hasAttribute('href'));
+    for (const scope of [p.doc, p.tree]) {
+      const restored = p.copy(cached, scope);
+      assert.equal(p.activate(scope, restored, type), false, type);
+      assert.equal(restored.hasAttribute('href'), false);
+    }
+  }
+});
+
+test('retiring one Stripe review preserves another checkout and ordinary links to the same market', async t => {
+  const p = summaries(t);
+  await p.choose('Base');
+  const first = p.all('a')[0];
+  const duplicate = p.copy(first, p.doc);
+  const ordinary = p.doc.createElement('a');
+  const url = first.href;
+  ordinary.href = url;
+  const root = p.doc.createElement('div');
+  const element = new EventEmitter();
+  const close = mountStripeFunding(root, element, revision, p.read);
+  t.after(close);
+  element.emit('change', { elementType: 'payment', value: { type: 'crypto' }, complete: true });
+  const [picker] = p.all('select', root);
+  picker.value = 'Base';
+  picker.dispatchEvent(new Event('change'));
+  await setImmediate();
+  const [peer] = p.all('a', root);
+  p.doc.summary.add(peer);
+  p.doc.summary.add(ordinary);
+  p.close();
+  assert.equal(duplicate.hasAttribute('href'), false);
+  for (const link of [peer, ordinary]) {
+    assert.equal(link.href, url);
+    assert.equal(p.activate(p.doc, link, 'click'), true);
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), true);
+  }
 });
