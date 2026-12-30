@@ -300,12 +300,17 @@ function payoutView(t, sdk) {
     defaultView: new EventTarget(), hidden: false,
     createElement: tag => Object.assign(new EventTarget(), { tag })
   });
-  const root = {
-    ownerDocument: doc, children: [],
+  const root = Object.assign(new EventTarget(), {
+    ownerDocument: doc, children: [], isConnected: true,
     replaceChildren() { this.textContent = ''; this.children = []; },
     append(...children) { this.children.push(...children); },
-    get link() { return this.children.find(node => node.tag === 'a'); }
-  };
+  });
+  Object.defineProperties(root, {
+    childNodes: { get() { return [this.firstChild, ...this.children]; } },
+    link: { get() { return this.children.find(node => node.tag === 'a'); } },
+    textContent: { get() { return this.firstChild?.textContent ?? ''; },
+      set(value) { this.firstChild = { textContent: value }; } }
+  });
   const view = mountSafePayoutReview(root, sdk);
   t.after(view.destroy);
   return { view, doc, root };
@@ -424,6 +429,46 @@ test('the browser distinguishes a wallet swap from a bridge to the Safe and chec
     await view.check(batch(), opts);
     root.link[field] = value;
     assert.equal(inspect(root.link, 'click', 0), false);
+    assert.equal(root.link, undefined);
+  }
+});
+
+test('a Safe handoff requires the reviewed shortfall, market and visible recipient guidance', async t => {
+  const { root, view } = payoutView(t, mock().sdk);
+  for (const change of [
+    () => root.children.shift(),
+    () => root.children.push({ textContent: 'Unexpected shortfall' }),
+    () => { root.children[0].hidden = true; },
+    () => { root.children[0].textContent = 'Other recipient'; },
+    () => { root.firstChild.textContent = '0 USDC needed on Base.'; },
+    () => { root.link.textContent = 'Bridge from another chain'; },
+    () => { root.link.checkVisibility = () => false; }
+  ]) {
+    await view.check(batch(), opts);
+    const link = root.link;
+    change();
+    assert.equal(inspect(link, 'click', 0), false);
+    assert.equal(root.link, undefined);
+  }
+});
+
+test('dragging a stale Safe link cannot bypass review', async t => {
+  const { root, view } = payoutView(t, mock().sdk);
+  const options = { ...opts };
+  await view.check(batch(), options);
+  assert.ok(inspect(root.link, 'dragstart', 0));
+  options.source = 'solana-usdc';
+  assert.equal(inspect(root.link, 'dragstart', 0), false);
+  assert.equal(root.link, undefined);
+});
+
+test('a cloned market link cannot reuse a Safe review', async t => {
+  const { root, view } = payoutView(t, mock().sdk);
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    await view.check(batch(), opts);
+    const clone = { href: root.link.href };
+    root.closest = () => clone;
+    assert.equal(inspect(root, type, 0), false);
     assert.equal(root.link, undefined);
   }
 });
