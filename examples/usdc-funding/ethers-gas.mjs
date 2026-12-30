@@ -44,6 +44,7 @@ export function mountEthersGas(root, options) {
   if (deadline <= Date.now()) return;
   let owner;
   try { owner = getAddress(payer); } catch { return; }
+  if (gas.decimals !== undefined && gas.decimals !== 18) return;
   if (order.status !== undefined && order.status !== 'open') return;
   if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
   if (gas.recipient !== undefined && (typeof gas.recipient !== 'string' ||
@@ -58,8 +59,8 @@ export function mountEthersGas(root, options) {
   const targetId = Number(to.network.slice('eip155:'.length));
 
   const shared = ['network', 'amount', 'accountId', 'payer', 'reviewId', 'expiresAt'];
-  const sameOrder = unchanged(order, [...shared, 'asset', 'recipient', 'status']);
-  const sameGas = unchanged(gas, [...shared, 'paidBy', 'requiredWei', 'recipient']);
+  const sameOrder = unchanged(order, [...shared, 'asset', 'recipient', 'status', 'decimals']);
+  const sameGas = unchanged(gas, [...shared, 'paidBy', 'requiredWei', 'recipient', 'decimals']);
   const sameSource = unchanged(source, [
     ...shared, 'provider', 'chainId', 'token', 'asset', 'decimals', 'reserveWei', 'focusSourceToken'
   ]);

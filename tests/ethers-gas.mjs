@@ -160,6 +160,7 @@ test('holds back source gas and extra charges for both input types', async t => 
 
 test('rejects sponsored payments, stale or mismatched estimates, invalid units and same-chain sources', t => {
   for (const opts of [
+    { order: { decimals: 18 } }, { gas: { decimals: 6 } },
     { gas: { paidBy: 'sponsor' } }, { gas: { accountId: 'other' } }, { gas: { network: 'eip155:1' } },
     { gas: { amount: '42' } }, { gas: { expiresAt: Date.now() - 1 } }, { gas: { requiredWei: '0' } },
     { source: { amount: '1.2' } }, { source: { chainId: 8453 } }, { source: { chainId: 137 } },

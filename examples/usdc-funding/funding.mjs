@@ -22,7 +22,7 @@ function identify(token) {
 }
 
 // Source only. Binance-Peg USDC is not a native USDC payment asset.
-const binancePeg = Object.freeze({
+export const binancePeg = Object.freeze({
   network: 'eip155:56', native: 'BNB', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'
 });
 
@@ -125,6 +125,8 @@ export function reviewGas(reserve, balance) {
 export function parseFundingOrder(order, mode) {
   const to = identify(order);
   if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
+  // Both modes check a USDC payment. Gas is priced separately in native units.
+  if (order.decimals !== undefined && order.decimals !== 6) return;
   if (mode === 'gas' && to.native !== 'ETH') return;
   const amount = units(order.amount, to);
   const { accountId, expiresAt } = order;
@@ -149,6 +151,7 @@ export function reviewGasSource(order, snapshot) {
   if (expiresAt <= Date.now()) return { state: 'expired' };
 
   function usdc(row, market) {
+    if (row?.decimals !== undefined && row.decimals !== 6) return;
     if (identify(row) === market && row.accountId === accountId) return units(row.units, market);
   }
   const available = usdc(snapshot.usdc, to);
@@ -156,6 +159,7 @@ export function reviewGasSource(order, snapshot) {
   if (available < amount) return { state: 'payment-shortfall', validUntil: expiresAt };
 
   const gas = snapshot.gas;
+  if (gas?.decimals !== undefined && gas.decimals !== 18) return { state: 'unknown' };
   const reserve = { network: to.network, accountId, asset: gasAsset(to).asset, units: gas?.requiredWei, expiresAt };
   const result = reviewGas(reserve, { ...gas, expiresAt });
   if (result.state === 'covered') return { state: 'covered', validUntil: expiresAt };
@@ -186,6 +190,11 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   const native = gasAsset(from);
   const input = units(source.amount, from);
   const gas = source.gas;
+  const tokenDecimals = from === binancePeg ? 18 : 6;
+  const inputDecimals = source.asset === native.asset ? native.decimals : tokenDecimals;
+  if ((source.accountId !== undefined && source.accountId !== accountId) ||
+      (source.decimals !== undefined && source.decimals !== inputDecimals) ||
+      (gas?.decimals !== undefined && gas.decimals !== native.decimals)) return false;
   if (!input || gas?.accountId !== accountId || gas.network !== from.network || gas.asset !== native.asset) {
     return false;
   }
@@ -194,6 +203,7 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   if (!fee || available === undefined || available < fee) return false;
   if (source.asset === native.asset) return available >= input + fee;
   const balance = source.usdc;
+  if (balance?.decimals !== undefined && balance.decimals !== tokenDecimals) return false;
   if (!matchesToken(source, from) || !matchesToken(balance, from) || balance.accountId !== accountId) return false;
   const tokens = units(balance.units, from);
   return tokens !== undefined && tokens >= input;
@@ -216,18 +226,23 @@ export function reviewUsdcSource(order, snapshot) {
   }
   if (validUntil <= Date.now()) return { state: 'expired' };
 
+  // Compare only like units, including when a balance appears to cover the order.
+  if (usdc?.decimals !== undefined && usdc.decimals !== 6) return { state: 'unknown' };
   const available = identify(usdc) === to && usdc.accountId === accountId ? units(usdc.units, to) : undefined;
   if (available === undefined) return { state: 'unknown' };
   if (available >= amount) return { state: 'covered', validUntil };
 
   const blocked = { state: 'check-source', validUntil };
-  if (to.native === 'SOL' && source?.network === binancePeg.network) {
+  if (source?.network === binancePeg.network) {
+    const base = to.network === 'eip155:8453';
+    if (!base && to.native !== 'SOL') return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
       state: 'shortfall', validUntil, missingUnits: String(amount - available),
-      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Solana',
-      url: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on ' + to.name,
+      url: base ? 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken'
+        : 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
     };
   }
   const from = markets.find(m => m.network === source?.network);
@@ -237,8 +252,11 @@ export function reviewUsdcSource(order, snapshot) {
     o => o.from === from && o.inputSymbol === inputSymbol
   );
   if (!option || !coversFundingInput(from, source, accountId, source.gas?.requiredUnits)) return blocked;
-  return {
-    state: 'shortfall', validUntil, missingUnits: String(amount - available),
-    label: option.label, url: option.url
-  };
+  // The selected wallet opts in only for reviewed USDC forms where this
+  // anchor keeps the Base recipient in view. Leave all other callers alone.
+  const focusToken = source.focusSourceToken === true &&
+    to.network === 'eip155:8453' && inputSymbol === 'USDC' &&
+    ['eip155:1', 'eip155:42161', 'eip155:10', 'eip155:43114', 'eip155:137'].includes(from.network);
+  const url = focusToken ? option.url.replace(/#bridgeTicket$/, '#sourceToken') : option.url;
+  return { state: 'shortfall', validUntil, missingUnits: String(amount - available), label: option.label, url };
 }

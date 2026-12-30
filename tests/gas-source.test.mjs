@@ -170,3 +170,25 @@ test('source USDC needs its own confirmed token balance and a separate ETH gas b
   delete source.usdc;
   assert.deepEqual(check(f), { state: 'check-source', validUntil: f.snapshot.validUntil });
 });
+
+test('the gas review compares USDC in millionths and native ETH in wei', () => {
+  for (const [field, decimals, state] of [
+    ['order', 18, 'unsupported'], ['usdc', 18, 'unknown'], ['gas', 6, 'unknown'],
+    ['source', 6, 'check-source'], ['source.gas', 6, 'check-source']
+  ]) {
+    const data = fixture();
+    const entry = field === 'order' ? data.order : field.split('.').reduce((x, key) => x[key], data.snapshot);
+    entry.decimals = decimals;
+    assert.equal(check(data).state, state, field);
+    assert.equal(check(data).url, undefined);
+    entry.decimals = decimals === 6 ? 18 : 6;
+    assert.equal(check(data).state, 'shortfall');
+  }
+  const data = fixture(base, ethereum, ethereum.asset);
+  data.snapshot.source.usdc.decimals = 18;
+  assert.equal(check(data).state, 'check-source');
+  data.snapshot.source.usdc.decimals = 6;
+  assert.equal(check(data).state, 'shortfall');
+  data.snapshot.source.accountId = 'previous-session';
+  assert.equal(check(data).state, 'check-source');
+});
