@@ -1,13 +1,13 @@
 // Use the exact entry chosen in an existing mipd wallet picker. Never inspect
 // window.ethereum, select by a wallet's self-reported name, or request access.
-import { markets, parseFundingOrder, reviewUsdcSource } from './funding.mjs';
+import { binancePeg, markets, parseFundingOrder, reviewUsdcSource } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
 // Limit the picker to reviewed networks with the same payer as Base.
 const sourceChains = new Map([
   ['base-eth', 8453], ['ethereum-usdc', 1], ['arbitrum-usdc', 42161], ['optimism-usdc', 10],
-  ['avalanche-usdc', 43114], ['polygon-usdc', 137]
+  ['avalanche-usdc', 43114], ['polygon-usdc', 137], ['bnb-usdc', 56]
 ]);
 const native = '0x' + '0'.repeat(40);
 const events = ['accountsChanged', 'chainChanged', 'disconnect'];
@@ -21,7 +21,7 @@ function quantity(value) {
 }
 
 const common = ['network', 'amount', 'asset', 'accountId', 'reviewId', 'payer', 'expiresAt'];
-const orderFields = [...common, 'recipient', 'checkoutId', 'status'];
+const orderFields = [...common, 'decimals', 'recipient', 'checkoutId', 'status'];
 function unchanged(record, fields) {
   const values = fields.map(key => record[key]);
   return () => fields.every((key, index) => record[key] === values[index]);
@@ -41,7 +41,7 @@ export function mountCurrentReview(root, initial, read, options = {}) {
   if (!isCurrent()) return;
 
   // Older panels ignore isCurrent. Guard the link in the capture phase.
-  const actions = ['click', 'auxclick', 'contextmenu'];
+  const actions = ['click', 'auxclick', 'contextmenu', 'dragstart'];
   let validUntil = 0;
   function guard(event) {
     const link = event.target.closest?.('a');
@@ -82,7 +82,7 @@ export function mountMipdReview(root, options, mountReview, connection = options
   const { kind, amount, gas, reserveWei, expiresAt } = source ?? {};
   const chain = sourceChains.get(kind);
   if (chain === undefined) return;
-  const from = markets.find(m => m.network === 'eip155:' + chain);
+  const from = chain === 56 ? binancePeg : markets.find(m => m.network === 'eip155:' + chain);
   if (!from) return;
   const bridge = from !== base;
   // A previous USDC estimate can survive a switch to an ETH swap.
@@ -90,7 +90,8 @@ export function mountMipdReview(root, options, mountReview, connection = options
   const { network, decimals, asset } = source;
   const expectedAsset = bridge ? from.asset : native;
   if (network !== undefined && network !== from.network) return;
-  if (decimals !== undefined && decimals !== (bridge ? 6 : 18)) return;
+  if (request.decimals !== undefined && request.decimals !== 6) return;
+  if (decimals !== undefined && decimals !== (bridge && from !== binancePeg ? 6 : 18)) return;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expectedAsset)) return;
   // The same address can be used across sessions or successive invoices.
   // Never relabel a previous selection or gas estimate with the current order.
@@ -119,10 +120,12 @@ export function mountMipdReview(root, options, mountReview, connection = options
   if (from.native === 'ETH') {
     if (gas !== undefined) return;
   } else {
-    // An ETH estimate cannot price an AVAX or POL reserve. Require a new
-    // estimate for this payer and network, plus complete native USDC metadata.
+    // An ETH estimate cannot price an AVAX, POL or BNB reserve. Require a new
+    // estimate for this payer and network, plus complete token metadata.
     if (reserveWei !== undefined || network === undefined || asset === undefined || decimals === undefined ||
         gas?.network !== from.network || gas.symbol !== from.native ||
+        (gas.decimals !== undefined && gas.decimals !== 18) ||
+        (gas.asset !== undefined && gas.asset !== native) ||
         typeof gas.payer !== 'string' || gas.payer.toLowerCase() !== owner ||
         !Number.isSafeInteger(gas.expiresAt)) return;
     requiredUnits = gas.units;
@@ -135,7 +138,7 @@ export function mountMipdReview(root, options, mountReview, connection = options
   // A checkout may be replaced while a merchant or provider read is pending.
   const sameOrder = unchanged(order, orderFields);
   const sameSource = unchanged(source, [...common, 'kind', 'decimals', 'reserveWei', 'gas']);
-  const sameGas = gas && unchanged(gas, [...common, 'symbol', 'units']);
+  const sameGas = gas && unchanged(gas, [...common, 'symbol', 'units', 'decimals']);
   const current = connection.isCurrent;
   // Coinbase may pass a separate, authoritative projection instead of wallet.order.
   const usesInitial = connection.order === order;
@@ -179,6 +182,11 @@ export function mountMipdReview(root, options, mountReview, connection = options
       return head.number;
     }
     async function usdc(provider, market, height) {
+      if (market === binancePeg) {
+        // Binance-Peg USDC uses 18 decimals. Read decimals() at the same block as balanceOf.
+        const precision = await rpc(provider, 'eth_call', [{ to: market.asset, data: '0x313ce567' }, height]);
+        if (precision !== '0x' + '12'.padStart(64, '0')) throw new Error('Invalid Binance-Peg USDC precision');
+      }
       const data = '0x70a08231' + owner.slice(2).padStart(64, '0'); // balanceOf(address)
       const value = await rpc(provider, 'eth_call', [{ to: market.asset, data }, height]);
       if (typeof value !== 'string' || !/^0x[0-9a-f]{64}$/i.test(value)) throw new Error('Invalid USDC result');
@@ -197,6 +205,10 @@ export function mountMipdReview(root, options, mountReview, connection = options
         gas: { accountId, network: from.network, asset: native, units: String(balance), requiredUnits }
       };
       if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
+      if (from === binancePeg) {
+        snapshot.source.decimals = decimals;
+        snapshot.source.usdc.decimals = decimals;
+      }
     }
     await verify();
     return { ...snapshot, validUntil };
