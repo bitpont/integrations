@@ -69,16 +69,44 @@ Run `node --test tests/safe-payouts.test.mjs` from the repository root. Tests us
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
 
-1. With **Open for payment** and 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
+1. With **Open for payment** and 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. The link carries no amount. Replace any preset on Bitpont before requesting a quote. On a phone, selecting **Check balance and terms** brings the result into view. Pick a source token and network to see the full market on the link.
+   Select **Discounted to 18 USDC** with the same balance. Recheck to confirm the shortfall disappears. With **No ETH on Base**, only gas routes should remain. Restore the original order and gas balance before continuing.
 2. Select **Payment pending**, **Already paid** or **Status unavailable**. The market choices disappear even if the customer also lacks ETH. Switching back to **Open for payment** requires another check.
 3. Select a missing balance or another network and recheck. Both cases hide all funding links.
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
-6. The links expire after one minute. Cancel to discard the result. Reload to start again.
+6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
+7. Right-click a fresh link and dismiss the menu. The route stays selected. The page checks the invoice, balances and one-minute deadline when the browser sends a menu event. It cannot revoke a saved URL or an already open menu.
+8. Select **Explore all seven destinations**, then use Back. No market should be active. Review the restored form and select **Check balance and terms**. Reloading also requires a fresh check. Cancel to discard the result.
 
-The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. These fields belong to the host application. Keep them out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
+Keep a source preference only for the same open invoice and payer. The [example](checkout.html) remembers the source network, input asset and target asset on this page. It follows the visible choice on both input and change events. If the browser silently restores another option, the previous link is blocked. Check again to look up that choice in the fresh list. It never uses a previous URL to restore a link. Changing the sample invoice, balance or gas setting clears the preference. A gas bridge delivers ETH and cannot cover a USDC shortfall.
+
+The six USDC-to-USDC bridge links in the checkout open at the source token so the receiving address is easier to see on phones. Check that the **Base receiving address is your own**, confirm the minimum after fees and allow for gas. The connected wallet receives the Base swap. The other bridges and the separate destination explorer keep their existing entry points.
+
+Keep the sample controls, selected token label, shortfall and fee notice visible. A theme that replaces or duplicates the picker can leave a different token on screen. The example blocks a mismatched review on click, middle-click, context menu and drag. Restore the original controls or reload, then check the current balances and terms again.
+
+Move the original review for a mobile layout. If a sticky summary copies the market, the simulator clears marked copies in the document on a source change, recheck or cancellation. A copy inserted later is blocked when used. After discounting the order to 18 USDC, verify that neither layout offers funding with the original balances.
+
+When a customer leaves checkout, hide the links and cancel pending reads. On return, let them request another check. Confirm actual destination credit before resuming the separate payment. Run `node --test tests/checkout-routes.test.mjs` to exercise the page with synthetic controls.
+
+The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. Keep those fields out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
 
 The same nonempty invoice ID must be `open` before reading the balance and after refreshing the payment terms. A pending, settled, changed or unreadable invoice returns no routes. Treat uncertain attempts as unresolved until the merchant reconciles them. If the order changes, cancel the old session and clear any displayed links immediately. Use the original `checkout()` only for the balance and terms example without invoice tracking.
+
+For orders that can change under the same ID, supply a complete `terms` object on every open invoice read. Fetch it from the merchant independently of the payment request. The [simulator](checkout.html) uses this form.
+
+```js
+const session = invoiceCheckout(async () => {
+  const order = await readCurrentOrder();
+  const { id, status, network, asset, amount, payTo, revision, expiresAt } = order;
+  return { id, status, terms: { network, asset, amount, payTo, revision, expiresAt } };
+});
+const review = await session.check(readSpendableBalance, refreshPaymentRequest);
+```
+
+Use Base (`eip155:8453`), its exact USDC contract, a positive atomic-unit string such as `"18000000"` for 18 USDC, the merchant’s nonzero EVM recipient (distinct from the token contract) and a nonempty revision string. Use the merchant’s fixed expiry in Unix milliseconds. Change the revision on every amendment. Discard the result at `review.expiresAt` or earlier if the balance, quote or order changes.
+
+A partial, expired or changed set of terms hides the links. The refreshed offer must match the merchant’s amount, recipient, network and token. With only `{ id, status }` the reader checks identity and status alone. Never include invoice terms, payer details or order identifiers in a funding URL.
 
 This check controls the display of optional links. The merchant remains responsible for authenticating invoice state, matching the invoice to the offer, and preventing duplicate payments on the server. Nothing here confirms settlement or authorizes a retry.
 
