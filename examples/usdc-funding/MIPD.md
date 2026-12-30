@@ -27,6 +27,8 @@ const panel = mountMipdFunding(container, {
 
 For [ETH to USDC on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace), the wallet must be on Base. The ETH input and gas reserve are in wei. Supply a current reserve that covers both the swap and any later payment.
 
+When a shopper changes sources, discard the previous estimate and obtain a fresh one. Updating only `kind` can leave a USDC amount in a field that expects wei. For a Base ETH swap, any supplied `source.network`, `source.asset` and `source.decimals` must match `eip155:8453`, the native ETH marker `0x0000000000000000000000000000000000000000` and the number `18`, respectively. The adapter rejects conflicting metadata before reading a wallet. With those fields omitted it cannot detect an amount copied from a different asset.
+
 ### Bridge native USDC to Base
 
 Use the source the payer selects. Keep the independent Base balance check even if the wallet is on another network. See [Circle’s native USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses). A USDC.e balance cannot fund these routes.
