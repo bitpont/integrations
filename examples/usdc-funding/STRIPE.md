@@ -15,7 +15,27 @@ Use this independent example for an existing USD checkout with [Stripe stablecoi
 
 Stripe decides which payment methods to offer. **Choosing a Bitpont market leaves the Stripe checkout unchanged.** Stripe hosts the final currency, network and wallet selection after redirect. If the customer cannot verify the token, network or amount in advance, they should continue to Stripe first. The merchant’s USD total does not establish a USDC shortfall.
 
-## Try the checkout locally
+## Open the sample without a server
+
+Download **Bitpont-Stripe-Payment-Element.zip** from the Stripe checkout preview
+in the pull request checks. GitHub requires sign-in for the seven-day download.
+Extract it and open **bitpont-stripe/Bitpont-Stripe-checkout-test.html** in a browser.
+Use the steps below to try both networks. Previews stay in the sample checkout.
+
+To make the same ZIP from a matching source checkout, run this from its root
+with Python 3 and a new output filename.
+
+```sh
+python3 -I -B examples/usdc-funding/package_stripe.py Bitpont-Stripe-Payment-Element.zip
+```
+
+The ZIP includes the original sources, license, checksums and tests. The standalone
+file embeds the two modules and needs no server. Keep that file for testing only.
+
+## Run the developer source locally
+
+Opening the source file directly can block its module imports and leave the
+payment controls inactive. Use the extracted standalone file above or a server.
 
 From the repository root, serve just this example directory on your computer.
 
