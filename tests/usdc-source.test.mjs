@@ -117,3 +117,77 @@ test('a fresh covered balance only removes the funding offer', () => {
   data.snapshot.usdc.units = data.order.amount;
   assert.deepEqual(check(data), { state: 'covered', validUntil: data.snapshot.validUntil });
 });
+
+const peg = { network: 'eip155:56', native: 'BNB', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d' };
+
+function fromBnb(to = base) {
+  const data = fixture(to, peg);
+  data.order.amount = '25010000';
+  data.snapshot.usdc.units = '18010000';
+  const { source } = data.snapshot;
+  source.usdc.units = source.amount = '8000000000000000000';
+  source.usdc.decimals = source.decimals = 18;
+  source.gas.units = source.gas.requiredUnits = '2000000000000000';
+  return data;
+}
+
+test('offer only the reviewed Binance-Peg USDC to Base USDC market for a verified gap', async () => {
+  const data = fromBnb();
+  const result = check(data);
+  assert.equal(result.state, 'shortfall');
+  assert.equal(result.missingUnits, '7000000');
+  assert.equal(result.label, 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Base');
+  assert.equal(result.url, 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken');
+  assert.ok(!JSON.stringify(result).includes(accountId));
+  const [input, output] = await Promise.all([[peg, 'evm-56', 18], [base, 'base', 6]].map(async ([token, network, decimals]) => {
+    const item = (await tokensFor('bridge', network)).find(t => t.address === token.asset);
+    assert.ok(item?.reviewed && !item.flagged && item.decimals === decimals);
+    return item;
+  }));
+  assert.equal(result.url, (await resolveMarket(marketId(input, output))).url + '#sourceToken');
+});
+
+test('one atomic unit short on either BNB Chain balance prevents the offer', () => {
+  for (const key of ['usdc', 'gas']) {
+    const data = fromBnb();
+    const row = data.snapshot.source[key];
+    assert.ok(check(data).url);
+    row.units = String(BigInt(row.units) - 1n);
+    assert.equal(check(data).url, undefined);
+  }
+});
+
+test('reject contradictory precision, identities, missing costs and switched accounts', () => {
+  for (const [path, patch] of [
+    ['order', { decimals: 18 }], ['snapshot.usdc', { decimals: 18 }],
+    ['snapshot.usdc', { asset: peg.asset }], ['snapshot.source', { asset: evmNative }],
+    ['snapshot.source', { decimals: 6 }], ['snapshot.source', { accountId: 'other' }],
+    ['snapshot.source.usdc', { decimals: undefined }], ['snapshot.source.usdc', { asset: base.asset }],
+    ['snapshot.source.usdc', { accountId: 'other' }], ['snapshot.source.gas', { requiredUnits: '0' }],
+    ['snapshot.source.gas', { requiredUnits: undefined }], ['snapshot.source.gas', { accountId: 'other' }],
+    ['snapshot.source.gas', { decimals: 6 }], ['snapshot.source.gas', { network: base.network }],
+    ['snapshot.source.gas', { asset: peg.asset }]
+  ]) {
+    const data = fromBnb();
+    Object.assign(path.split('.').reduce((value, key) => value[key], data), patch);
+    assert.equal(check(data).url, undefined, path + ' ' + JSON.stringify(patch));
+  }
+});
+
+test('respect the earliest BNB read expiry and remove the link when Base USDC covers the order', () => {
+  const data = fromBnb();
+  const { gas } = data.snapshot.source;
+  gas.expiresAt = Date.now() + 5000;
+  assert.equal(check(data).validUntil, gas.expiresAt);
+  data.snapshot.usdc.units = data.order.amount;
+  assert.deepEqual(check(data), { state: 'covered', validUntil: gas.expiresAt });
+  data.snapshot.usdc.units = '0';
+  gas.expiresAt = Date.now();
+  assert.deepEqual(check(data), { state: 'expired' });
+});
+
+test('Binance-Peg USDC remains source only and limited to Base and Solana', () => {
+  assert.equal(check(fromBnb(solana)).url, 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket');
+  for (const other of markets.slice(2)) assert.equal(check(fromBnb(other)).url, undefined);
+  assert.equal(check(fromBnb(peg)).state, 'unsupported');
+});
