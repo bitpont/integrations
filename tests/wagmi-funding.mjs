@@ -435,3 +435,22 @@ test('rejects detached x402 offers, altered terms and unrelated resources', () =
     assert.equal(wagmiX402Order(context, { ...invoice, resourceUrl: url }), undefined);
   }
 });
+
+test('rejects a previous network or payer session before any balance read', async t => {
+  const exposed = [];
+  for (const [kind, chosen, network] of [['swap', local, 'eip155:8453'], ['bridge', input, 'eip155:42161']]) {
+    const source = { ...chosen, network, accountId: 'private' };
+    for (const change of [{}, { network: 'eip155:1' }, { accountId: 'previous-checkout' }]) {
+      const { check, calls, panel, root } = await fixture(t, {
+        source: { ...source, ...change }, override: { mobileWallet: 'metamask' }
+      });
+      const url = panel && await check();
+      const links = [...root.querySelectorAll('a')].map(a => a.href);
+      if (!Object.keys(change).length) {
+        assert.equal(url, kind === 'swap' ? 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' :
+          'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+      } else if (panel || calls.length || links.length) exposed.push({kind,change,url});
+    }
+  }
+  assert.deepEqual(exposed, []);
+});
