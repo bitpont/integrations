@@ -87,20 +87,50 @@ test('only an explicit network choice after a crypto change requests public mark
   panel.method('crypto');
   await panel.choose('unknown');
   assert.equal(reads, 0);
-  for (const [market, swap, bridge] of [
-    ['Base', 'base/eth', 'solana/usdc/base'], ['Solana', 'sol', 'base/usdc/solana']
+  assert.deepEqual(panel.all('option').map(o => o.value), ['', 'Base', 'Solana']);
+  for (const [market, swap, sources] of [
+    ['Base', 'base/eth', ['solana', 'ethereum', 'arbitrum', 'avalanche', 'polygon', 'optimism']],
+    ['Solana', 'sol', ['base']]
   ]) {
     await panel.choose(market);
     const links = panel.all('a');
     assert.deepEqual(links.map(a => a.href), [
       'https://www.bitpont.com/swap/' + swap + '/usdc/#swap-workspace',
-      'https://www.bitpont.com/bridge/' + bridge + '/usdc/#bridgeTicket'
+      ...sources.map(source =>
+        'https://www.bitpont.com/bridge/' + source + '/usdc/' + market.toLowerCase() + '/usdc/#bridgeTicket')
     ]);
     assert.ok(links.every(a => a.target === '_blank' && a.rel === 'noopener noreferrer'));
   }
   assert.equal(reads, 2);
   panel.method('card');
   assert.equal(panel.all('a').length, 0);
+});
+
+test('extra Base bridge sources stay optional and cannot become payment destinations', async t => {
+  let reads = 0;
+  const panel = ui(t, () => {
+    reads++;
+    return { revision, validForMs: 20000 };
+  });
+  panel.method('crypto');
+  const extra = ['Ethereum', 'Arbitrum', 'Avalanche', 'Polygon', 'Optimism'];
+  for (const source of extra) await panel.choose(source);
+  assert.equal(reads, 0);
+  await panel.choose('Base');
+  const [more] = panel.all('details');
+  assert.ok(more);
+  assert.ok(!more.open);
+  const links = panel.all('a', more);
+  assert.deepEqual(links.map(a => a.textContent), extra.map(name => 'Bridge USDC from ' + name + ' to Base'));
+  await panel.choose('Solana');
+  assert.equal(panel.all('details').length, 0);
+  assert.equal(panel.all('a').length, 2);
+  assert.equal(reads, 2);
+  for (const link of links) {
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+    assert.equal(link.dispatchEvent(new Event('auxclick', { cancelable: true })), false);
+  }
+  assert.equal(panel.all('a').length, 2);
 });
 
 test('ignore late responses on network changes, checkout submission and page exit', async t => {
@@ -185,7 +215,7 @@ test('a slow shopper clock must not extend an invoice deadline', async t => {
   const panel = ui(t, () => snapshot);
   panel.method('crypto');
   await panel.choose('Base');
-  assert.equal(panel.all('a').length, 2);
+  assert.equal(panel.all('a').length, 7);
   const [link] = panel.all('a');
   t.mock.timers.tick(6000);
   assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
@@ -221,7 +251,7 @@ test('time spent waiting for the merchant response consumes the funding window',
   t.mock.timers.tick(4000);
   deliver(snapshot);
   await setImmediate();
-  assert.equal(panel.all('a').length, 2);
+  assert.equal(panel.all('a').length, 7);
   t.mock.timers.tick(1000);
   assert.equal(panel.all('a').length, 0);
   await panel.choose('Solana');
