@@ -169,9 +169,23 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     reset('changed');
   }
   for (const type of actions) scope.addEventListener(type, rejectCopy, true);
-  let pending, timer, destroyed = false;
+  let pending, timer, cancelTop, destroyed = false;
+  // A payer can Tab to Cancel while balances load. Respect a subsequent
+  // scroll or focus change instead of pulling them back to the review.
+  cancel.addEventListener('focus', () => {
+    if (pending && cancel.matches?.(':focus-visible')) cancelTop = cancel.getBoundingClientRect().top;
+  });
+  cancel.addEventListener('blur', () => { cancelTop = undefined; });
+  function keepCancelVisible() {
+    if (cancelTop === undefined || !cancel.matches(':focus-visible')) return false;
+    const { left, top, width, height } = cancel.getBoundingClientRect();
+    return Math.abs(top - cancelTop) < 1 &&
+      scope.elementFromPoint?.(left + width / 2, top + height / 2) === cancel;
+  }
+
   function reset(state = 'idle') {
     if (destroyed) return;
+    cancelTop = undefined;
     const previous = pending;
     pending = undefined;
     clearTimeout(timer);
@@ -188,6 +202,7 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
   function show(result, until, source) {
     const delay = Number.isSafeInteger(until) ? remaining(until) : undefined;
     if (delay !== undefined && delay <= 0) return reset('expired');
+    const followCancel = result.state === 'shortfall' && keepCancelVisible();
     status.textContent = config.messages[result.state];
     if (result.state === 'shortfall') {
       const input = checkedInput(source);
@@ -267,6 +282,9 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
         review.append(info, marketLink('Open Bitpont in ' + mobile.name, mobile.href));
       }
       remember(review);
+      if (followCancel) {
+        cancel.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      }
     }
     // Timers can be delayed in background tabs. Check again on link activation.
     if (delay !== undefined) {
