@@ -68,7 +68,9 @@ function setup(t, opts = {}) {
   const gas = { paidBy: 'payer', requiredWei, accountId, network, amount, expiresAt, ...opts.gas };
   const source = { provider, chainId: 42161, amount: sourceAmount, token: 'ETH', reserveWei, expiresAt, ...opts.source };
   opts.configureWallet?.(wallet);
-  const panel = mountEthersGas(root, { wallet, payer, order, gas, source, mobileWallet: opts.mobileWallet });
+  Object.assign(order, opts.order);
+  const options = { wallet, payer, order, gas, source, mobileWallet: opts.mobileWallet, isCurrent: opts.isCurrent };
+  const panel = mountEthersGas(root, options);
   t.after(() => {
     panel?.destroy();
     provider.destroy();
@@ -76,7 +78,7 @@ function setup(t, opts = {}) {
       assert.ok(['eth_chainId', 'eth_accounts', 'eth_getBlockByNumber', 'eth_call', 'eth_getBalance'].includes(method));
     }
   });
-  return { root, wallet, rpc, panel };
+  return { root, wallet, rpc, panel, order, gas, source, options };
 }
 
 async function check(root) {
@@ -356,4 +358,61 @@ test('the older block expires regular and mobile links before the 15 second revi
   }
   assert.equal(root.querySelector('a'), null);
   assert.match(root.textContent, /expired/);
+});
+
+test('gas reviews reject mismatched payers and checkout revisions before subscribing', t => {
+  for (const opts of [
+    { source: { payer: recipient } }, { gas: { payer: recipient } }, { gas: { payer: null } },
+    { source: { reviewId: 'old' } }, { order: { reviewId: 'new' }, gas: { reviewId: 'old' } },
+    { gas: { recipient } }, { gas: { recipient: payer }, order: { recipient } },
+    { order: { status: 'pending' } }, { isCurrent: () => false }, { isCurrent: () => { throw Error(); } }
+  ]) {
+    const { panel, root, rpc, wallet } = setup(t, opts);
+    assert.equal(panel, undefined);
+    assert.equal(root.childElementCount, 0);
+    assert.deepEqual([...wallet.calls, ...rpc.calls, ...wallet.eventNames()], []);
+  }
+});
+
+test('a changing invoice, sponsored fee or replaced source stops the pending gas review', async t => {
+  for (const token of ['ETH', 'USDC']) {
+    for (const change of [
+      state => { state.order.amount = '26000000'; },
+      state => { state.gas.paidBy = 'merchant'; },
+      state => { state.source.accountId = 'previous'; },
+      state => { state.options.gas = { ...state.gas }; }
+    ]) {
+      const fixture = setup(t, {
+        source: { token, amount: token === 'ETH' ? sourceAmount : '8000000', accountId },
+        onToken: () => change(fixture)
+      });
+      assert.equal(await check(fixture.root), undefined);
+      assert.equal(launch(fixture.root), null);
+      assert.deepEqual(fixture.rpc.calls, []);
+      assert.ok(!fixture.wallet.calls.includes('eth_getBalance'));
+    }
+  }
+});
+
+test('recheck the gas invoice before opening direct and wallet links without new requests', async t => {
+  for (const action of ['click', 'auxclick', 'contextmenu']) {
+    for (const mobile of [false, true]) {
+      let current = true;
+      const identity = { payer, recipient, reviewId: 'current' };
+      const { root, wallet, rpc, gas } = setup(t, {
+        order: identity, gas: identity, source: identity,
+        isCurrent: () => current, mobileWallet: 'metamask'
+      });
+      assert.ok(await check(root));
+      const link = mobile ? launch(root) : root.querySelector('a');
+      const count = wallet.calls.length + rpc.calls.length;
+      if (mobile) current = false;
+      else gas.paidBy = 'merchant';
+      const event = new root.ownerDocument.defaultView.MouseEvent(action, { cancelable: true, button: 1 });
+      assert.equal(link.dispatchEvent(event), false);
+      assert.equal(wallet.calls.length + rpc.calls.length, count);
+      assert.equal(root.querySelector('a'), null);
+      assert.deepEqual(wallet.eventNames(), []);
+    }
+  }
 });
