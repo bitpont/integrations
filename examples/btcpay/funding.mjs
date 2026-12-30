@@ -3,6 +3,8 @@
 // shape documented in README.md. This module never calls BTCPay or Bitpont,
 // signs, submits, or places an address or amount in a hosted URL.
 
+const EVM_LIMIT = 1n << 256n;
+const SPL_LIMIT = 1n << 64n;
 const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 
 export const destination = Object.freeze({
@@ -34,7 +36,7 @@ function atomic(value) {
   const match = /^(0|[1-9]\d*)(?:\.(\d{1,6}))?$/.exec(value);
   if (!match) return;
   const result = BigInt(match[1]) * 1000000n + BigInt((match[2] ?? '').padEnd(6, '0'));
-  return result > 0n ? result : undefined;
+  return result > 0n && result < EVM_LIMIT ? result : undefined;
 }
 
 function integer(value) { return Number.isSafeInteger(value) ? value : undefined; }
@@ -42,6 +44,7 @@ function fresh(value, now) { return integer(value) !== undefined && value > now;
 
 // The merchant server supplies only trusted, normalized invoice terms.
 export function projectBtcpayUsdcInvoice(invoice, now = Date.now()) {
+  if (!Number.isSafeInteger(now) || now < 0) return;
   if (!invoice || invoice.status !== 'open' || invoice.currency !== 'USDC' ||
       invoice.network !== destination.network || !sameAsset(invoice.asset, destination.asset)) return;
   const amount = atomic(invoice.amount);
@@ -51,9 +54,11 @@ export function projectBtcpayUsdcInvoice(invoice, now = Date.now()) {
   return Object.freeze({ accountId: invoice.accountId, amount, expiresAt });
 }
 
-function sourceOption(source) { return { id: source.id, label: source.label, url: source.url }; }
-function validUnits(value) {
-  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) && BigInt(value) > 0n;
+function sourceOption({ id, label }) { return { id, label }; }
+
+function validUnits(value, limit = EVM_LIMIT) {
+  return typeof value === 'string' && value.length <= 78 &&
+    /^(0|[1-9]\d*)$/.test(value) && BigInt(value) < limit;
 }
 
 // snapshot.destination and snapshot.source come from the merchant's trusted
@@ -70,20 +75,23 @@ export function reviewBtcpayFunding(invoice, snapshot, sourceId, now = Date.now(
   if (!fresh(destinationBalance.expiresAt, now)) return { state: 'balance-unknown' };
   if (BigInt(destinationBalance.units) >= order.amount) return { state: 'covered' };
 
+  // A verified zero balance is different from a missing response.
+  const validUntil = Math.min(order.expiresAt, destinationBalance.expiresAt);
   const missingUnits = String(order.amount - BigInt(destinationBalance.units));
   const options = sources.map(sourceOption);
   if (sourceId === undefined || sourceId === '') {
-    return { state: 'shortfall', missingUnits, validUntil: order.expiresAt, options };
+    return { state: 'shortfall', missingUnits, validUntil, options };
   }
   const source = sources.find(item => item.id === sourceId);
   const sourceBalance = snapshot?.source;
   if (!source || !sourceBalance || sourceBalance.accountId !== order.accountId ||
       sourceBalance.network !== source.network || !sameAsset(sourceBalance.asset, source.asset) ||
-      !validUnits(sourceBalance.units) || sourceBalance.gasReady !== true ||
+      !validUnits(sourceBalance.units, source.network === 'solana' ? SPL_LIMIT : EVM_LIMIT) ||
+      sourceBalance.units === '0' || sourceBalance.gasReady !== true ||
       !fresh(sourceBalance.expiresAt, now)) {
-    return { state: 'check-source', missingUnits, validUntil: order.expiresAt, options: [] };
+    return { state: 'check-source', missingUnits, validUntil, options: [] };
   }
   return { state: 'shortfall', missingUnits,
-    validUntil: Math.min(order.expiresAt, destinationBalance.expiresAt, sourceBalance.expiresAt),
+    validUntil: Math.min(validUntil, sourceBalance.expiresAt),
     label: source.label, url: source.url, options };
 }
