@@ -275,3 +275,70 @@ test('use the earlier invoice deadline after the merchant rechecks the order', a
     assert.deepEqual(window, first === 1000 ? null : { revision, validForMs: 4000 });
   }
 });
+
+test('returning after expiry keeps only the destination reminder, never a payment result', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let reads = 0;
+  const panel = ui(t, () => {
+    reads++;
+    return { revision, validForMs: 20000 };
+  });
+  const text = () => panel.all('p').map(p => p.textContent).join(' ');
+  panel.method('crypto');
+  for (const [market, index, type] of [['Base', 2, 'click'], ['Solana', 0, 'auxclick']]) {
+    await panel.choose(market);
+    assert.doesNotMatch(text(), /Check your wallet/);
+    const link = panel.all('a')[index];
+    const event = Object.assign(new Event(type, { cancelable: true }), { button: type === 'click' ? 0 : 1 });
+    assert.ok(link.dispatchEvent(event));
+    t.mock.timers.tick(20000);
+    assert.equal(panel.all('a').length, 0);
+    assert.equal(panel.all('select')[0].value, '');
+    assert.match(text(), new RegExp('Check your wallet for USDC on ' + market));
+    assert.match(text(), /separately/);
+    assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  }
+  assert.equal(reads, 2);
+  panel.method('card');
+  assert.equal(text(), '');
+});
+
+test('expiry without activation, right clicks and cancelled clicks leave no reminder', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  const panel = ui(t, () => ({ revision, validForMs: 10000 }));
+  panel.method('crypto');
+  for (const action of ['none', 'context', 'cancelled', 'late']) {
+    await panel.choose('Base');
+    const [link] = panel.all('a');
+    if (action === 'context') link.dispatchEvent(Object.assign(new Event('auxclick'), { button: 2 }));
+    if (action === 'cancelled') {
+      const event = new Event('click', { cancelable: true });
+      event.preventDefault();
+      link.dispatchEvent(event);
+    }
+    if (action === 'late') {
+      t.mock.timers.setTime(Date.now() + 12000);
+      assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+    }
+    t.mock.timers.tick(10000);
+    assert.equal(panel.all('p').length, 0);
+  }
+});
+
+test('a new review or disposal clears the previous network reminder immediately', async t => {
+  const panel = ui(t, () => ({ revision, validForMs: 10000 }));
+  panel.method('crypto');
+  const reminders = () => panel.all('p').filter(p => p.textContent.includes('Check your wallet'));
+  await panel.choose('Base');
+  const [old] = panel.all('a');
+  old.dispatchEvent(new Event('click'));
+  old.dispatchEvent(new Event('click'));
+  assert.equal(reminders().length, 1);
+  await panel.choose('Solana');
+  assert.equal(reminders().length, 0);
+  assert.equal(old.dispatchEvent(new Event('click', { cancelable: true })), false);
+  panel.all('a')[1].dispatchEvent(new Event('click'));
+  assert.match(reminders()[0].textContent, /Solana/);
+  panel.close();
+  assert.equal(reminders().length, 0);
+});
