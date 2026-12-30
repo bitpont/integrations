@@ -103,7 +103,7 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+The destination stays fixed in your app. EVM and Solana destinations have one local swap and six incoming USDC bridges; Aptos currently exposes only its verified same-chain APT swap. The optional `native-bridges` attribute adds six ways to start with another EVM or Solana network's native asset. Omit the attribute for the original choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
 
 Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
@@ -116,6 +116,7 @@ Check the [USDC contract or mint with Circle](https://developers.circle.com/stab
 | Avalanche | [AVAX → USDC](https://www.bitpont.com/swap/avalanche/avax/usdc/#swap-workspace) | [From Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/avalanche/usdc/#bridgeTicket) |
 | Polygon | [POL → USDC](https://www.bitpont.com/swap/polygon/pol/usdc/#swap-workspace) | [From Base](https://www.bitpont.com/bridge/base/usdc/polygon/usdc/#bridgeTicket) |
 | Optimism | [ETH → USDC](https://www.bitpont.com/swap/optimism/eth/usdc/#swap-workspace) | [From Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/optimism/usdc/#bridgeTicket) |
+| Aptos | [APT → USDC](https://www.bitpont.com/swap/aptos/apt/usdc/#swap-workspace) | Same-chain swap only; no verified incoming bridge is offered |
 
 ## Show a single link in a wallet or bot
 
