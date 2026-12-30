@@ -2,6 +2,8 @@ import { fundingOptions, markets } from './funding.mjs';
 
 const lifetime = 30_000;
 const networks = markets.filter(m => ['Base', 'Solana'].includes(m.name));
+// These networks can supply native USDC for Base. They are never payment choices.
+const extraBaseSources = ['Ethereum', 'Arbitrum', 'Avalanche', 'Polygon', 'Optimism'];
 const validRevision = value => typeof value === 'string' && value.trim().length > 0;
 
 function open(invoice, now) {
@@ -125,8 +127,19 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
         'Bitpont opens in a new tab. Bitpont may earn a fee. Check gas, timing, your receiving wallet and minimum received. ' +
         'Funding your wallet does not pay this order.'));
+      let more;
       for (const item of fundingOptions(market)) {
-        if (!networks.includes(item.from)) continue;
+        const extra = !networks.includes(item.from);
+        if (extra) {
+          if (market.name !== 'Base' || item.kind !== 'bridge' || item.inputSymbol !== 'USDC' ||
+              !extraBaseSources.includes(item.from.name)) continue;
+          if (!more) {
+            more = make('details', '');
+            more.append(make('summary', 'Bridge USDC to Base from another network'));
+            more.append(make('p', 'Choose the network that holds your native USDC. Check the token contract first.'));
+            result.append(more);
+          }
+        }
         const link = make('a', item.label);
         link.href = item.url;
         link.target = '_blank';
@@ -141,7 +154,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         link.addEventListener('auxclick', guard);
         const row = make('p', '');
         row.append(link);
-        result.append(row);
+        (extra ? more : result).append(row);
       }
     });
   }
