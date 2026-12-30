@@ -703,3 +703,106 @@ test('a replaced host selection blocks a copied Coinbase review even for the sam
     assert.deepEqual(wallet.calls, []);
   }
 });
+
+const peg = '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d';
+const bnbUrl = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken';
+const input = 8000000000000000001n;
+function bnb() {
+  const network = 'eip155:56';
+  return { kind: 'bnb-usdc', network, asset: peg, decimals: 18, amount: String(input),
+    reserveWei: undefined, expiresAt: Date.now() + 30000,
+    gas: { network, symbol: 'BNB', payer, units: '20', expiresAt: Date.now() + 15000 } };
+}
+
+function bnbWallet(wallet) {
+  const request = wallet.request;
+  Object.assign(wallet, { chainId: '0x38', balance: word(input), precision: word(18), available: 20n });
+  wallet.request = async function (args) {
+    if (args.method === 'eth_call' && args.params[0].data === '0x313ce567') {
+      this.calls.push([args.method, args.params]);
+      return this.precision;
+    }
+    return request.call(this, args);
+  };
+}
+
+test('BNB pins gas, Binance-Peg decimals and full-precision input to one block after a Base gap', async t => {
+  const { wallet, baseRpc, options, mount, check } = setup(t, true);
+  options.source = bnb();
+  bnbWallet(wallet);
+  assert.ok(mount());
+  assert.deepEqual(wallet.calls, []);
+  baseRpc.balance = word(25000000);
+  assert.equal(await check(), undefined);
+  assert.ok(wallet.calls.every(([method]) => ['eth_accounts', 'eth_chainId'].includes(method)));
+  baseRpc.balance = word(24999999);
+  const link = await check();
+  assert.equal(link.href, bnbUrl);
+  assert.deepEqual(wallet.calls.slice(-5, -2), [
+    ['eth_getBalance', [payer, '0x22']],
+    ['eth_call', [{ to: peg, data: '0x313ce567' }, '0x22']],
+    ['eth_call', [{ to: peg, data: '0x70a08231' + payer.slice(2).padStart(64, '0') }, '0x22']]
+  ]);
+  wallet.balance = word(input - 1n);
+  assert.equal(await check(), undefined);
+  wallet.balance = word(input);
+  wallet.available--;
+  assert.equal(await check(), undefined);
+  wallet.available++;
+  for (const precision of [word(6), '0x12', null, word(18) + '00']) {
+    wallet.precision = precision;
+    assert.equal(await check(), undefined);
+    assert.equal(wallet.calls.at(-1)[1][0].data, '0x313ce567');
+  }
+  wallet.precision = word(18);
+  assert.equal((await check()).href, bnbUrl);
+});
+
+test('BNB requires explicit source metadata and independently priced native gas', t => {
+  for (const fields of [{ network: undefined }, { network: 'eip155:1' }, { asset: base },
+    { asset: undefined }, { decimals: undefined }, { decimals: 6 }, { reserveWei: '1' },
+    ...[{ decimals: 6 }, { asset: peg }, { symbol: 'WBNB' }, { payer: base },
+      { expiresAt: Date.now() }, { network: 'eip155:8453' }].map(bad => ({ gas: { ...bnb().gas, ...bad } }))]) {
+    const { wallet, baseRpc, options, mount } = setup(t, true);
+    options.source = { ...bnb(), ...fields };
+    assert.equal(mount(), undefined);
+    assert.deepEqual([wallet.calls, baseRpc.calls], [[], []]);
+  }
+  const { options, mount } = setup(t, true);
+  options.source = bnb();
+  options.order.decimals = 18;
+  assert.equal(mount(), undefined);
+});
+
+test('Coinbase rechecks the active invoice after reading Binance-Peg USDC', async t => {
+  const { panel, wallet, checkout, check, root } = merchant(t, true, undefined, bnb());
+  assert.ok(panel);
+  bnbWallet(wallet);
+  assert.equal((await check()).href, bnbUrl);
+  assert.match(root.children[0].textContent, /7 USDC/);
+  const pending = Promise.withResolvers();
+  wallet.precision = pending.promise;
+  assert.equal(await check(), undefined);
+  checkout.status = 'PROCESSING';
+  pending.resolve(word(18));
+  await setImmediate();
+  assert.equal(root.children[2].children.length, 0);
+});
+
+test('a replaced BNB estimate or Base precision stops pending balance reads', async t => {
+  for (const change of [o => { o.source.gas.decimals = 6; }, o => { o.order.decimals = 18; },
+    o => { o.source = bnb(); }]) {
+    const { options, wallet, mount, check } = setup(t, true);
+    options.source = bnb();
+    bnbWallet(wallet);
+    assert.ok(mount());
+    const pending = Promise.withResolvers();
+    wallet.precision = pending.promise;
+    await check();
+    const count = wallet.calls.length;
+    change(options);
+    pending.resolve(word(18));
+    await setImmediate();
+    assert.equal(wallet.calls.length, count);
+  }
+});
