@@ -2,7 +2,7 @@
 
 When several wallets are installed, the default browser provider can belong to a different extension from the one the payer chose. Use [mipd](https://github.com/wevm/mipd) to pass the exact [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) entry from your existing picker to [mipd-funding.mjs](mipd-funding.mjs). No Wagmi or ethers adapter is required.
 
-The payer must already have connected that wallet and confirmed the same account on Base and, for a bridge, Ethereum. Treat extension names, icons and domains as untrusted. Never identify a wallet by its name alone. Use a fresh, verified payment request and an independently confirmed payer address. Skip this example for accounts with pending spends, reserved balances or different addresses across networks.
+The payer must already have connected that wallet and confirmed the same account on Base and, for a bridge, the selected source network. Treat extension names, icons and domains as untrusted. Never identify a wallet by its name alone. Use a fresh, verified payment request and an independently confirmed payer address. Skip this example for accounts with pending spends, reserved balances or different addresses across networks.
 
 ## Check one source
 
@@ -25,8 +25,28 @@ const panel = mountMipdFunding(container, {
 });
 ```
 
-- For [ETH to USDC on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace), the wallet must be on Base. The ETH input and gas reserve are in wei. Supply a current reserve that covers both the swap and any later payment.
-- For [Ethereum USDC to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), the wallet must be on Ethereum. Use `kind: 'ethereum-usdc'` with a USDC input in millionths, such as `amount: '8000000'` for 8 USDC. Set `reserveWei` for source gas. Also pass a trusted, read-only Base [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) client as `baseRpc` alongside `store`. Check Base gas separately.
+For [ETH to USDC on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace), the wallet must be on Base. The ETH input and gas reserve are in wei. Supply a current reserve that covers both the swap and any later payment.
+
+### Bridge native USDC to Base
+
+Use the source the payer selects. Keep the independent Base balance check even if the wallet is on another network. See [Circle’s native USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses). A USDC.e balance cannot fund these routes.
+
+| Wallet network | Chain ID | Source kind | Market |
+| --- | --- | --- | --- |
+| Ethereum | 1 | `ethereum-usdc` | [Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) |
+| Arbitrum One | 42161 | `arbitrum-usdc` | [Arbitrum to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) |
+| OP Mainnet | 10 | `optimism-usdc` | [Optimism to Base](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket) |
+
+Replace the source in the example with the chosen route. Pass a trusted, read-only Base [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) client as `baseRpc` alongside `store`. For example, a shopper on Arbitrum One can check an input of 8 USDC in millionths.
+
+```js
+const source = {
+  kind: 'arbitrum-usdc', amount: '8000000',
+  reserveWei: totalSourceCostWei, expiresAt: estimateExpiresAt
+};
+```
+
+Supply a fresh total ETH reserve in wei as a decimal string. Include gas, approvals, network data fees and any additional source charge from the bridge. Use the earliest estimate expiry in Unix milliseconds. Check Base gas separately. If supplied, `source.network` must match the selected network in CAIP-2 form, `source.asset` must match the native USDC contract and `source.decimals` must be 6. The panel checks balances only. A fresh quote must cover the shortfall after fees.
 
 **Check funding balances** starts the reads. The example verifies the first exposed account, checks the networks before and after the reads, and pins balances to one recent block per network. It requests no account access, network switch or signature. With 18 USDC on Base, the example shows a 7 USDC gap only if the selected source can cover the input and reserve. The market link omits the address, order and amount. Check the actual minimum received, destination and [fees](https://www.bitpont.com/fees/) before deciding. Bitpont can earn fees on eligible routes.
 
