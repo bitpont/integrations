@@ -22,14 +22,38 @@ export function invoiceCheckout(readInvoice) {
   return createCheckout(readInvoice);
 }
 
+function address(value) {
+  if (typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value) && !/^0x0{40}$/.test(value)) {
+    return value.toLowerCase();
+  }
+}
+
+// Copy primitives before awaiting any more host reads. The merchant may
+// update the same record in place, even when its ID and status are unchanged.
 async function invoiceSnapshot(readInvoice) {
   try {
-    const { id, status } = await readInvoice();
+    const record = await readInvoice();
+    const { id, status } = record;
     if (typeof id === 'string' && id.trim() && ['open', 'pending', 'settled'].includes(status)) {
-      return { id, status };
+      if (status !== 'open' || !('terms' in record)) return { id, status };
+      const { network, asset, amount, payTo, revision, expiresAt } = record.terms;
+      const recipient = address(payTo);
+      if (network === base.network && address(asset) === base.asset && recipient && recipient !== base.asset &&
+          typeof amount === 'string' && /^[1-9][0-9]{0,77}$/.test(amount) && BigInt(amount) < (1n << 256n) &&
+          typeof revision === 'string' && revision.trim() &&
+          Number.isSafeInteger(expiresAt) && expiresAt > Date.now()) {
+        return { id, status, terms: { amount, recipient, revision, expiresAt } };
+      }
     }
   } catch { /* A missing record or failed read cannot establish eligibility. */ }
   return { status: 'unknown' };
+}
+
+function unchanged(before, after, offer) {
+  if (!before || !after) return before === after;
+  return before.revision === after.revision && before.expiresAt === after.expiresAt &&
+    after.expiresAt > Date.now() && before.amount === after.amount && before.recipient === after.recipient &&
+    offer?.amount === after.amount && address(offer.payTo) === after.recipient;
 }
 
 // Ignore superseded results, including reads still pending when the user cancels.
@@ -58,12 +82,17 @@ function createCheckout(readInvoice) {
       if (active !== current) return empty('superseded');
       if (latest.id !== initial.id) return empty('invoice-unknown');
       if (latest.status !== 'open') return empty('invoice-' + latest.status);
+      if (!unchanged(initial.terms, latest.terms, context?.selectedRequirements)) return empty('invoice-unknown');
     }
     // Restrict the demo to Base. reviewX402 checks the exact USDC contract
     // using the same EVM address rules as the funding panel.
-    return context?.selectedRequirements?.network === base.network
+    const result = context?.selectedRequirements?.network === base.network
       ? reviewX402(context, balance, { nativeBridges: true })
       : empty('unsupported');
+    if (initial?.terms && ['shortfall', 'covered'].includes(result.state)) {
+      return { ...result, expiresAt: initial.terms.expiresAt };
+    }
+    return result;
   }
 
   return {
