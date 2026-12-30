@@ -13,6 +13,21 @@ Use this independent example for an existing USD checkout with [Stripe stablecoi
 
 Stripe decides which payment methods to offer. **Choosing a Bitpont market leaves the Stripe checkout unchanged.** Stripe hosts the final currency, network and wallet selection after redirect. If the customer cannot verify the token, network or amount in advance, they should continue to Stripe first. The merchant’s USD total does not establish a USDC shortfall.
 
+## Try the checkout locally
+
+From the repository root, serve just this example directory on your computer.
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding
+```
+
+Open [the local checkout](http://127.0.0.1:8080/stripe-checkout.html). The [example](stripe-checkout.html) uses both helpers with a simulated Payment Element, invoice and PaymentIntent. It needs no credentials. All route previews stay on the page. The mock objects are for this exercise only.
+
+1. Choose **Crypto**, then **Base**. Preview the ETH swap or expand the bridge list and choose Ethereum. Inspect the public market URL under **Merchant controls**.
+2. Wait 12 seconds. The links disappear. A reminder still tells you which network to check. Select a network again to request a fresh check.
+3. Switch to **Card** or simulate checkout submission. The funding controls and reminder disappear.
+4. Reset, select **Funding check unavailable** and try Crypto again. Payment stays available without funding links. Changing the state to **Order already paid** removes the controls and disables submission.
+
 ## Check the active checkout on the merchant server
 
 Use your existing authenticated checkout session and server-side Stripe client. Resolve the shopper’s current invoice from your own records on every read. Use the same Stripe account as the original intent. The browser supplies no intent ID, order terms or routing parameters.
@@ -71,5 +86,7 @@ The [change listener](https://docs.stripe.com/js/element/events/on_change) watch
 Call `dispose()` **at the beginning of your submit handler**, before `elements.submit()` or `stripe.confirmPayment()`. Also call it when replacing the invoice, leaving checkout, receiving an order update or unmounting the Element. It removes the links, cancels pending reads and detaches the listener. Restart with a fresh checkout after a failed payment. Keep the existing [Stripe confirmation and webhook flow](https://docs.stripe.com/payments/accept-stablecoin-payments?payment-ui=elements&api-integration=paymentintents) in charge of fulfillment.
 
 Ask the shopper to verify [fees](https://www.bitpont.com/fees/), slippage, minimum received, gas and delivery time before approving a swap or bridge. Check delivery in their own wallet before returning to pay. Opening Bitpont or receiving funds in that wallet never settles the invoice.
+
+After a shopper follows a link, a local reminder names the destination network. The links still expire on schedule. A fresh network selection, payment method change or checkout teardown clears the reminder. No click is sent back to your server and the helper never infers delivery or payment from browser activity.
 
 Run `node --test tests/stripe.test.mjs` from the repository root for offline coverage.
