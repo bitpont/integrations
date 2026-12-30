@@ -101,6 +101,7 @@ function prepare(options) {
     };
     if (token === 'USDC') {
       input.usdc = await balance(chain, from, from.asset);
+      input.focusSourceToken = true;
       if (pegged) {
         input.decimals = decimals;
         input.usdc.decimals = decimals;
