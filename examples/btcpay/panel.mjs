@@ -51,6 +51,16 @@ export function mountInvoiceFunding(root, review) {
     picker.selectedIndex = 0;
     reset();
   }
+  function visible(node) {
+    return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+      node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+  }
+  function originalPicker() {
+    // A theme may keep our select in the DOM but show a different control.
+    return root.isConnected && root.contains(label) && label.contains(picker) &&
+      root.querySelectorAll('select').length === 1 && picker.form === form &&
+      !picker.multiple && !picker.disabled && !picker.matches?.(':disabled') && visible(picker);
+  }
   function selected() {
     const option = picker.options[picker.selectedIndex];
     const entry = options.get(option);
@@ -60,7 +70,8 @@ export function mountInvoiceFunding(root, review) {
   }
 
   async function load() {
-    if (destroyed || doc.hidden || check.disabled || picker.disabled) return;
+    if (destroyed || doc.hidden || check.disabled) return;
+    if (!originalPicker()) return reset(retry);
     const source = selected();
     reset('Checking invoice and balances…');
     if (!source && picker.selectedIndex !== 0) return clear();
@@ -70,9 +81,8 @@ export function mountInvoiceFunding(root, review) {
     const start = win.Date.now();
     const mono = win.performance.now();
     const age = () => Math.max(0, win.Date.now() - start, win.performance.now() - mono);
-    const current = () => active === request && !destroyed && !doc.hidden && root.isConnected &&
-      !picker.disabled && !picker.matches?.(':disabled') && selected() === source &&
-      root.contains(picker) && root.contains(check) && root.contains(status) && root.contains(action);
+    const current = () => active === request && !destroyed && !doc.hidden &&
+      originalPicker() && selected() === source && root.contains(check) && root.contains(status) && root.contains(action);
     const invalidate = () => { if (active === request) reset(retry); };
     request.timer = win.setTimeout(invalidate, 15000);
     try {
@@ -125,7 +135,7 @@ export function mountInvoiceFunding(root, review) {
             status.textContent !== summary || note.textContent !== message || link.textContent !== title ||
             link.href !== url || link.target !== '_blank' || link.rel !== 'noopener noreferrer' ||
             link.hasAttribute('download') || link.hasAttribute('ping') ||
-            check.disabled || check.matches?.(':disabled') || link.closest?.('[hidden], [inert]')) {
+            check.disabled || check.matches?.(':disabled') || !visible(link) || !visible(note) || !visible(status)) {
           event.preventDefault();
           invalidate();
           return;
@@ -150,10 +160,12 @@ export function mountInvoiceFunding(root, review) {
     }
   }
   const change = () => reset('Check this selection against a fresh invoice.');
+  const otherControl = event => { if (event.target !== picker) reset(retry); };
   const visibility = () => { if (doc.hidden) clear(); };
   const form = picker.form;
   const events = [
     [picker, 'change', change], [picker, 'input', change], [check, 'click', load],
+    [root, 'input', otherControl], [root, 'change', otherControl],
     [win, 'pageshow', clear], [win, 'pagehide', clear],
     [doc, 'visibilitychange', visibility], [doc, 'freeze', clear],
     ...activations.map(type => [root, type, rejectReplacement])
