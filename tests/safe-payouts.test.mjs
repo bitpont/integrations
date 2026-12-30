@@ -34,7 +34,7 @@ test('total the whole batch and return only the selected market, without financi
     assert.equal(result.state, 'shortfall');
     assert.ok(!JSON.stringify(result).includes(safeAddress));
   }
-  for (const source of [undefined, 'https://example.net', 'base-usdc', 'polygon-usdc', 'avalanche-avax', 'optimism-eth', 'Arbitrum-USDC']) {
+  for (const source of [undefined, 'https://example.net', 'base-usdc', 'polygon-usdc.e', 'polygon-pol', 'polygon-usdc ', 'avalanche-avax', 'optimism-eth', 'Arbitrum-USDC']) {
     assert.equal(reviewPayouts(batch(), { ...opts, source }).url, undefined);
   }
 });
