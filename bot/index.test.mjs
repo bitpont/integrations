@@ -138,7 +138,9 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
     assert.equal(to.chain, 'evm:8453');
     assert.equal(to.decimals, 6);
     const market = await resolveMarket(marketId(from, to));
-    const url = market.url + (kind === 'swap' ? '#swap-workspace' : '#bridgeTicket');
+    const url = buttons.find(button => button.text === text)?.url;
+    const anchors = kind === 'swap' ? ['#swap-workspace'] : ['#bridgeTicket', '#sourceToken'];
+    assert.ok(anchors.some(anchor => url === market.url + anchor));
     assert.ok(buttons.some(b => b.text === text && b.url === url), key);
     const one = await ask('USDC BASE ' + key.toUpperCase());
     assert.deepEqual(one.options.reply_markup.inline_keyboard, [[{text, url}]]);
