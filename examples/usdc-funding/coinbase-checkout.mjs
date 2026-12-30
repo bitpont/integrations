@@ -56,8 +56,10 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
       typeof order.reviewId !== 'string' || !order.reviewId.trim()) return;
 
   async function check(signal) {
+    if (options?.isCurrent && !options.isCurrent()) throw Error('Refresh checkout');
     const current = await readOrder(signal);
-    if (signal.aborted || !Number.isSafeInteger(current?.expiresAt) ||
+    if (signal.aborted || (options?.isCurrent && !options.isCurrent()) ||
+        !Number.isSafeInteger(current?.expiresAt) ||
         Math.min(order.expiresAt, current.expiresAt) <= Date.now() ||
         ['reviewId', 'accountId', 'network', 'asset', 'amount'].some(k => current[k] !== order[k])) {
       throw Error('Refresh checkout');
@@ -78,5 +80,5 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
 export function mountCoinbaseWallet(root, initial, readOrder, wallet) {
   if (!wallet?.accountId || wallet.accountId !== initial?.accountId) return;
   return mountMipdReview(root, { ...wallet, order: initial }, (container, order, read, options) =>
-    mountCoinbaseReview(container, order, readOrder, read, options));
+    mountCoinbaseReview(container, order, readOrder, read, options), wallet);
 }
