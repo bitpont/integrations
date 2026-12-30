@@ -26,10 +26,26 @@
     button,.action {border:0; cursor:pointer; font-weight:600; background:#075b50; color:white; text-align:center; text-decoration:none}
     button:hover,.action:hover {background:#123634}
     button:disabled {background:#c9d9d4; color:#425955; cursor:default}
+    #review {scroll-margin-block:12px}
     #cancel {background:#eef4f1; color:#15443d}
     #amount {font-size:30px; font-weight:650; letter-spacing:-1px; color:#123634}
     [hidden] {display:none}
-    @media(max-width:720px) {.grid {grid-template-columns:1fr} section {padding:18px} main {padding:16px 0}}
+    @media(max-width:720px) {
+      main {padding:8px 0}
+      header {gap:4px 8px; padding-bottom:6px}
+      header strong {font-size:21px}
+      header span {font-size:13px; padding:4px 8px}
+      h1 {font-size:clamp(21px,5.8vw,27px); line-height:1.15; margin:12px 0 6px}
+      p {font-size:14px; line-height:1.45; margin:4px 0 9px}
+      .grid {grid-template-columns:1fr; margin:10px 0; gap:9px}
+      section {padding:12px}
+      h2 {font-size:17px; margin:0 0 6px}
+      button,select,.action {margin:3px 0 7px; padding:8px}
+      small {display:block; font-size:14px; line-height:1.4}
+      #check {margin-top:8px}
+      #amount {font-size:26px}
+      #explore {min-height:44px; align-content:center}
+    }
   </style>
 </head>
 <body>
@@ -43,6 +59,7 @@
       <label for="invoice">Invoice status</label>
       <select id="invoice">
         <option value="open">Open for payment</option>
+        <option value="discount">Discounted to 18 USDC</option>
         <option value="pending">Payment pending</option>
         <option value="settled">Already paid</option>
         <option value="unknown">Status unavailable</option>
@@ -66,14 +83,14 @@
       <button id="cancel">Cancel checkout</button>
       <a id="explore" hidden href="./index.html">Explore all seven destinations</a>
     </section>
-    <section>
+    <section id="review">
       <h2>Funding review</h2>
       <div role="status"><div id="amount">Check balance</div><p id="message">Use the sample order to start.</p></div>
       <div id="options" hidden>
-        <label for="route">Optional funding route</label>
+        <label for="route" id="source">Optional funding source</label>
         <select id="route"></select>
-        <a class="action" id="open" target="_blank" rel="noopener noreferrer">Review on Bitpont ↗</a>
-        <small>This opens a live market in a new tab. No amount or merchant is forwarded. You can finish the simulation without opening it.</small>
+        <a class="action" id="open" target="_blank" rel="noopener noreferrer" data-bitpont-invoice-market>Review on Bitpont ↗</a>
+        <small id="notice">Check your own Base wallet, gas and minimum after fees. Replace any preset amount. Bitpont can earn fees. Confirm receipt before paying separately.</small>
       </div>
     </section>
   </div>
@@ -86,24 +103,64 @@
   import { reviewGas } from './funding.mjs';
   const get = id => document.getElementById(id);
   const invoice = get('invoice');
-  const readInvoice = () => ({ id: 'demo-order', status: invoice.value });
-  let session = invoiceCheckout(readInvoice);
+  const due = () => invoice.value === 'discount' ? '18000000' : '25000000';
+  const status = () => invoice.value === 'discount' ? 'open' : invoice.value;
+  // The sample merchant fixes the deadline for each fresh review.
+  function readInvoice(expiresAt) {
+    return { id: 'demo-order', status: status(), terms: {
+      network: base.network, asset: base.asset, amount: due(), revision: invoice.value,
+      payTo: '0x1111111111111111111111111111111111111111', expiresAt
+    } };
+  }
+  let deadline;
+  const merchant = () => invoiceCheckout(() => readInvoice(deadline));
+  let session = merchant();
   const funds = get('funds');
   const gas = get('gas');
   const route = get('route');
-  let expiresAt, timer;
+  const link = get('open');
+  // Sticky summaries can copy the link while removing duplicate IDs and handlers.
+  const market = 'a[data-bitpont-invoice-market]';
+  function retireCopies() {
+    for (const copy of document.querySelectorAll(market)) {
+      if (copy !== link) copy.removeAttribute('href');
+    }
+  }
+  const panel = get('options');
+  const notice = get('notice');
+  const warning = notice.textContent;
+  const samples = [invoice, funds, gas];
+  const fields = [...samples, route];
+  const captions = new Map();
+  for (const field of samples) {
+    for (const option of field.options) {
+      captions.set(option, { value: option.value, label: option.label });
+    }
+  }
+  function sameSample(field) {
+    const option = field.options[field.selectedIndex];
+    const expected = captions.get(option);
+    return expected && expected.value === field.value && expected.label === option.label &&
+      expected.label === option.textContent && !option.childElementCount && !option.hidden &&
+      !option.disabled && !option.matches?.(':disabled');
+  }
+  const lifetime = 60000;
+  let active, preferred, timer;
   function show(title, explanation) {
     clearTimeout(timer);
-    expiresAt = undefined;
+    active = undefined;
     get('amount').textContent = title;
     get('message').textContent = explanation;
     get('options').hidden = true;
     get('explore').hidden = true;
     route.replaceChildren();
-    get('open').removeAttribute('href');
+    link.removeAttribute('href');
+    retireCopies();
+    link.textContent = '';
   }
   function hold(status) {
     if (status === 'open') return false;
+    preferred = undefined;
     if (status === 'pending') {
       show('Payment pending', 'Check the existing attempt before funding or paying again.');
     } else if (status === 'settled') {
@@ -118,45 +175,153 @@
     if (funds.value === 'other') return { network: 'eip155:1', asset: base.asset, units: '25000000' };
     return { ...base, units: funds.value };
   }
-  route.onchange = () => { get('open').href = route.value; };
+  // The same source can fund either USDC or gas. Remember the input and
+  // output assets, never a URL, amount or position in the previous menu.
+  function key(option) {
+    return [option.from.network, option.inputSymbol, option.to.network, option.to.asset].join('/');
+  }
+  function visible(node) {
+    return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+      node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+  }
+  function intact() {
+    // Bind the review to the original controls, even if a theme keeps their IDs.
+    if (!fields.every(field => get(field.id) === field && !field.multiple &&
+        !field.disabled && !field.matches?.(':disabled') && visible(field))) return false;
+    return samples.every(sameSample) && document.querySelectorAll('.grid select').length === fields.length &&
+      !notice.childElementCount && !link.childElementCount &&
+      get('options') === panel && panel.contains(route) && panel.contains(notice) &&
+      panel.contains(link) && get('open') === link && get('notice') === notice &&
+      notice.textContent === warning && visible(notice) &&
+      active.details.every(([node, text]) => get(node.id) === node && !node.childElementCount && node.textContent === text && visible(node));
+  }
+  function visibleSource() {
+    if (!intact() || invoice.value !== active.invoice || funds.value !== active.funds ||
+        gas.value !== active.gas) return;
+    const choice = route.options[route.selectedIndex];
+    const option = active.choices.get(choice);
+    if (!option || choice.childElementCount || choice.disabled || choice.hidden || choice.matches?.(':disabled') ||
+        choice.label !== option.caption || choice.textContent !== option.caption ||
+        choice.value !== option.url || route.value !== option.url) return;
+    return option;
+  }
+  function rememberVisible() {
+    if (!active) return;
+    const option = visibleSource();
+    preferred = option && key(option);
+  }
   function expire() {
+    rememberVisible();
     show('Check again', 'The sample review expired. Refresh both balances and the payment terms.');
   }
-  get('open').onclick = event => {
-    if (hold(invoice.value)) {
-      event.preventDefault();
-      return;
-    }
-    if (!expiresAt || Date.now() >= expiresAt) {
-      event.preventDefault();
+  function remaining() {
+    // A clock correction or a delayed timer must not extend the review.
+    const now = Date.now();
+    const elapsed = performance.now() - active.tick;
+    if (now < active.started || elapsed < 0) return 0;
+    return Math.min(active.expiresAt - now, lifetime - elapsed);
+  }
+  function selection() {
+    if (!active || hold(status())) return;
+    const option = visibleSource();
+    if (!option || remaining() <= 0) {
       expire();
       return;
     }
-    // Let the browser open the chosen link before clearing the old review.
-    const current = timer;
-    setTimeout(() => {
-      if (expiresAt && timer === current) {
-        show('Check again', 'After funding, refresh both balances and review new payment terms. Opening a route does not confirm delivery.');
-      }
-    }, 0);
+    return option;
+  }
+  function display(option) {
+    retireCopies();
+    link.href = option.url;
+    link.textContent = option.label + ' ↗';
+  }
+  route.oninput = route.onchange = () => {
+    const option = selection();
+    if (!option) return;
+    preferred = key(option);
+    display(option);
   };
-  invoice.onchange = funds.onchange = gas.onchange = () => {
+  function leave() {
+    if (!active && session.state !== 'checking') return;
+    rememberVisible();
     session.cancel();
-    session = invoiceCheckout(readInvoice);
-    if (!hold(invoice.value)) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
+    session = merchant();
+    show('Check again', 'Refresh both balances and review new payment terms. Opening a route does not confirm delivery.');
+  }
+  window.addEventListener('pagehide', leave);
+  // History navigation can rebuild the page before restoring the form controls.
+  const navigation = performance.getEntriesByType?.('navigation')[0]?.type;
+  const restored = navigation === 'back_forward' || navigation === 'reload';
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) leave();
+    if ((restored || event.persisted) && !invoice.disabled) hold(status());
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+  const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  for (const type of activations) {
+    document.addEventListener(type, event => {
+      // A cached summary can be reinserted after a fresh check.
+      const copy = event.target.closest?.(market);
+      if (copy && copy !== link) {
+        event.preventDefault();
+        copy.removeAttribute('href');
+        if (panel.contains(copy) || get('open') !== link) invalidate();
+        return;
+      }
+      const replacement = event.target.closest?.('#review a, a#open');
+      if (replacement && replacement !== link) {
+        event.preventDefault();
+        invalidate();
+      }
+    }, true);
+  }
+  link.onclick = link.onauxclick = link.oncontextmenu = link.ondragstart = event => {
+    const option = selection();
+    if (!option || !visible(link) || link.getAttribute('href') !== option.url ||
+        link.textContent !== option.label + ' ↗' || link.rel !== 'noopener noreferrer' ||
+        link.target !== '_blank' || link.hasAttribute('download') || link.hasAttribute('ping')) {
+      event.preventDefault();
+      if (active) expire();
+      return;
+    }
+    // Inspecting a link can fire both contextmenu and a right-button auxclick.
+    const opens = (event.type === 'click' && event.button === 0) ||
+      (event.type === 'auxclick' && event.button === 1);
+    if (!opens || event.defaultPrevented) return;
+    // Allow normal navigation first. A newer review owns its own controls.
+    const current = active;
+    setTimeout(() => { if (!event.defaultPrevented && active === current) leave(); }, 0);
   };
+  function invalidate() {
+    if (invoice.disabled) return;
+    preferred = undefined;
+    session.cancel();
+    session = merchant();
+    if (!hold(status())) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
+  }
+  for (const control of [invoice, funds, gas]) control.oninput = control.onchange = invalidate;
+  for (const type of ['input', 'change']) {
+    document.addEventListener(type, event => {
+      if (event.target.matches?.('.grid select') && !fields.includes(event.target)) invalidate();
+    }, true);
+  }
   async function check() {
+    rememberVisible();
     show('Checking', 'Reading sample data.');
     const current = session;
-    const result = await current.check(balance, () => sampleRequest());
+    const sample = { invoice: invoice.value, funds: funds.value, gas: gas.value,
+      started: Date.now(), tick: performance.now() };
+    deadline = sample.started + lifetime;
+    const result = await current.check(balance, () => sampleRequest(due()));
     if (current !== session || result.state === 'superseded' || result.state === 'cancelled') return;
-    if (hold(result.state.startsWith('invoice-') ? result.state.slice(8) : invoice.value)) return;
+    if (hold(result.state.startsWith('invoice-') ? result.state.slice(8) : status())) return;
     if (!['covered', 'shortfall'].includes(result.state)) {
       show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
       return;
     }
+    if (sample.invoice !== invoice.value || sample.funds !== funds.value || sample.gas !== gas.value) return expire();
     const reserve = {network: base.network, asset: '0x' + '0'.repeat(40),
-      accountId: 'demo', units: '100000000000000', expiresAt: Date.now() + 60000};
+      accountId: 'demo', units: '100000000000000', expiresAt: Math.min(result.expiresAt, sample.started + lifetime)};
     const gasReview = reviewGas(reserve, {...reserve, units: gas.value});
     if (gasReview.state === 'shortfall') {
       show('ETH needed on Base', 'Check an incoming bridge from a network where you have gas. Fees may exceed the gap. Recheck both balances after delivery.');
@@ -172,19 +337,47 @@
       show(amount + ' USDC short', 'This is the amount missing on Base. Actual swap input depends on the quote and fees.');
     }
     const review = gasReview.state === 'shortfall' ? gasReview : result;
-    for (const option of review.options) route.add(new Option(option.label, option.url));
-    expiresAt = review.expiresAt ?? reserve.expiresAt;
-    timer = setTimeout(expire, expiresAt - Date.now());
-    route.onchange();
-    get('options').hidden = false;
+    const target = gasReview.state === 'shortfall' ? 'ETH' : 'USDC';
+    get('source').textContent = 'Optional source for ' + target + ' on Base';
+    const choices = new Map();
+    for (const item of review.options) {
+      // Only the six USDC bridges were checked at this mobile entry point.
+      const url = item.inputSymbol === 'USDC' ? item.url.replace(/#bridgeTicket$/, '#sourceToken') : item.url;
+      const caption = item.inputSymbol + ' on ' + item.from.name;
+      const choice = new Option(caption, url);
+      route.add(choice);
+      choices.set(choice, { ...item, url, caption });
+      if (key(item) === preferred) route.value = url;
+    }
+    const details = ['amount', 'message', 'source'].map(get).map(node => [node, node.textContent]);
+    active = { ...sample, choices, details, expiresAt: review.expiresAt ?? reserve.expiresAt };
+    panel.hidden = false;
+    const option = selection();
+    if (!option) return;
+    display(option);
+    timer = setTimeout(expire, remaining());
     get('explore').hidden = false;
   }
-  get('check').onclick = check;
+  let checks = 0;
+  get('check').onclick = async () => {
+    const current = session;
+    const run = ++checks;
+    await check();
+    if (current !== session || run !== checks) return;
+    if (!document.hidden && !invoice.disabled && window.matchMedia?.('(max-width: 720px)').matches) {
+      get('review').scrollIntoView({ block: 'nearest' });
+    }
+  };
   get('cancel').onclick = () => {
+    preferred = undefined;
     session.cancel();
     show('Checkout cancelled', 'No payment was made. Reload this page to start a new simulation.');
     for (const control of [invoice, funds, gas, get('check'), get('cancel')]) control.disabled = true;
   };
-  check();
+  if (restored) {
+    show('Check again', 'Review the invoice and check both balances after returning to checkout.');
+  } else {
+    check();
+  }
 </script>
 </body></html>
