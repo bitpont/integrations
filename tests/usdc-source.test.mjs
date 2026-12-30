@@ -191,3 +191,32 @@ test('Binance-Peg USDC remains source only and limited to Base and Solana', () =
   for (const other of markets.slice(2)) assert.equal(check(fromBnb(other)).url, undefined);
   assert.equal(check(fromBnb(peg)).state, 'unsupported');
 });
+
+test('do not report a covered payment from a mismatched USDC precision', () => {
+  for (const to of [base, solana]) {
+    const data = fromBnb(to);
+    data.snapshot.usdc.units = data.order.amount;
+    assert.equal(check(data).state, 'covered');
+    data.snapshot.usdc.decimals = 18;
+    assert.equal(check(data).state, 'unknown');
+    data.snapshot.usdc.decimals = 6;
+    data.order.decimals = 18;
+    assert.equal(check(data).state, 'unsupported');
+    data.order.decimals = 6;
+    assert.equal(check(data).state, 'covered');
+  }
+});
+
+test('both Binance-Peg markets require consistent source identity and BNB units', () => {
+  for (const to of [base, solana]) {
+    const data = fromBnb(to);
+    const { source } = data.snapshot;
+    source.accountId = 'different-wallet';
+    assert.equal(check(data).state, 'check-source');
+    source.accountId = accountId;
+    source.gas.decimals = 6;
+    assert.equal(check(data).state, 'check-source');
+    source.gas.decimals = 18;
+    assert.equal(check(data).state, 'shortfall');
+  }
+});

@@ -103,7 +103,11 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+Set the destination with `network` and `asset`. The panel starts with the local swap. Once the customer chooses a source, updating the destination on the same element keeps that exact asset and network when possible. For example, choosing USDC on Solana and changing the destination from Base to Ethereum gives the customer the [Solana to Ethereum USDC bridge](https://www.bitpont.com/bridge/solana/usdc/ethereum/usdc/#bridgeTicket).
+
+If that source no longer works, the panel asks for another source and hides the market link. This happens when the selected USDC is already on the destination network or a host disables native bridges. The previous choice returns if it becomes eligible again, unless the customer chose a replacement. A new element starts fresh. The panel stores no payment or wallet details.
+
+Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
 
 Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
@@ -157,6 +161,10 @@ export function offerFunding(root, previousPanel, verifiedUri, checkout, readSna
 ```
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
+
+On a mismatch, discard the previous panel and ask the customer to check the invoice before trying again. A reference match alone cannot verify the merchant or payment status. Confirm that the invoice is still unpaid before offering funding.
 
 Use the [source balance format](#verify-one-source-for-a-usdc-shortfall) for `readSnapshot`. Reserve SOL for the final payment and any account creation. For a bridge, check source gas separately. Ask the customer to confirm the receiving wallet, minimum of at least 7 USDC in this example and [current costs](https://www.bitpont.com/fees/). The customer funds their **own** wallet.
 

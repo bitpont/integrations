@@ -125,6 +125,7 @@ export function reviewGas(reserve, balance) {
 export function parseFundingOrder(order, mode) {
   const to = identify(order);
   if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
+  if (mode === 'usdc' && order.decimals !== undefined && order.decimals !== 6) return;
   if (mode === 'gas' && to.native !== 'ETH') return;
   const amount = units(order.amount, to);
   const { accountId, expiresAt } = order;
@@ -210,6 +211,8 @@ export function reviewUsdcSource(order, snapshot) {
   }
   if (validUntil <= Date.now()) return { state: 'expired' };
 
+  // Compare only like units, including when a balance appears to cover the order.
+  if (usdc?.decimals !== undefined && usdc.decimals !== 6) return { state: 'unknown' };
   const available = identify(usdc) === to && usdc.accountId === accountId ? units(usdc.units, to) : undefined;
   if (available === undefined) return { state: 'unknown' };
   if (available >= amount) return { state: 'covered', validUntil };
@@ -218,10 +221,8 @@ export function reviewUsdcSource(order, snapshot) {
   if (source?.network === binancePeg.network) {
     const base = to.network === 'eip155:8453';
     if (!base && to.native !== 'SOL') return blocked;
-    if (base && ((order.decimals !== undefined && order.decimals !== 6) ||
-        (usdc.decimals !== undefined && usdc.decimals !== 6) ||
-        (source.accountId !== undefined && source.accountId !== accountId) ||
-        (source.gas?.decimals !== undefined && source.gas.decimals !== 18))) return blocked;
+    if ((source.accountId !== undefined && source.accountId !== accountId) ||
+        (source.gas?.decimals !== undefined && source.gas.decimals !== 18)) return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
