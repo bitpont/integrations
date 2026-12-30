@@ -29,6 +29,10 @@
       payment.isPaymentIdle?.() === true && checkout?.isIdle?.() === true &&
       checkout.isCalculating?.() === false && checkout.hasError?.() === false &&
       cart?.isCartDataStale?.() === false && cart.isCustomerDataUpdating?.() === false &&
+      // Cart operations can change the total before checkout starts recalculating.
+      cart.isShippingRatesStale?.() === false && cart.isShippingRateBeingSelected?.() === false &&
+      cart.hasPendingItemsOperations?.() === false &&
+      cart.isApplyingCoupon?.() === false && cart.isRemovingCoupon?.() === false &&
       cart.getCartData?.()?.needsPayment === true && totals?.currency_code === 'USD' &&
       typeof totals.total_price === 'string' && /^[1-9][0-9]*$/.test(totals.total_price);
   }
