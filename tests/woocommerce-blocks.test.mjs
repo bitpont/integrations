@@ -118,6 +118,67 @@ test('waits for shipping, items and coupons even when checkout reports idle', ()
   assert.equal(render(checkout), null);
 });
 
+test('a restored checkout waits for a successful cart read despite a cached total', () => {
+  const { render, cartStore: cart } = mount();
+  let finished = false, failed = false;
+  const resolution = read => (selector, args) => {
+    assert.equal(selector, 'getCartData');
+    assert.ok(Array.isArray(args) && args.length === 0);
+    return read();
+  };
+  cart.hasFinishedResolution = resolution(() => finished);
+  cart.hasResolutionFailed = resolution(() => failed);
+  assert.equal(cart.isCartDataStale(), false);
+  assert.equal(render(checkout), null, 'invalidated on page restore');
+  finished = failed = true;
+  assert.equal(render(checkout), null, 'failed reads also finish');
+  failed = false;
+  assert.equal(links(render(checkout)).length, 8);
+  for (const field of ['hasFinishedResolution', 'hasResolutionFailed', 'getCartErrors']) {
+    const saved = cart[field];
+    delete cart[field];
+    assert.equal(render(checkout), null, field + ' missing');
+    cart[field] = saved;
+  }
+});
+
+test('cart and item errors suppress help until the cart is clean', () => {
+  const { render, cartStore: cart } = mount();
+  const current = cart.getCartData();
+  for (const errors of [[{ code: 'unavailable' }], {}, null, undefined]) {
+    cart.getCartErrors = () => errors;
+    assert.equal(render(checkout), null, 'store errors');
+    cart.getCartErrors = () => [];
+    cart.getCartData = () => ({ ...current, errors });
+    assert.equal(render(checkout), null, 'cart errors');
+    cart.getCartData = () => current;
+    assert.ok(render(checkout));
+  }
+});
+
+test('an updated cart can drop the gateway before the payment store catches up', () => {
+  const { render, cartStore: cart, paymentStore: payment } = mount();
+  const current = cart.getCartData();
+  for (const paymentMethods of [[], ['cod'], [id + '_other'], id, null, undefined]) {
+    cart.getCartData = () => ({ ...current, paymentMethods });
+    assert.equal(render(checkout), null);
+  }
+  cart.getCartData = () => current;
+  payment.getAvailablePaymentMethods = () => ({});
+  assert.equal(render(checkout), null);
+  payment.getAvailablePaymentMethods = () => ({ [id]: { name: id } });
+  assert.equal(links(render(checkout)).length, 8);
+});
+
+test('the disclosure and each market have a touch target without styling the inline fee link', () => {
+  const panel = mount().render(checkout);
+  assert.equal(panel.children[0].props?.style?.minHeight, 44);
+  for (const a of links(panel)) {
+    if (a.href.endsWith('/fees/')) assert.equal(a.style, undefined);
+    else assert.equal(a.style?.minHeight, 44);
+  }
+});
+
 test('older sites without the Blocks API stay untouched', () => {
   for (const window of [{}, { wc: {} }, { wp: { plugins: { registerPlugin: assert.fail } } }]) {
     runInNewContext(script, { window });
