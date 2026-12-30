@@ -395,7 +395,7 @@ test('a changing invoice, sponsored fee or replaced source stops the pending gas
 });
 
 test('recheck the gas invoice before opening direct and wallet links without new requests', async t => {
-  for (const action of ['click', 'auxclick', 'contextmenu']) {
+  for (const action of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
     for (const mobile of [false, true]) {
       let current = true;
       const identity = { payer, recipient, reviewId: 'current' };
@@ -414,5 +414,53 @@ test('recheck the gas invoice before opening direct and wallet links without new
       assert.equal(root.querySelector('a'), null);
       assert.deepEqual(wallet.eventNames(), []);
     }
+  }
+});
+
+test('a delayed expiry timer cannot expose a stale gas bridge through a menu or drag', async t => {
+  for (const action of ['contextmenu', 'dragstart']) {
+    for (const mobile of [false, true]) {
+      const { root, wallet, rpc } = setup(t, {
+        mobileWallet: 'trust', source: { token: 'USDC', amount: '8000000' }
+      });
+      assert.ok(await check(root));
+      const link = mobile ? launch(root) : root.querySelector('a');
+      const count = wallet.calls.length + rpc.calls.length;
+      const run = () => link.dispatchEvent(new root.ownerDocument.defaultView.MouseEvent(action, {
+        cancelable: true, bubbles: true
+      }));
+      assert.equal(run(), true);
+      const now = Date.now();
+      const clock = t.mock.method(Date, 'now', () => now + 15001);
+      try {
+        assert.equal(run(), false);
+        assert.equal(root.querySelector('a'), null);
+        assert.equal(wallet.calls.length + rpc.calls.length, count);
+      } finally {
+        clock.mock.restore();
+      }
+    }
+  }
+});
+
+test('a clock correction cannot extend a gas link and the fee page stays available', async t => {
+  for (const action of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const { root } = setup(t, { mobileWallet: 'metamask' });
+    assert.ok(await check(root));
+    const link = launch(root);
+    const fees = root.querySelector('a[href="https://www.bitpont.com/fees/"]');
+    const before = Date.now() - 60000;
+    const clock = t.mock.method(Date, 'now', () => before);
+    const send = (el, type) => el.dispatchEvent(new root.ownerDocument.defaultView.MouseEvent(type, {
+      cancelable: true, bubbles: true
+    }));
+    try {
+      assert.equal(send(fees, 'dragstart'), true);
+      assert.equal(send(link, action), false);
+      assert.equal(launch(root), null);
+    } finally {
+      clock.mock.restore();
+    }
+    assert.ok(await check(root));
   }
 });
