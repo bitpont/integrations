@@ -289,8 +289,8 @@ test('a checkout submit aborts a pending section read and suppresses a late repl
   assert.equal(host.action, undefined);
 });
 
-test('Dawn rechecks the visible cart and selected link before opening a market', async () => {
-  for (const type of ['click', 'auxclick', 'contextmenu']) {
+test('Dawn rechecks the visible cart and selected link before opening or dragging a market', async () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
     for (const change of [
       ({ input }) => { input.value = '51'; },
       ({ input }) => { input.defaultValue = input.value = '2'; },
