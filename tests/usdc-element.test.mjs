@@ -10,7 +10,7 @@ class Root {
     this.select = Object.assign(new EventTarget(), {
       options: [], selectedIndex: 0, add(option) { this.options.push(option); }
     });
-    this.action = { removeAttribute(name) { delete this[name]; } };
+    this.action = Object.assign(new EventTarget(), { removeAttribute(name) { delete this[name]; } });
   }
   querySelector(selector) { return selector === 'select' ? this.select : this.action; }
   contains(node) { return node === this.select || node === this.action; }
@@ -98,4 +98,24 @@ test('ETH on Ethereum remains distinct from ETH on Base and USDC on Ethereum', (
   panel.set('native-bridges', '');
   receive(panel, 'Base');
   current(panel, 'ETH on Ethereum', '/bridge/ethereum/eth/base/usdc/#bridgeTicket');
+});
+
+test('input updates the route before change and a silent selection needs a fresh action', () => {
+  for (const type of ['click', 'auxclick', 'contextmenu']) {
+    const panel = new Panel();
+    receive(panel, 'Base');
+    const { select, action } = panel.shadowRoot;
+    select.selectedIndex = select.options.findIndex(o => o.text === 'USDC on Ethereum');
+    select.dispatchEvent(new Event('input'));
+    current(panel, 'USDC on Ethereum', '/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
+    select.selectedIndex = 0;
+    const activate = () => action.dispatchEvent(new Event(type, { cancelable: true }));
+    assert.equal(activate(), false);
+    current(panel, 'ETH on Base', '/swap/base/eth/usdc/#swap-workspace');
+    assert.equal(activate(), true);
+    select.selectedIndex = -1;
+    assert.equal(activate(), false);
+    assert.equal(action.href, undefined);
+    assert.ok(action.hidden);
+  }
 });
