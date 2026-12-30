@@ -1,6 +1,6 @@
 # Review USDC funding in a thirdweb wallet
 
-A customer needs 25 USDC on Base and holds 18 USDC there. They can choose a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [bridge from Arbitrum USDC](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket). The panel checks balances on demand and shows one matching market when there is a shortfall. Bitpont can earn a fee on eligible routes.
+A customer needs 25 USDC on Base and holds 18 USDC there. They can choose a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [bridge from Arbitrum USDC](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken). The panel checks balances on demand and shows one matching market when there is a shortfall. Bitpont can earn a fee on eligible routes.
 
 ## Before signing
 
