@@ -297,9 +297,11 @@ This example shows a 5 USDC shortfall and a Base ETH swap link. The user enters 
 
 On each manual check, verify the host account and selected network before and after the reads. Bind the results to the same local account ID. Pass the earliest read deadline as `validUntil`, and pass individual deadlines as `expiresAt` where available. For [React or Next.js](REACT.md) and [Vue 3](VUE.md), use the matching client component. For a manual mount in a React effect, return `panel.destroy` for cleanup. Destroy and remount on account, network or payment-request changes. Call `panel.invalidate()` when the selected funding source changes. The host can use the callback’s abort signal to discard superseded reads.
 
+Both USDC and gas panels track elapsed time from mount as well as the clock deadlines. For example, a source gas estimate valid for five seconds limits the bridge to five seconds even if the order lasts a minute. A delayed browser timer cannot extend that review. The same check applies to direct links and mobile wallet links. If a read expires, check again with fresh balances and estimates. If the order expires, mount a new panel only after refreshing the order.
+
 The panel clears the offer after opening a market or losing focus. On return, a manual check uses current balances. A covered balance only removes the funding offer. The checkout needs a fresh payment request and separate wallet approval.
 
-Run `node --test tests/usdc-source.test.mjs` for the balances and route checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
+Run `node --test tests/usdc-source.test.mjs tests/source-panel-expiry.test.mjs` for balances, routes and expiry checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
 
 ## When the user returns
 
