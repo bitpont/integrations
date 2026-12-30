@@ -75,10 +75,18 @@ export function mountEthersGas(root, options) {
   }
   if (!isCurrent()) return;
 
+  let marketCurrent = () => false;
+  let marketDeadline = 0;
   async function read(signal) {
-    let validUntil = Math.min(deadline, Date.now() + 15000);
+    const started = Date.now();
+    const tick = performance.now();
+    let validUntil = Math.min(deadline, started + 15000);
+    function fresh() {
+      const now = Date.now();
+      return now >= started && now < validUntil && performance.now() - tick < validUntil - started;
+    }
     function check() {
-      if (signal.aborted || Date.now() >= validUntil || !isCurrent()) throw new Error('Refresh the funding review');
+      if (signal.aborted || !fresh() || !isCurrent()) throw new Error('Refresh the funding review');
     }
     function row(market, asset, value) {
       check();
@@ -149,6 +157,8 @@ export function mountEthersGas(root, options) {
       }
       await verifyWallet();
       check();
+      marketCurrent = fresh;
+      marketDeadline = validUntil;
       return { ...snapshot, validUntil };
     } finally {
       destination.destroy();
@@ -156,13 +166,21 @@ export function mountEthersGas(root, options) {
   }
 
   // Older panels do not consult isCurrent on link activation. Capture the
-  // event before navigation, including middle-click and the context menu.
-  const actions = ['click', 'auxclick', 'contextmenu'];
+  // event before navigation. A menu or drag can expose a market URL without
+  // a click, even when the browser has delayed the panel's expiry timer.
+  const actions = ['click', 'auxclick', 'contextmenu', 'dragstart'];
   function guard(event) {
     const link = event.target.closest?.('a');
-    if (!link || link.href === 'https://www.bitpont.com/fees/' || isCurrent()) return;
-    event.preventDefault();
-    panel.destroy();
+    if (!link || link.href === 'https://www.bitpont.com/fees/') return;
+    if (!isCurrent()) {
+      event.preventDefault();
+      panel.destroy();
+    } else if (!marketCurrent()) {
+      event.preventDefault();
+      // The panel already shows an expiry prompt on ordinary late clicks.
+      const click = event.type === 'click' || event.type === 'auxclick';
+      if (!click || Date.now() < marketDeadline) panel.invalidate();
+    }
   }
   function cleanup() {
     disposed = true;
