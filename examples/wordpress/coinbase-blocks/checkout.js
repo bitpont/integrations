@@ -5,7 +5,7 @@
   const slot = blocksCheckout?.ExperimentalOrderMeta;
   const { paymentStore, checkoutStore, cartStore } = wcBlocksData || {};
   if (!slot || !paymentStore || !checkoutStore || !cartStore ||
-      !plugins?.registerPlugin || !data?.useSelect || !element?.createElement ||
+      !plugins?.registerPlugin || !data?.useSelect || !data.select || !element?.createElement ||
       !element.useState || !element.useRef || !element.useEffect) return;
 
   const h = element.createElement;
@@ -27,6 +27,15 @@
   ].map(([id, source, label, path, note]) => ({ id, source, label, path, note }));
 
   function eligibleTotal(select) {
+    try {
+      return readTotal(select);
+    } catch {
+      // A store may disappear during checkout teardown. Keep payment independent.
+      return false;
+    }
+  }
+
+  function readTotal(select) {
     const payment = select(paymentStore);
     const checkout = select(checkoutStore);
     const cart = select(cartStore);
@@ -55,18 +64,38 @@
       typeof totals.total_price === 'string' && /^[1-9][0-9]*$/.test(totals.total_price) && totals.total_price;
   }
 
-  function link(label, path, style) {
-    return h('a', { href: 'https://www.bitpont.com' + path, target: '_blank', rel: 'noopener noreferrer', style }, label);
+  function link(label, path, style, guard) {
+    return h('a', {
+      href: 'https://www.bitpont.com' + path, target: '_blank', rel: 'noopener noreferrer', style,
+      onClick: guard, onAuxClick: guard, onContextMenu: guard, onDragStart: guard,
+    }, label);
   }
 
   function FundingHelp({ context }) {
     const total = data.useSelect(eligibleTotal, []);
     if (context !== 'woocommerce/checkout' || !total) return null;
     // Keep the total local. A changed total or ineligible review discards the entire choice.
-    return h(SourcePicker, { key: total });
+    return h(SourcePicker, { key: total, total });
   }
 
-  function SourcePicker() {
+  const unavailable = '[disabled], [hidden], [inert], [aria-disabled="true"], [aria-hidden="true"]';
+
+  function hiddenByStyle(node) {
+    const style = node.ownerDocument?.defaultView?.getComputedStyle(node) ?? node.style;
+    return style?.display === 'none' || style?.visibility === 'hidden' || style?.opacity === '0';
+  }
+
+  function visible(node) {
+    if (!node?.isConnected || node.closest(unavailable)) return false;
+    if (node.checkVisibility) return node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    // Older browsers can hide the original control behind a theme replacement.
+    for (let el = node; el; el = el.parentElement) {
+      if (hiddenByStyle(el)) return false;
+    }
+    return true;
+  }
+
+  function SourcePicker({ total }) {
     const [route, setRoute] = element.useState(null);
     const picker = element.useRef(null);
     // Resetting the form can restore a blank select without firing its change event.
@@ -83,17 +112,40 @@
       const value = event.target.value;
       setRoute(markets.find(market => market.id === value) ?? null);
     }
+
+    // A restore can change the DOM without notifying React. A store update may also
+    // arrive before React has committed the next checkout view.
+    function guard(event) {
+      const current = picker.current;
+      const anchor = event.currentTarget;
+      const panel = anchor.closest('details');
+      const controls = panel?.querySelectorAll('select');
+      const selected = current?.selectedOptions?.[0];
+      if (panel?.open && controls.length === 1 && controls[0] === current &&
+          visible(current) && !current.multiple && current.value === route.id &&
+          selected?.label === route.source && selected.text === route.source &&
+          !selected.closest(unavailable) && !hiddenByStyle(selected) &&
+          [...current.options].filter(o => o.value === route.id || o.label === route.source).length === 1 &&
+          visible(anchor) && anchor.textContent === route.label &&
+          anchor.getAttribute('target') === '_blank' && anchor.getAttribute('rel') === 'noopener noreferrer' &&
+          anchor.getAttribute('href') === 'https://www.bitpont.com' + route.path &&
+          eligibleTotal(data.select) === total) return;
+      event.preventDefault();
+      anchor.removeAttribute('href');
+      setRoute(null);
+    }
+
     return h('details', { className: 'bitpont-base-help' },
       h('summary', { style: { minHeight: 44, paddingBlock: 12, boxSizing: 'border-box', cursor: 'pointer' } }, 'Need USDC on Base?'),
       h('p', null, 'Fund only your own wallet. Bitpont may earn a fee.'),
       h('label', null, 'Funds you have (optional)',
         h('select', {
-          ref: picker, autoComplete: 'off', value: route?.id ?? '', onChange: choose,
+          ref: picker, autoComplete: 'off', value: route?.id ?? '', onInput: choose, onChange: choose,
           style: { display: 'block', width: '100%', maxWidth: '100%', minHeight: 44, boxSizing: 'border-box', fontSize: 16 },
         }, h('option', { value: '' }, 'Choose token and network'),
         markets.map(({ id, source }) => h('option', { key: id, value: id }, source)))),
       h('div', { 'aria-live': 'polite' }, route && link(route.label, route.path,
-        { display: 'inline-flex', alignItems: 'center', minHeight: 44 }), route?.note && h('p', null, route.note)),
+        { display: 'inline-flex', alignItems: 'center', minHeight: 44 }, guard), route?.note && h('p', null, route.note)),
       h('p', null, 'Links open in a new tab. Check ', link('fees', '/fees/'),
         ', gas, timing, recipient and minimum received on a fresh quote.'),
       h('p', null, 'Funding does not pay this order. Confirm receipt on Base, then return to pay separately.')
