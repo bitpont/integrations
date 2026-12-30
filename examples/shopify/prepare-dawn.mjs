@@ -10,7 +10,7 @@ ${parts[0].trim()}
   {%- endcapture -%}
   {%- assign bitpont_help = bitpont_help | strip -%}
   {%- if bitpont_help != '' -%}
-    <template data-bitpont-dawn-v2>{{ bitpont_help }}</template>
+    <template data-bitpont-dawn-v3>{{ bitpont_help }}</template>
     <div data-bitpont-help></div>
     <script src="{{ 'bitpont-dawn.js' | asset_url }}" defer="defer"></script>
   {%- endif -%}
