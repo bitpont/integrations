@@ -27,6 +27,8 @@
     :disabled { opacity: .6; cursor: default }
     a, summary { color: #06594e; font-weight: 600; cursor: pointer; display: block; padding: .65rem 0 }
     summary { display: list-item }
+    #funding-form { margin-bottom: 1rem }
+    #funding:empty + button { display: none }
     #funding p { margin: .3rem 0 }
     #funding p:has(a) { border-top: 1px solid #e1ebe7 }
     output { display: block; overflow-wrap: anywhere; font: .9rem/1.6 monospace }
@@ -45,7 +47,10 @@
         <label>Payment method
           <select id="method"><option value="card">Card</option><option value="crypto">Crypto</option></select>
         </label>
-        <div id="funding"></div>
+        <form id="funding-form" aria-label="Optional wallet funding">
+          <div id="funding"></div>
+          <button type="reset">Clear network</button>
+        </form>
         <button id="submit" type="button">Simulate checkout submission</button>
         <p id="status" role="status">No wallet, Stripe account or payment required.</p>
       </section>
@@ -54,6 +59,7 @@
         <label>Checkout state
           <select id="state">
             <option value="open">Open order</option>
+            <option value="delayed">Slow funding check</option>
             <option value="offline">Funding check unavailable</option>
             <option value="paid">Order already paid</option>
           </select>
@@ -61,7 +67,9 @@
         <strong>Market preview</strong>
         <output id="route">No market selected.</output>
         <p>In this demo, links expire after 12 seconds. After choosing a route, wait for the links to clear.
-          Check the reminder, then change the payment method or simulate submission.</p>
+          Check the reminder, then select <strong>Clear network</strong> to start over.</p>
+        <p>To test a delayed response, choose <strong>Slow funding check</strong>.
+          Select a network and clear it within four seconds. The old links should stay hidden.</p>
       </aside>
     </article>
   </main>
@@ -81,7 +89,9 @@
     };
     async function readWindow() {
       if (state.value === 'offline') throw new Error('Simulated outage');
-      const invoice = { revision: 'sample', intentId: 'pi_example', status: state.value,
+      // Simulate a merchant response that can arrive even after the caller cancels.
+      const delayed = state.value === 'delayed';
+      const invoice = { revision: 'sample', intentId: 'pi_example', status: delayed ? 'open' : state.value,
         currency: 'usd', amountCents: 1599, expiresAt: Date.now() + 12000 };
       const mock = { paymentIntents: { retrieve: async () => ({
         object: 'payment_intent', id: invoice.intentId, currency: 'usd', amount: 1599,
@@ -89,7 +99,9 @@
         payment_method: null, latest_charge: null, last_payment_error: null, next_action: null,
         canceled_at: null, processing: null, amount_received: 0, amount_capturable: 0
       }) } };
-      return stripeFundingWindow(mock, () => invoice);
+      const snapshot = await stripeFundingWindow(mock, () => invoice);
+      if (delayed) await new Promise(resolve => setTimeout(resolve, 4000));
+      return snapshot;
     }
 
     // Replace outbound URLs before interaction, including keyboard and context-menu use.
@@ -118,6 +130,10 @@
     }
     funding.addEventListener('click', preview);
     funding.addEventListener('auxclick', preview);
+    get('funding-form').addEventListener('reset', () => {
+      route.textContent = noRoute;
+      status.textContent = 'Network cleared. Choose a network to check again.';
+    });
     funding.addEventListener('change', () => {
       route.textContent = noRoute;
       status.textContent = 'Only this sample order is being checked.';
