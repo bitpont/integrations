@@ -90,7 +90,7 @@
         <label for="route" id="source">Optional funding source</label>
         <select id="route"></select>
         <a class="action" id="open" target="_blank" rel="noopener noreferrer">Review on Bitpont ↗</a>
-        <small>Opens Bitpont in a new tab. Check the recipient, gas, fees and minimum received. Bitpont can earn fees. No amount or merchant is forwarded. Funding and payment require separate approvals.</small>
+        <small id="notice">Check your own Base wallet, gas and minimum after fees. Replace any preset amount. Bitpont can earn fees. Confirm receipt before paying separately.</small>
       </div>
     </section>
   </div>
@@ -119,6 +119,10 @@
   const gas = get('gas');
   const route = get('route');
   const link = get('open');
+  const panel = get('options');
+  const notice = get('notice');
+  const warning = notice.textContent;
+  const fields = [invoice, funds, gas, route];
   const lifetime = 60000;
   let active, preferred, timer;
   function show(title, explanation) {
@@ -154,9 +158,29 @@
   function key(option) {
     return [option.from.network, option.inputSymbol, option.to.network, option.to.asset].join('/');
   }
+  function visible(node) {
+    return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+      node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+  }
+  function intact() {
+    // Bind the review to the original controls, even if a theme keeps their IDs.
+    if (!fields.every(field => get(field.id) === field && !field.multiple &&
+        !field.disabled && !field.matches?.(':disabled') && visible(field))) return false;
+    return document.querySelectorAll('.grid select').length === fields.length &&
+      get('options') === panel && panel.contains(route) && panel.contains(notice) &&
+      panel.contains(link) && get('open') === link && get('notice') === notice &&
+      notice.textContent === warning && visible(notice) &&
+      active.details.every(([node, text]) => get(node.id) === node && node.textContent === text && visible(node));
+  }
   function visibleSource() {
-    if (invoice.value !== active.invoice || funds.value !== active.funds || gas.value !== active.gas) return;
-    return active.options.find(item => item.url === route.value);
+    if (!intact() || invoice.value !== active.invoice || funds.value !== active.funds ||
+        gas.value !== active.gas) return;
+    const choice = route.options[route.selectedIndex];
+    const option = active.choices.get(choice);
+    if (!option || choice.disabled || choice.hidden || choice.matches?.(':disabled') ||
+        choice.label !== option.caption || choice.textContent !== option.caption ||
+        choice.value !== option.url || route.value !== option.url) return;
+    return option;
   }
   function rememberVisible() {
     if (!active) return;
@@ -209,9 +233,21 @@
     if ((restored || event.persisted) && !invoice.disabled) hold(status());
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
-  link.onclick = link.onauxclick = link.oncontextmenu = event => {
+  const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  for (const type of activations) {
+    document.addEventListener(type, event => {
+      const copy = event.target.closest?.('#review a, a#open');
+      if (copy && copy !== link) {
+        event.preventDefault();
+        invalidate();
+      }
+    }, true);
+  }
+  link.onclick = link.onauxclick = link.oncontextmenu = link.ondragstart = event => {
     const option = selection();
-    if (!option || link.getAttribute('href') !== option.url) {
+    if (!option || !visible(link) || link.getAttribute('href') !== option.url ||
+        link.textContent !== option.label + ' ↗' || link.rel !== 'noopener noreferrer' ||
+        link.target !== '_blank' || link.hasAttribute('download') || link.hasAttribute('ping')) {
       event.preventDefault();
       if (active) expire();
       return;
@@ -232,6 +268,11 @@
     if (!hold(status())) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
   }
   for (const control of [invoice, funds, gas]) control.oninput = control.onchange = invalidate;
+  for (const type of ['input', 'change']) {
+    document.addEventListener(type, event => {
+      if (event.target.matches?.('.grid select') && !fields.includes(event.target)) invalidate();
+    }, true);
+  }
   async function check() {
     rememberVisible();
     show('Checking', 'Reading sample data.');
@@ -266,17 +307,23 @@
     const review = gasReview.state === 'shortfall' ? gasReview : result;
     const target = gasReview.state === 'shortfall' ? 'ETH' : 'USDC';
     get('source').textContent = 'Optional source for ' + target + ' on Base';
-    for (const option of review.options) {
-      route.add(new Option(option.inputSymbol + ' on ' + option.from.name, option.url));
+    const choices = new Map();
+    for (const item of review.options) {
+      // Only the six USDC bridges were checked at this mobile entry point.
+      const url = item.inputSymbol === 'USDC' ? item.url.replace(/#bridgeTicket$/, '#sourceToken') : item.url;
+      const caption = item.inputSymbol + ' on ' + item.from.name;
+      const choice = new Option(caption, url);
+      route.add(choice);
+      choices.set(choice, { ...item, url, caption });
+      if (key(item) === preferred) route.value = url;
     }
-    active = { ...sample, options: review.options, expiresAt: review.expiresAt ?? reserve.expiresAt };
-    const previous = review.options.find(option => key(option) === preferred);
-    if (previous) route.value = previous.url;
+    const details = ['amount', 'message', 'source'].map(get).map(node => [node, node.textContent]);
+    active = { ...sample, choices, details, expiresAt: review.expiresAt ?? reserve.expiresAt };
+    panel.hidden = false;
     const option = selection();
     if (!option) return;
     display(option);
     timer = setTimeout(expire, remaining());
-    get('options').hidden = false;
     get('explore').hidden = false;
   }
   let checks = 0;
