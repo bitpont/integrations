@@ -484,3 +484,62 @@ test('stops a swap or bridge if its estimate or invoice changes during a balance
     }
   }
 });
+
+test('skip pending invoices, another payer or a replaced quote before any balance requests', async t => {
+  for (const change of [
+    o => { o.order.status = 'pending'; },
+    o => { o.order.payer = recipient; },
+    o => { o.source.reviewId = 'previous'; },
+    o => { o.isCurrent = () => 'yes'; },
+    o => { o.isCurrent = () => { throw new Error('Checkout unavailable'); }; }
+  ]) {
+    const expiresAt = Date.now() + 60000;
+    const source = { ...input, expiresAt };
+    const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', reviewId: 'now', expiresAt };
+    const override = { order, source };
+    change(override);
+    const { panel, calls } = await fixture(t, { override });
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('stop a discount or approval during the first balance read, including a copied invoice', async t => {
+  for (const chosen of [local, input]) {
+    for (const field of ['status', 'copy']) {
+      const expiresAt = Date.now() + 60000;
+      const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
+      let current = true;
+      const { check, calls } = await fixture(t, {
+        override: { order, source: { ...chosen, expiresAt }, isCurrent: () => current },
+        onCall() {
+          if (field === 'status') order.status = 'approved';
+          else current = false;
+        }
+      });
+      assert.equal(await check(), undefined);
+      assert.equal(calls.at(-1)[1], 'eth_call');
+      assert.equal(calls.length, 3);
+    }
+  }
+});
+
+test('recheck direct and app links on click, middle-click or context menu without extra RPC', async t => {
+  for (const action of ['click', 'auxclick', 'contextmenu']) {
+    for (const mobile of [false, true]) {
+      const expiresAt = Date.now() + 60000;
+      const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
+      const source = { ...(mobile ? local : input), expiresAt };
+      const { check, root, calls } = await fixture(t, { override: { order, source, mobileWallet: 'metamask' } });
+      assert.ok(await check());
+      const link = root.querySelectorAll('a')[mobile ? 2 : 0];
+      const count = calls.length;
+      if (mobile) source.gasReserve = '1';
+      else order.amount = '18000000';
+      const event = new root.ownerDocument.defaultView.MouseEvent(action, { cancelable: true, button: 1 });
+      assert.equal(link.dispatchEvent(event), false);
+      assert.equal(root.querySelector('a'), null);
+      assert.equal(calls.length, count);
+    }
+  }
+});
