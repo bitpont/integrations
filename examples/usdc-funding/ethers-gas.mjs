@@ -8,7 +8,15 @@ const abi = ['function balanceOf(address) view returns (uint256)'];
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
 const events = ['accountsChanged', 'chainChanged', 'disconnect'];
 
-export function mountEthersGas(root, { wallet, payer, order, gas, source, mobileWallet }) {
+// Monitor only the local checkout terms used by this review. A merchant may
+// refresh an estimate in place without a change to the connected wallet.
+function unchanged(record, fields) {
+  const values = fields.map(key => record[key]);
+  return () => fields.every((key, index) => record[key] === values[index]);
+}
+
+export function mountEthersGas(root, options) {
+  const { wallet, payer, order, gas, source, mobileWallet, isCurrent: hostCurrent } = options;
   const request = { ...order };
   const terms = parseFundingOrder(request, 'gas');
   const { provider, chainId, token, amount, reserveWei, expiresAt } = source ?? {};
@@ -36,13 +44,41 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
   if (deadline <= Date.now()) return;
   let owner;
   try { owner = getAddress(payer); } catch { return; }
+  if (order.status !== undefined && order.status !== 'open') return;
+  if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
+  if (gas.recipient !== undefined && (typeof gas.recipient !== 'string' ||
+      !/^0x[0-9a-fA-F]{40}$/.test(gas.recipient) || gas.recipient === ZeroAddress ||
+      typeof order.recipient !== 'string' || gas.recipient.toLowerCase() !== order.recipient.toLowerCase())) return;
+  for (const record of [order, gas, source]) {
+    if (record.payer !== undefined && (typeof record.payer !== 'string' ||
+        record.payer.toLowerCase() !== owner.toLowerCase())) return;
+    if (record.reviewId !== undefined && record.reviewId !== order.reviewId) return;
+  }
   const { to, accountId } = terms;
   const targetId = Number(to.network.slice('eip155:'.length));
+
+  const shared = ['network', 'amount', 'accountId', 'payer', 'reviewId', 'expiresAt'];
+  const sameOrder = unchanged(order, [...shared, 'asset', 'recipient', 'status']);
+  const sameGas = unchanged(gas, [...shared, 'paidBy', 'requiredWei', 'recipient']);
+  const sameSource = unchanged(source, [
+    ...shared, 'provider', 'chainId', 'token', 'asset', 'decimals', 'reserveWei', 'focusSourceToken'
+  ]);
+  let disposed = false;
+  function isCurrent() {
+    try {
+      return !disposed && options.isCurrent === hostCurrent &&
+        (hostCurrent === undefined || hostCurrent() === true) &&
+        options.order === order && options.gas === gas && options.source === source &&
+        options.wallet === wallet && options.payer === payer && options.mobileWallet === mobileWallet &&
+        sameOrder() && sameGas() && sameSource();
+    } catch { return false; }
+  }
+  if (!isCurrent()) return;
 
   async function read(signal) {
     let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
-      if (signal.aborted || Date.now() >= validUntil) throw new Error('Refresh the funding review');
+      if (signal.aborted || Date.now() >= validUntil || !isCurrent()) throw new Error('Refresh the funding review');
     }
     function row(market, asset, value) {
       check();
@@ -61,11 +97,13 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
     }
     async function verifyWallet() {
       await verifyChain(destination, targetId);
+      check();
       const accounts = await destination.send('eth_accounts', []);
       check();
       if (!Array.isArray(accounts) || getAddress(accounts[0]) !== owner) throw new Error('Check the payer');
     }
     async function block(rpc) {
+      check();
       const head = await rpc.send('eth_getBlockByNumber', ['latest', false]);
       const quantity = value => typeof value === 'string' && /^0x[1-9a-f][0-9a-f]{0,13}$/i.test(value)
         ? Number(value) : NaN;
@@ -79,10 +117,12 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
       return height;
     }
     async function usdc(rpc, market, blockTag) {
+      check();
       const contract = new Contract(market.asset, abi, rpc);
       return row(market, market.asset, await contract.balanceOf(owner, { blockTag }));
     }
     async function eth(rpc, market, blockTag, requiredWei) {
+      check();
       return { ...row(market, ZeroAddress, await rpc.getBalance(owner, blockTag)), requiredWei };
     }
 
@@ -108,28 +148,39 @@ export function mountEthersGas(root, { wallet, payer, order, gas, source, mobile
         }
       }
       await verifyWallet();
+      check();
       return { ...snapshot, validUntil };
     } finally {
       destination.destroy();
     }
   }
 
-  let disposed = false;
+  // Older panels do not consult isCurrent on link activation. Capture the
+  // event before navigation, including middle-click and the context menu.
+  const actions = ['click', 'auxclick', 'contextmenu'];
+  function guard(event) {
+    const link = event.target.closest?.('a');
+    if (!link || link.href === 'https://www.bitpont.com/fees/' || isCurrent()) return;
+    event.preventDefault();
+    panel.destroy();
+  }
   function cleanup() {
     disposed = true;
+    for (const action of actions) root.removeEventListener(action, guard, true);
     for (const event of events) {
       try { wallet.removeListener(event, panel.destroy); } catch { /* Continue removing the others. */ }
     }
   }
   // Expire the panel even while a wallet or source RPC is still pending.
   request.expiresAt = deadline;
-  const panel = mountGasReview(root, request, read, { mobileWallet, onDestroy: cleanup });
+  const panel = mountGasReview(root, request, read, { mobileWallet, isCurrent, onDestroy: cleanup });
   try {
+    for (const action of actions) root.addEventListener(action, guard, true);
     for (const event of events) {
       wallet.on(event, panel.destroy);
       if (disposed) break;
     }
-    if (!disposed && Date.now() < deadline) return panel;
+    if (isCurrent() && Date.now() < deadline) return panel;
   } catch {
     // An incomplete subscription cannot guard a visible review.
   }
