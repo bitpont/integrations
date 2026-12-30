@@ -4,6 +4,7 @@ const messages = {
   idle: 'Check the current balances and gas estimate.',
   checking: 'Checking balances and gas…',
   expired: 'The estimate or transfer expired. Refresh the terms before continuing.',
+  changed: 'Funding details changed. Check the source, balances and fees again.',
   unsupported: 'Check the account, transfer amount, network and USDC contract.',
   unknown: 'Could not verify balances and gas. Try again.',
   'payment-shortfall': 'The destination wallet needs USDC. Review the transfer first.',
@@ -93,6 +94,16 @@ function browserLink(wallet, market, doc) {
   }
 }
 
+function visible(node) {
+  for (let el = node; el; el = el.parentElement ?? el.getRootNode?.().host) {
+    if (el.hidden || el.inert || el.getAttribute?.('aria-hidden') === 'true') return false;
+    const css = el.ownerDocument.defaultView.getComputedStyle?.(el);
+    if (css && (css.display === 'none' || css.visibility === 'hidden' || css.visibility === 'collapse' ||
+        css.opacity === '0' || css.contentVisibility === 'hidden')) return false;
+  }
+  return true;
+}
+
 // Mount once per account and order. The host supplies fresh reads on demand.
 // Destroy on account, network or order change, and before removing the panel.
 export function mountGasReview(root, order, read, options) {
@@ -136,6 +147,27 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     return until - (offset + tick);
   }
 
+  // Themes can duplicate the whole panel. A copy has the URL but no listeners.
+  // Mark only our own anchors, so independent reviews can share a page.
+  const tree = root.getRootNode?.();
+  const scope = tree?.host ? tree : doc;
+  const marker = 'data-bitpont-review';
+  const id = Math.random().toString(36).slice(2);
+  const selector = 'a[href][' + marker + '="' + id + '"]';
+  const actions = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  const original = new Set();
+  function track(link) {
+    original.add(link);
+    link.setAttribute(marker, id);
+  }
+  function rejectCopy(event) {
+    const link = event.target.closest?.(selector);
+    if (!link || original.has(link)) return;
+    event.preventDefault();
+    link.removeAttribute('href');
+    reset('changed');
+  }
+  for (const type of actions) scope.addEventListener(type, rejectCopy, true);
   let pending, timer, destroyed = false;
   function reset(state = 'idle') {
     if (destroyed) return;
@@ -143,6 +175,11 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     pending = undefined;
     clearTimeout(timer);
     review.replaceChildren();
+    // Disable copies still present after the real actions have been removed.
+    if (original.size) {
+      for (const copy of scope.querySelectorAll?.(selector) ?? []) copy.removeAttribute('href');
+    }
+    original.clear();
     status.textContent = config.messages[state];
     previous?.abort();
   }
@@ -156,27 +193,46 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
       if (!input) return reset('check-source');
       status.textContent = config.missing(result) + ' You checked ' + input +
         '. Replace any preset amount on Bitpont.';
+      // Bind the checked input, warnings and exact URLs to this review.
+      const checks = [];
+      function remember(node) {
+        const { textContent, href, target, rel } = node;
+        const children = [...node.children];
+        checks.push(() => node.textContent === textContent && node.href === href &&
+          node.target === target && node.rel === rel && node.children.length === children.length &&
+          children.every((child, i) => child === node.children[i]) &&
+          !node.matches?.('[aria-label], [aria-labelledby], [aria-disabled="true"], [download], [ping]') &&
+          visible(node));
+      }
+      function intact() {
+        if (!root.contains(review) || !root.contains(status)) return false;
+        const links = scope.querySelectorAll?.(selector);
+        if (links && (links.length !== original.size || [...links].some(a => !original.has(a)))) return false;
+        return checks.every(check => check());
+      }
       function marketLink(label, href) {
         const link = doc.createElement('a');
         link.textContent = label;
         link.href = href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        track(link);
+        remember(link);
         function open(event) {
-          if (destroyed || !review.contains(link) || !active() || remaining(until) <= 0) {
+          if (destroyed || !review.contains(link)) return event.preventDefault();
+          const expired = !active() || remaining(until) <= 0;
+          if (expired || !intact()) {
             event.preventDefault();
-            if (review.contains(link)) reset('expired');
+            reset(expired ? 'expired' : 'changed');
             return;
           }
           // Inspecting a link must not consume the review. Some browsers
           // send an auxiliary click after opening the context menu.
-          if (event.defaultPrevented || event.type === 'contextmenu' ||
+          if (event.defaultPrevented || event.type === 'contextmenu' || event.type === 'dragstart' ||
               (event.type === 'auxclick' && event.button !== 1)) return;
           reset('returned');
         }
-        link.addEventListener('click', open);
-        link.addEventListener('auxclick', open);
-        link.addEventListener('contextmenu', open);
+        for (const type of actions) link.addEventListener(type, open);
         return link;
       }
       const link = marketLink(result.label, result.url);
@@ -189,13 +245,27 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
       fees.target = link.target;
       fees.textContent = 'fees';
       note.append(fees, '. Funding and payment require separate approvals.');
+      track(fees);
+      function inspectFees(event) {
+        if (destroyed || !review.contains(note)) return event.preventDefault();
+        if (!intact()) {
+          event.preventDefault();
+          reset('changed');
+        }
+      }
+      for (const type of actions) fees.addEventListener(type, inspectFees);
+      remember(status);
+      remember(fees);
+      remember(note);
       review.append(link, note);
       const mobile = browserLink(mobileWallet, result.url, doc);
       if (mobile) {
         const info = doc.createElement('p');
         info.textContent = mobile.disclosure + ' Verify the wallet and network again in the app.';
+        remember(info);
         review.append(info, marketLink('Open Bitpont in ' + mobile.name, mobile.href));
       }
+      remember(review);
     }
     // Timers can be delayed in background tabs. Check again on link activation.
     if (delay !== undefined) {
@@ -230,6 +300,7 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     if (destroyed) return;
     reset();
     destroyed = true;
+    for (const type of actions) scope.removeEventListener(type, rejectCopy, true);
     doc.removeEventListener('visibilitychange', hide);
     doc.defaultView.removeEventListener('pagehide', hide);
     doc.defaultView.removeEventListener('focus', hide);
