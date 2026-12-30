@@ -43,17 +43,19 @@ The panel uses the [classic payment template](https://github.com/woocommerce/woo
 
 ## Check refresh and recovery
 
-Version 1.0.4 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
+Version 1.0.5 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
 
-WooCommerce can label an informational notice as a failed review. Version 1.0.4 accepts that response only when WooCommerce explicitly reports no errors, supplies a nonempty notice and returns the current eligible payment panel without requesting a reload. The picker starts empty after each refresh.
+WooCommerce can label an informational notice as a failed review. The add-on accepts that response only when WooCommerce explicitly reports no errors, supplies a nonempty notice and returns the current eligible payment panel without requesting a reload. The picker starts empty after each refresh.
+
+If a review starts while a coupon is being applied or removed, the previous total can still be in that response. Funding stays hidden until WooCommerce starts and completes a fresh review after the coupon requests settle. If your theme replaces the selector or disables payment controls, refresh the checkout before choosing a source again.
 
 Try these checks on a staging store before enabling the add-on.
 
-1. Expand the panel on a phone. Choose USDC on Arbitrum One, then OP Mainnet. Repeat with Polygon PoS and Avalanche C-Chain. Check that the selected link shows POL or AVAX respectively and excludes USDC.e. Only the matching link should appear. Clear the source using your theme’s picker. All markets should disappear. Adding a placeholder or reordering the menu should keep each original option tied to its market.
+1. Expand the panel on a phone. Choose USDC on Arbitrum One, then OP Mainnet. Repeat with Polygon PoS and Avalanche C-Chain. Check that the selected link shows POL or AVAX respectively and excludes USDC.e. Only the matching link should appear. Check that the link follows the visible source immediately, even before leaving the field. Clear the source using your theme’s picker. All markets should disappear. Adding a placeholder or reordering the menu should keep each original option tied to its market.
 2. Switch payment methods and back. The picker should close and clear. Apply a full discount, remove it and reselect the gateway. Confirm that an informational notice on a valid paid cart leaves a fresh picker available. A checkout error should hide it until a new review succeeds.
 3. Return from the market and recheck the total. If the panel remains hidden, refresh the checkout. The picker checks the source, payment method and link when opening a market. It cannot revoke a copied link or an already opened tab.
 
-Keep the standard classic checkout scripts and payment template active. Custom checkout AJAX endpoints, blocked inline scripts or a missing payment fragment can keep the panel hidden. Clear cached checkout HTML and scripts together after upgrading. Version 1.0.4 hides the picker if a cached six-source payment fragment or an older script is still in use.
+Keep the standard classic checkout scripts and payment template active. Custom checkout AJAX endpoints, blocked inline scripts or a missing payment fragment can keep the panel hidden. Clear cached checkout HTML and scripts together after upgrading. The add-on hides the picker if a cached six-source payment fragment or an older script is still in use.
 
 ## Payment stays with the merchant
 
@@ -63,4 +65,4 @@ Each link opens a fixed market in a new tab without referrer, order data, custom
 
 Run `php test.php` in this folder. It exercises 26 simulated script, gateway and checkout cases, including empty descriptions and repeated renders. It checks the eight fixed markets and token labels, the fee disclosure and the removal of the temporary filter. It does not process a payment.
 
-From a repository checkout, run `node --test tests/woocommerce-classic.test.mjs` with Node.js 24 to simulate delayed replies, notices, errors, native and jQuery changes, rewritten links, form resets, coupons, cached responses and page restoration.
+From a repository checkout, run `node --test tests/woocommerce-classic.test.mjs` with Node.js 24 to simulate delayed replies, notices, errors, input and change events, rewritten links, replaced selectors, form resets, submission, overlapping coupon requests, cached responses and page restoration.
