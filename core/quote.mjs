@@ -38,8 +38,12 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
     const seen=new Set();
     quote={market,amount:body.amount,expiresAt:Math.min(...d.routes.map(item=>item.expiresAt))};
     quote.routes=d.routes.map((item,index)=>{
-      check(item && item.from?.chainId===route.from.chain && item.from?.address===route.from.address &&
+      safeState(item);
+      check(item.from?.chainId===route.from.chain && item.from?.address===route.from.address &&
         item.to?.chainId===route.to.chain && item.to?.address===route.to.address &&
+        item.from.decimals===route.from.decimals && item.to.decimals===route.to.decimals &&
+        (item.from.symbol===undefined || item.from.symbol===route.from.symbol) &&
+        (item.to.symbol===undefined || item.to.symbol===route.to.symbol) &&
         item.amount===body.amount && item.slippageBps===slippageBps && item.feeBps===40 &&
         item.feeRecipient==='0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419' &&
         item.feeAmount===expected && Number.isSafeInteger(item.expiresAt) && item.expiresAt>started &&
