@@ -121,7 +121,9 @@ function currentCheckout(scenario, kind, expectedPrice, heading, note) {
     currentText(networkLabel, 'Base') && currentText(feeNotice, originalNotice);
 }
 
+let revealReview = false;
 function prepare(explicit) {
+  revealReview = false;
   notice.textContent = '';
   mounted?.destroy();
   mounted = undefined;
@@ -216,6 +218,11 @@ function prepare(explicit) {
   mounted = walletOnly ? mountMipdFunding(panel, { ...wallet, order: initial })
     : mountCoinbaseWallet(panel, initial, signal => signal.aborted ? undefined :
         readOrder(reviewId, sample.value === 'changed' && ++reads % 2 === 0, discount), wallet);
+  // The panel removes both buttons on Cancel. Give keyboard users a way to retry.
+  panel.querySelector('button:last-child')?.addEventListener('click', () => {
+    notice.textContent = 'Review cancelled. Refresh terms to start again.';
+    refresh.focus();
+  });
   if (!mounted) notice.textContent = sample.value === 'mismatch'
     ? 'A gas estimate from another network was left in place. Choose an open order to replace it.'
     : sample.value === 'expired'
@@ -225,24 +232,26 @@ function prepare(explicit) {
 sample.addEventListener('change', () => prepare(false));
 source.addEventListener('change', () => prepare(false));
 refresh.addEventListener('click', () => prepare(true));
+// A late balance result should not take over a new interaction.
+for (const type of ['pointerdown', 'keydown', 'focusin', 'wheel', 'touchmove']) {
+  window.addEventListener(type, () => { revealReview = false; }, { capture: true, passive: true });
+}
 panel.addEventListener('click', event => {
-  if (event.target === panel.querySelector('button') && !['wrong', 'account', 'changed', 'discount', 'precision'].includes(sample.value)) notice.textContent = '';
-  if (event.target === panel.querySelector('button:last-child'))
-    notice.textContent = 'Review cancelled. Refresh terms to start again.';
+  revealReview = event.target === panel.querySelector('button');
+  if (revealReview && !['wrong', 'account', 'changed', 'discount', 'precision'].includes(sample.value)) notice.textContent = '';
 }, true);
 // A cached return can restore form choices without firing a change event.
 window.addEventListener('pageshow', event => { if (event.persisted) prepare(false); });
 prepare(false);
-// Keep the minimum, action and fee disclosure together without moving focus.
-// On very short screens, preserve the minimum and allow scrolling to the fees.
+// Reveal the entire review through Cancel once, without moving focus.
+// If it cannot fit, keep the minimum visible and let the user scroll down.
 new MutationObserver(() => {
-  const market = panel.querySelector('div > a');
-  if (!market) return;
-  const check = panel.getBoundingClientRect();
-  if (check.bottom <= 0 || check.top >= innerHeight) return;
-  const disclosure = panel.querySelector(':scope > div > p') ?? market;
-  const extra = disclosure.getBoundingClientRect().bottom + 12 - innerHeight;
-  const room = minimum.getBoundingClientRect().top - 12;
+  if (!revealReview || !panel.querySelector('div > a')) return;
+  revealReview = false;
+  const bounds = panel.getBoundingClientRect();
+  if (bounds.bottom <= 0 || bounds.top >= innerHeight) return;
+  const extra = Math.ceil(bounds.bottom + 12 - innerHeight);
+  const room = Math.floor(minimum.getBoundingClientRect().top - 12);
   const distance = Math.min(extra, room);
-  if (distance > 0) window.scrollBy({ top: Math.ceil(distance), behavior: 'instant' });
+  if (distance > 0) window.scrollBy({ top: distance, behavior: 'instant' });
 }).observe(panel, { childList: true, subtree: true });
