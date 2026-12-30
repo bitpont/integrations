@@ -2,7 +2,7 @@ import { sources } from './funding.mjs';
 
 const networks = {
   ethereum: 'Ethereum', arbitrum: 'Arbitrum One', optimism: 'OP Mainnet',
-  polygon: 'Polygon PoS', solana: 'Solana'
+  polygon: 'Polygon PoS', solana: 'Solana', avalanche: 'Avalanche C-Chain'
 };
 const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
 const retry = 'Check the current invoice and balances again.';
@@ -111,7 +111,9 @@ export function mountInvoiceFunding(root, review) {
       link.target = '_blank';
       const recipient = source.network === 'base' ? 'Check the connected wallet on Base.' :
         'Check your own Base receiving address.';
-      const message = recipient + ' Replace any preset amount. Bitpont can earn fees. ' +
+      const assetNote = source.network === 'avalanche'
+        ? ' Only native USDC is supported. Exclude USDC.e. Keep AVAX for gas and any extra bridge charge.' : '';
+      const message = recipient + assetNote + ' Replace any preset amount. Bitpont can earn fees. ' +
         'Check gas and the minimum received after costs. Confirm wallet credit. Pay separately.';
       const note = make('p', message);
       request.link = link;
@@ -126,7 +128,11 @@ export function mountInvoiceFunding(root, review) {
             check.disabled || check.matches?.(':disabled') || link.closest?.('[hidden], [inert]')) {
           event.preventDefault();
           invalidate();
-        } else if (event.type === 'click' || event.type === 'auxclick') {
+          return;
+        }
+        // A right-button release after a context menu does not open the market.
+        if (event.defaultPrevented) return;
+        if (event.type === 'click' || (event.type === 'auxclick' && event.button === 1)) {
           reset('Recheck your wallet balance and invoice before paying.');
         }
       }
