@@ -23,7 +23,7 @@ From the repository root, serve just this example directory on your computer.
 python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding
 ```
 
-Open [the local checkout](http://127.0.0.1:8080/stripe-checkout.html). The [example](stripe-checkout.html) uses both helpers with a simulated Payment Element, invoice and PaymentIntent. It needs no credentials. All route previews stay on the page. The mock objects are for this exercise only.
+Open [the local checkout](http://127.0.0.1:8080/stripe-checkout.html). The [example](stripe-checkout.html) uses both helpers with a simulated Payment Element, invoice and PaymentIntent. It needs no credentials. All route previews stay on the page. The mock objects are for this exercise only. Use the matching HTML and module together. The example uses `mountStripeFundingPreview` with a callback that keeps all previews local. Use `mountStripeFunding` on a merchant checkout.
 
 1. Choose **Crypto**, then **Base**. Preview the ETH swap or expand the bridge list and choose Ethereum. Inspect the public market URL under **Merchant controls**.
 2. Wait 12 seconds. The links disappear. A reminder still tells you which network to check. Select a network again to request a fresh check.
@@ -96,6 +96,8 @@ In this example, `currentCheckout()` reads the merchant page's current local sta
 The [change listener](https://docs.stripe.com/js/element/events/on_change) watches the [Payment Element selection](https://github.com/stripe/stripe-js/blob/master/types/stripe-js/elements/payment.d.ts). Only a complete, expanded crypto selection offers a network picker. The helper waits for an explicit network choice before calling the merchant. It reads no wallet balance and sends no Stripe data, referrer, order ID, amount or address to Bitpont.
 
 When the picker is inside a form, a native form reset clears the network and reminder, removes the links and cancels any pending check. Only a fresh selection starts another check. This leaves the Payment Element alone. Mount the helper after placing its container in the form. If the host changes the invoice or replaces the form, dispose of the helper and mount a fresh one. Setting a select value in JavaScript does not trigger a new review. A replaced, moved or disabled network picker invalidates its links. Remount after replacing the picker. A native submit on its owning form also retires the review without preventing payment.
+
+Keep the funding container dedicated to this helper. Leave the original network selector, market links, fee disclosure and receiving wallet guidance visible and unchanged. Avoid themes that hide the selector and insert a substitute. The helper rechecks the selector when the request finishes. Before a click, middle click, drag or context menu it checks the selection, link and guidance again. A silent edit can leave outdated text visible until the next check. Remount the helper with a fresh checkout after a theme replaces its controls.
 
 Call `dispose()` **at the beginning of your submit handler**, before `elements.submit()` or `stripe.confirmPayment()`. Also call it when replacing the invoice, leaving checkout, receiving an order update or unmounting the Element. It removes the links, cancels pending reads and detaches the listener. Restart with a fresh checkout after a failed payment. Keep the existing [Stripe confirmation and webhook flow](https://docs.stripe.com/payments/accept-stablecoin-payments?payment-ui=elements&api-integration=paymentintents) in charge of fulfillment.
 
