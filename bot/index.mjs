@@ -82,10 +82,15 @@ function summaryOf(route, view) {
     'Refresh by '+new Date(view.expiresAt).toISOString()].join('\n');
 }
 
+// Keep the help and error prompts in sync with the installed shortcuts.
+const usdcDestinations = [...new Set(routes.filter(r => r.to.symbol === 'USDC')
+  .map(r => r.to.network))].join(', ');
+
 function catalogue(kind) {
   const lines = [
     'Bitpont markets',
-    'Get USDC: /bitpont usdc solana (or base, arbitrum, ethereum)',
+    'Get USDC: /bitpont usdc solana',
+    'USDC destinations: ' + usdcDestinations,
     'One Base route: /bitpont usdc base polygon',
     '/bitpont MARKET AMOUNT [BPS]',
     'Use a Widget Studio ID or one of the shortcuts below.',
@@ -102,13 +107,12 @@ function catalogue(kind) {
   return { text: lines.join('\n') };
 }
 
-// The private menu can offer link-only markets without changing Discord's
-// 25 shortcuts or enabling new quote requests. Only constants enter URLs.
+// Fill gaps in the local catalogue without adding quote or Discord shortcuts.
 // Enter at the source token so the recipient and Compare routes fit on mobile.
 const extraBaseBridges = [
-  ['Avalanche', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
-  ['Polygon', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
-  ['Optimism', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+  ['Avalanche', 'evm:43114', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+  ['Polygon', 'evm:137', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+  ['Optimism', 'evm:10', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
 ];
 
 function baseUsdcMenu(options, source) {
@@ -120,12 +124,27 @@ function baseUsdcMenu(options, source) {
       text:(kind === 'swap' ? 'Swap ' + from.symbol + ' on ' : 'Bridge ' + from.symbol + ' from ') + from.name,
       asset:from.address,
       url:url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken')
-    })),
-    ...extraBaseBridges.map(([name, asset]) => ({
-      key:name.toLowerCase(), text:'Bridge USDC from ' + name, asset,
-      url:'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/base/usdc/#sourceToken'
     }))
   ];
+  // A newer catalogue may already contain some or all of these bridges.
+  // Never offer two buttons for one source or substitute a different token.
+  const conflict = { text:'Check the Base USDC catalogue before continuing. ' + PRIVACY };
+  const target = options[0].to;
+  if (target.chain !== 'evm:8453' || target.decimals !== 6 ||
+      target.address !== '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913') return conflict;
+  for (const [name, chain, asset] of extraBaseBridges) {
+    const key = name.toLowerCase();
+    const url = 'https://www.bitpont.com/bridge/' + key + '/usdc/base/usdc/';
+    const listed = options.find(r => r.from.network === key && r.from.symbol === 'USDC');
+    if (listed) {
+      if (listed.kind !== 'bridge' || listed.from.chain !== chain || listed.from.address !== asset ||
+          listed.from.decimals !== 6 || listed.url !== url) return conflict;
+      continue;
+    }
+    choices.push({ key, text:'Bridge USDC from ' + name, asset, url:url + '#sourceToken' });
+  }
+  if (new Set(choices.map(c => c.key)).size !== choices.length ||
+      new Set(choices.map(c => c.url)).size !== choices.length) return conflict;
   const selected = source === undefined ? choices : choices.filter(c => c.key === source.toLowerCase());
   if (!selected.length || (source !== undefined && selected.length !== 1)) {
     return { text:'Choose a source with /bitpont usdc base. ' + PRIVACY };
@@ -155,7 +174,8 @@ function usdcMenu(args) {
   const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
   const validLength = args.length === 2 || (destination === 'base' && args.length === 3);
   if (!validLength || !options.length || options.some(r => r.to !== options[0].to)) {
-    return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by solana, base, arbitrum or ethereum. ' + PRIVACY };
+    return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by one of these networks: ' +
+      usdcDestinations + '. ' + PRIVACY };
   }
   if (destination === 'base') return baseUsdcMenu(options, args[2]);
   const target = options[0].to;
