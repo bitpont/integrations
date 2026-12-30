@@ -1,0 +1,85 @@
+// Optional Bitpont funding help for a BTCPay USDC invoice.
+// The merchant server must project a trusted BTCPay invoice into the small
+// shape documented in README.md. This module never calls BTCPay or Bitpont,
+// signs, submits, or places an address or amount in a hosted URL.
+
+const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+
+export const destination = Object.freeze({
+  id: 'base-usdc', network: 'base', asset: BASE_USDC, decimals: 6, symbol: 'USDC'
+});
+
+export const sources = Object.freeze([
+  Object.freeze({ id: 'base-eth', network: 'base', asset: 'native', symbol: 'ETH',
+    label: 'Swap ETH for USDC on Base', url: 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' }),
+  Object.freeze({ id: 'ethereum-usdc', network: 'ethereum', asset: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', symbol: 'USDC',
+    label: 'Bridge USDC from Ethereum to Base', url: 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket' }),
+  Object.freeze({ id: 'arbitrum-usdc', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', symbol: 'USDC',
+    label: 'Bridge USDC from Arbitrum to Base', url: 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket' }),
+  Object.freeze({ id: 'optimism-usdc', network: 'optimism', asset: '0x0b2c639c533813f4aa9d7837caf62653d097ff85', symbol: 'USDC',
+    label: 'Bridge USDC from Optimism to Base', url: 'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket' }),
+  Object.freeze({ id: 'polygon-usdc', network: 'polygon', asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', symbol: 'USDC',
+    label: 'Bridge USDC from Polygon to Base', url: 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket' }),
+  Object.freeze({ id: 'solana-usdc', network: 'solana', asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC',
+    label: 'Bridge USDC from Solana to Base', url: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket' })
+]);
+
+function sameAsset(a, b) {
+  return typeof a === 'string' && typeof b === 'string' &&
+    (a.startsWith('0x') ? a.toLowerCase() === b.toLowerCase() : a === b);
+}
+
+function atomic(value) {
+  if (typeof value !== 'string' || value.length > 78) return;
+  const match = /^(0|[1-9]\d*)(?:\.(\d{1,6}))?$/.exec(value);
+  if (!match) return;
+  const result = BigInt(match[1]) * 1000000n + BigInt((match[2] ?? '').padEnd(6, '0'));
+  return result > 0n ? result : undefined;
+}
+
+function integer(value) { return Number.isSafeInteger(value) ? value : undefined; }
+
+// The merchant server supplies only trusted, normalized invoice terms.
+export function projectBtcpayUsdcInvoice(invoice, now = Date.now()) {
+  if (!invoice || invoice.status !== 'open' || invoice.currency !== 'USDC' ||
+      invoice.network !== destination.network || !sameAsset(invoice.asset, destination.asset)) return;
+  const amount = atomic(invoice.amount);
+  const expiresAt = integer(invoice.expiresAt);
+  if (!amount || expiresAt === undefined || expiresAt <= now ||
+      typeof invoice.accountId !== 'string' || !invoice.accountId.trim()) return;
+  return Object.freeze({ accountId: invoice.accountId, amount, expiresAt });
+}
+
+function sourceOption(source) { return { id: source.id, label: source.label, url: source.url }; }
+function validUnits(value) {
+  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) && BigInt(value) > 0n;
+}
+
+// snapshot.destination and snapshot.source come from the merchant's trusted
+// balance provider and are bound to the same accountId as the invoice.
+export function reviewBtcpayFunding(invoice, snapshot, sourceId, now = Date.now()) {
+  const order = projectBtcpayUsdcInvoice(invoice, now);
+  if (!order) return { state: 'unsupported' };
+  const destinationBalance = snapshot?.destination;
+  if (!destinationBalance || destinationBalance.accountId !== order.accountId ||
+      destinationBalance.network !== destination.network ||
+      !sameAsset(destinationBalance.asset, destination.asset) || !validUnits(destinationBalance.units)) {
+    return { state: 'balance-unknown' };
+  }
+  if (BigInt(destinationBalance.units) >= order.amount) return { state: 'covered' };
+
+  const missingUnits = String(order.amount - BigInt(destinationBalance.units));
+  const options = sources.map(sourceOption);
+  if (sourceId === undefined || sourceId === '') {
+    return { state: 'shortfall', missingUnits, validUntil: order.expiresAt, options };
+  }
+  const source = sources.find(item => item.id === sourceId);
+  const sourceBalance = snapshot?.source;
+  if (!source || !sourceBalance || sourceBalance.accountId !== order.accountId ||
+      sourceBalance.network !== source.network || !sameAsset(sourceBalance.asset, source.asset) ||
+      !validUnits(sourceBalance.units) || sourceBalance.gasReady !== true) {
+    return { state: 'check-source', missingUnits, validUntil: order.expiresAt, options: [] };
+  }
+  return { state: 'shortfall', missingUnits, validUntil: order.expiresAt,
+    label: source.label, url: source.url, options };
+}
