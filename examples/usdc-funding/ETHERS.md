@@ -2,6 +2,31 @@
 
 A customer has the full 25 USDC needed for a Base payment but lacks the ETH for gas. If they choose Arbitrum, they can check a [bridge from ETH](https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#bridgeTicket) or [from USDC](https://www.bitpont.com/bridge/arbitrum/usdc/base/eth/#bridgeTicket). The panel checks the selected input and source reserve before showing one market. Bitpont can earn fees on eligible routes.
 
+## Install the checkout example
+
+Use the repository source. The Partner Kit 1.2.0 ZIP omits the ethers adapter and the EIP-681 request reader. Copy [ethers-gas.mjs](ethers-gas.mjs), [erc20-request.mjs](erc20-request.mjs), [source-panel.mjs](source-panel.mjs) and [funding.mjs](funding.mjs) from the same reviewed revision. Keep the [license](../../LICENSE) with the example.
+
+To check the imports in a clean folder, run this from the repository root with Bash, Node.js 24 and npm. It creates a temporary copy and installs ethers there. No RPC endpoint or wallet is needed.
+
+```bash
+(
+  set -eu
+  demo=$(mktemp -d)
+  cp examples/usdc-funding/{ethers-gas,erc20-request,source-panel,funding}.mjs LICENSE "$demo/"
+  cd "$demo"
+  printf '{"private":true}\n' > package.json
+  npm install --ignore-scripts --no-audit --no-fund --save-exact ethers@6.18.0
+  node --input-type=module -e '
+    import { mountEthersGas } from "./ethers-gas.mjs";
+    import { erc20PaymentOrder } from "./erc20-request.mjs";
+    console.log(typeof mountEthersGas, typeof erc20PaymentOrder);
+  '
+  printf 'Example directory: %s\n' "$demo"
+)
+```
+
+Expect `function function`. Save the JavaScript below beside the copied modules in your checkout app. Use a bundler that resolves the `ethers` package. Run `bash tests/ethers-gas.sh` from the repository root for the simulated wallet tests.
+
 ## Check gas before a direct transfer
 
 Use [ethers v6](https://docs.ethers.org/v6/api/providers/) with a wallet the customer has already connected and selected. Confirm the invoice, merchant, payer and unpaid status independently. Skip pending or completed payments, sponsored gas and transfers where someone else pays the fee. Check that the payer controls the same address on both networks. A contract wallet may require a separate deployment.
@@ -66,4 +91,4 @@ This enables [Phantom Browse](https://docs.phantom.com/phantom-deeplinks/other-m
 
 The wallet app may have a different account selected. Confirm the network, address, minimum received, gas and fees again on Bitpont. After funding, verify settlement and obtain a fresh estimate before requesting separate payment approval. Opening a link alone does not fund the wallet or pay the merchant.
 
-Run `bash tests/ethers-gas.sh` to exercise the SDK, mock RPC and browser markup without connecting a real wallet. Test mobile app launches separately on a device.
+Test mobile app launches separately on a device.
