@@ -23,25 +23,34 @@ for (const name of ['Telegraf', 'grammY']) {
     createBitpontBot(noNetwork).installTelegram(bot);
     let id = 0;
     for (const [command, args] of [['/bitpont@otherbot', market], ['/bitpont@testbot', market],
-      ['/bitpont', 'usdc solana'], ['/bitpont', 'usdc base'], ['/bitpont@testbot', 'usdc base polygon']]) {
+      ['/bitpont', 'usdc solana'], ['/bitpont', 'usdc base'], ['/bitpont@testbot', 'usdc base polygon'],
+      ['/bitpont', 'usdc base avalanche'], ['/bitpont', 'usdc base optimism'], ['/bitpont', 'usdc']]) {
       const sender = {id: 42, is_bot: false, first_name: 'Trader'};
       await bot.handleUpdate({update_id:++id, message:{
         message_id:id, chat:{type:'private', id:sender.id}, from:sender, date:Math.floor(Date.now()/1000),
         text:command + ' ' + args, entities:[{type:'bot_command',offset:0,length:command.length}]
       }});
     }
-    assert.equal(replies.length, 4);
+    assert.equal(replies.length, 7);
     assert.match(replies[0].text, /Pair link only/);
     assert.equal(replies[0].options.reply_markup.inline_keyboard[0][0].url, destination);
     const buttons = replies[1].options.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'));
     assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/swap/usdt/usdc/'));
+    const { routes } = await import('../core/routes.mjs');
+    const destinations = new Set(routes.filter(r => r.to.symbol === 'USDC').map(r => r.to.network));
+    for (const network of destinations) assert.ok(replies[6].text.includes(network));
+    assert.equal(replies[6].options.reply_markup, undefined);
     const base = replies[2].options.reply_markup.inline_keyboard.flat();
     assert.equal(base.length, 9);
     assert.ok(base.some(b => b.url === 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace'));
-    const polygon = replies[3].options.reply_markup.inline_keyboard.flat();
-    assert.equal(polygon.length, 1);
-    assert.equal(polygon[0].url, 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken');
+    assert.equal(new Set(base.map(b => b.url)).size, base.length);
+    for (const [i, source] of ['polygon', 'avalanche', 'optimism'].entries()) {
+      const buttons = replies[3 + i].options.reply_markup.inline_keyboard.flat();
+      const url = 'https://www.bitpont.com/bridge/' + source + '/usdc/base/usdc/#sourceToken';
+      assert.deepEqual(buttons.map(b => b.url), [url]);
+      assert.ok(base.some(b => b.url === url));
+    }
   });
 }
 
