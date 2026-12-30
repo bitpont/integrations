@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bitpont Base USDC help for classic checkout
  * Description: Optional funding links inside CoderPress Coinbase Business Gateway 2.0.0 on USD stores. No payment processing.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce, commerce-coinbase-for-woocommerce
  */
@@ -37,6 +37,33 @@ jQuery(function ($) {
     let pendingCoupons = 0;
     let ready = false;
     const clearChoice = new WeakMap();
+    const actions = ['click', 'auxclick', 'contextmenu', 'mouseup', 'dragstart'];
+
+    // A responsive theme can copy the entire picker into a second order summary.
+    // Copies keep the marker and URLs but do not own a live checkout selection.
+    const mounted = '.bitpont-base-help[data-bitpont-mounted]';
+    function isCopy(panel) {
+        return panel?.dataset.bitpontMounted && !clearChoice.has(panel);
+    }
+    function retire(panel) {
+        panel.open = false;
+        panel.hidden = true;
+        for (const link of panel.querySelectorAll('.bitpont-sources a')) link.removeAttribute('href');
+    }
+    function clearCopies() {
+        for (const panel of document.querySelectorAll?.(mounted) ?? []) {
+            if (isCopy(panel)) retire(panel);
+        }
+    }
+    function rejectCopy(event) {
+        const link = event.target.closest?.('.bitpont-sources a');
+        const panel = link?.closest(mounted);
+        if (!isCopy(panel)) return;
+        event.preventDefault();
+        retire(panel);
+    }
+    for (const type of actions) document.addEventListener?.(type, rejectCopy, true);
+
 
     // Keep the source out of form data and WooCommerce's saved payment fields.
     // A choice reveals one fixed link. It never navigates or submits the form.
@@ -75,6 +102,7 @@ jQuery(function ($) {
                 link.href === href && link.target === '_blank' && link.rel === 'noopener noreferrer') return choice;
         }
         function showChoice() {
+            clearCopies();
             const choice = currentChoice();
             for (const item of items) item.hidden = item !== choice?.item;
         }
@@ -86,16 +114,17 @@ jQuery(function ($) {
             if (!link) return;
             const choice = currentChoice();
             if (choice?.link === link && choice.item === link.closest('li') && !choice.item.hidden &&
-                eligible() && form.querySelector(panelSelector) === panel && panel.open) return;
+                eligible() && checkoutPanel() === panel && panel.open) return;
             event.preventDefault();
             clearChoice.get(panel)();
             render();
         }
-        for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
+        for (const type of actions) {
             list.addEventListener(type, checkChoice);
         }
         // The visible option can change before the theme commits a change event.
         $(select).on('input change', showChoice);
+        panel.dataset.bitpontMounted = 'true';
         clearChoice.set(panel, () => {
             select.selectedIndex = Array.from(select.options).indexOf(blank);
             showChoice();
@@ -109,8 +138,14 @@ jQuery(function ($) {
         const method = form.querySelector('#payment_method_coinbase_commerce_gateway');
         return ready && method?.checked && !method.matches(':disabled') && !form.classList.contains('processing');
     }
+    function checkoutPanel() {
+        const first = form.querySelector(panelSelector);
+        if (!isCopy(first)) return first;
+        return Array.from(form.querySelectorAll(panelSelector)).find(panel => !isCopy(panel));
+    }
     function render() {
-        const panel = form.querySelector(panelSelector);
+        clearCopies();
+        const panel = checkoutPanel();
         if (!panel) return;
         panel.hidden = !eligible() || !prepare(panel);
         if (panel.hidden) {
