@@ -38,8 +38,11 @@ async function page(navigation = 'navigate', mobile = false) {
   const positions = [];
   get('review').scrollIntoView = ({ block }) => positions.push(block);
   window.matchMedia = () => ({ matches: mobile });
+  const copies = [];
+  const marker = 'a[data-bitpont-invoice-market]';
   const document = Object.assign(new EventTarget(), { getElementById: get,
     querySelectorAll: selector => {
+      if (selector === marker) return [get('open'), ...copies];
       assert.equal(selector, '.grid select');
       return ['invoice', 'funds', 'gas', 'route'].map(get);
     }
@@ -68,8 +71,21 @@ async function page(navigation = 'navigate', mobile = false) {
     get('open')['on' + type]?.(event);
     return event.defaultPrevented;
   }
+  // A sticky summary keeps the attributes, drops duplicate IDs and has no link handlers.
+  function copyMarket(href = get('open').href) {
+    const copy = { href, removeAttribute: get('open').removeAttribute };
+    copies.push(copy);
+    return copy;
+  }
+  function dispatch(type, copy) {
+    const event = new Event(type, { cancelable: true });
+    document.closest = selector => selector.includes(marker) ? copy : null;
+    document.dispatchEvent(event);
+    delete document.closest;
+    return event.defaultPrevented;
+  }
   return {
-    get, change, window, document, activate, positions,
+    get, change, window, document, activate, positions, copyMarket, dispatch,
     flush() { for (const fn of ready.splice(0)) fn(); },
     stall(ms = 60001) { elapsed = 60001; wall = ms; }
   };
