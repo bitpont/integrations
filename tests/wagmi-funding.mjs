@@ -454,3 +454,33 @@ test('rejects a previous network or payer session before any balance read', asyn
   }
   assert.deepEqual(exposed, []);
 });
+
+test('rejects source estimates for another payer before reading either network', async t => {
+  for (const chosen of [local, input]) {
+    const source = { ...chosen, payer: recipient };
+    const { panel, check, calls } = await fixture(t, { source });
+    assert.equal(panel && await check(), undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('stops a swap or bridge if its estimate or invoice changes during a balance read', async t => {
+  for (const chosen of [local, input]) {
+    for (const field of ['accountId', 'payer', 'amount', 'invoice']) {
+      const expiresAt = Date.now() + 60000;
+      const source = { ...chosen, accountId: 'private', payer, expiresAt };
+      const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
+      const { check, calls, root } = await fixture(t, {
+        override: { order, source, mobileWallet: 'metamask' },
+        onCall() {
+          if (field === 'invoice') order.amount = '26000000';
+          else source[field] = field === 'payer' ? recipient : field === 'amount' ? '1' : 'next';
+        }
+      });
+      assert.equal(await check(), undefined);
+      assert.equal(root.querySelectorAll('a').length, 0);
+      assert.equal(calls.at(-1)[1], 'eth_call');
+      assert.equal(calls.length, 3);
+    }
+  }
+});
