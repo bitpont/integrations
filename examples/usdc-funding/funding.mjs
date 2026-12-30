@@ -8,13 +8,15 @@ export const markets = Object.freeze([
   ['Arbitrum', 'eip155:42161', 'ETH', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
   ['Avalanche', 'eip155:43114', 'AVAX', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
   ['Polygon', 'eip155:137', 'POL', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
-  ['Optimism', 'eip155:10', 'ETH', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+  ['Optimism', 'eip155:10', 'ETH', '0x0b2c639c533813f4aa9d7837caf62653d097ff85'],
+  ['Aptos', 'aptos:1', 'APT', '0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b']
 ].map(([name, network, native, asset]) => Object.freeze({name, network, native, asset})));
 
 function matchesToken(token, market) {
-  return typeof token?.asset === 'string' && token.network === market.network &&
-    (market.native === 'SOL' ? token.asset === market.asset
-      : /^0x[0-9a-fA-F]{40}$/.test(token.asset) && token.asset.toLowerCase() === market.asset);
+  if (typeof token?.asset !== 'string' || token.network !== market.network) return false;
+  if (market.network.startsWith('aptos:')) return token.asset === market.asset;
+  return market.native === 'SOL' ? token.asset === market.asset
+    : /^0x[0-9a-fA-F]{40}$/.test(token.asset) && token.asset.toLowerCase() === market.asset;
 }
 
 function identify(token) {
@@ -31,7 +33,10 @@ export function fundingOptions(token, settings) {
   const to = identify(token);
   if (!to) return [];
   const target = to.name.toLowerCase();
-  const sources = markets.filter(m => m !== to);
+  // Aptos currently has a verified same-chain Panora market here, but no verified
+  // incoming bridge in this example. Never manufacture a cross-chain option.
+  const sources = to.network.startsWith('aptos:') ? []
+    : markets.filter(m => m !== to && !m.network.startsWith('aptos:'));
   function option(from, inputSymbol) {
     const swap = from === to;
     const path = swap
@@ -81,10 +86,11 @@ export function reviewX402(context, balance, settings) {
 // Bitpont bridge identifiers for native balances. A wrapped token cannot pay gas.
 function gasAsset(market) {
   const solana = market.native === 'SOL';
+  const aptos = market.network.startsWith('aptos:');
   return {
     network: market.network, name: market.name, symbol: market.native,
-    asset: solana ? '1'.repeat(32) : '0x' + '0'.repeat(40),
-    decimals: solana ? 9 : 18
+    asset: solana ? '1'.repeat(32) : aptos ? '0xa' : '0x' + '0'.repeat(40),
+    decimals: solana ? 9 : aptos ? 8 : 18
   };
 }
 
@@ -105,6 +111,12 @@ export function reviewGas(reserve, balance) {
   if (available === undefined) return {state: 'balance-unknown', options: []};
   if (available >= needed) return {state: 'covered', options: []};
 
+  // Aptos has no verified incoming bridge in this example. Do not expose
+  // speculative gas routes when only the same-chain APT swap is verified.
+  if (market.network.startsWith('aptos:')) {
+    return {state: 'shortfall', missingUnits: String(needed - available),
+      expiresAt: Math.min(reserve.expiresAt, balance.expiresAt), options: []};
+  }
   // A local swap could itself need the gas the payer is missing.
   const to = gasAsset(market);
   const options = markets.filter(m => m !== market).map(m => {
