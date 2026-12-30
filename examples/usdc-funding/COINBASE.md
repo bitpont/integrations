@@ -40,7 +40,7 @@ const review = mountCoinbaseWallet(container, initial, readOrder, {
 });
 ```
 
-Here `readOrder(signal)` fetches only the current projection from the merchant. Provide the original picker entry and a fresh source estimate with a gas reserve. The bridge also needs a trusted, read-only Base provider. Explain which wallet and RPC services will receive the address before the shopper selects **Check funding balances**.
+Here `readOrder(signal)` fetches only the current projection from the merchant. Provide the original picker entry and a fresh source estimate with a gas reserve. For a bridge from Ethereum, Arbitrum One or OP Mainnet, use the [matching source kind](MIPD.md#bridge-native-usdc-to-base) and a trusted, read-only Base provider. Include any additional bridge charge in the source ETH reserve. Explain which wallet and RPC services will receive the address before the shopper selects **Check funding balances**.
 
 ## With a custom balance reader
 
@@ -58,6 +58,6 @@ Implement both callbacks with the supplied abort signal. For `readBalances`, use
 
 Choose one panel. Both recheck the order before and after the wallet read. Destroy the panel with `review?.destroy()` before replacing the source, order or wallet, on a status change, when starting payment and on unmount. Cancel outstanding reads on navigation and discard any initial result if the selected account or order changed while waiting. Mount again only from a new authorized read.
 
-Run `node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs` from the repository root. One synthetic case needs 25.01 USDC and has 18.01 USDC. Depending on the selected source, the 7 USDC gap offers a [Base ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or [USDC bridge from Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket). The link carries no checkout or wallet details. Check the receiving wallet, minimum output, gas, timing and [fees](https://www.bitpont.com/fees/). Bitpont may earn fees on eligible routes.
+Run `node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs` from the repository root. One synthetic case needs 25.01 USDC and has 18.01 USDC. For a 7 USDC gap, the payer can review a [Base ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a USDC bridge from [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), [Arbitrum One](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) or [OP Mainnet](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket). The link carries no checkout or wallet details. Check the receiving wallet, minimum output, gas, timing and [fees](https://www.bitpont.com/fees/). Bitpont may earn fees on eligible routes.
 
 After returning, confirm the wallet credit and refresh the checkout. Funding and payment require separate approvals. Leave fulfillment to the merchant's normal Coinbase settlement verification. A redirect, a funded wallet or a `PROCESSING` status cannot establish payment.
