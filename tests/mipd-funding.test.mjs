@@ -193,6 +193,58 @@ test('a provider that cannot subscribe to network changes leaves no usable panel
   assert.deepEqual(wallet.calls, []);
 });
 
+test('a picker reset during subscribe releases the returned listener before mounting either provider', t => {
+  const { root, wallet, baseRpc, options, listeners, mount } = setup(t, true);
+  const subscribe = options.store.subscribe;
+  options.store.subscribe = fn => {
+    const stop = subscribe(fn);
+    fn([]);
+    return stop;
+  };
+  assert.equal(mount(), undefined);
+  assert.equal(root.children.length, 0);
+  assert.equal(listeners.size, 0);
+  assert.deepEqual(wallet.eventNames(), []);
+  assert.deepEqual(baseRpc.eventNames(), []);
+});
+
+test('a wallet change during provider registration leaves no dead panel or listeners', t => {
+  for (const timing of ['before', 'after']) {
+    const { root, wallet, baseRpc, mount, listeners } = setup(t, true);
+    // Simulate an account update before or after a Base listener is installed.
+    baseRpc.on = function (event, fn) {
+      if (timing === 'before') wallet.emit('accountsChanged', []);
+      this.addListener(event, fn);
+      if (timing === 'after') wallet.emit('accountsChanged', []);
+      return this;
+    };
+    assert.equal(mount(), undefined);
+    assert.equal(root.children.length, 0);
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(wallet.eventNames(), []);
+    assert.deepEqual(baseRpc.eventNames(), []);
+    assert.deepEqual(wallet.calls, []);
+    assert.deepEqual(baseRpc.calls, []);
+  }
+});
+
+test('a failed picker unsubscribe does not prevent wallet and Base cleanup', t => {
+  const { wallet, baseRpc, mount, options } = setup(t, true);
+  options.store.subscribe = () => () => { throw new Error('Already removed'); };
+  const panel = mount();
+  assert.ok(panel);
+  panel.destroy();
+  assert.deepEqual(wallet.eventNames(), []);
+  assert.deepEqual(baseRpc.eventNames(), []);
+});
+
+test('a picker without a cleanup handle cannot guard an offer', t => {
+  const { root, options, mount } = setup(t, true);
+  options.store.subscribe = () => undefined;
+  assert.equal(mount(), undefined);
+  assert.equal(root.children.length, 0);
+});
+
 test('a Base RPC network change or disconnect immediately withdraws the bridge link', async t => {
   for (const event of ['chainChanged', 'disconnect']) {
     const { root, baseRpc, mount, check } = setup(t, true);
