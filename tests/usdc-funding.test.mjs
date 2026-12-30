@@ -35,7 +35,8 @@ test('all seven swaps and 42 bridges agree with exact reviewed catalogue assets'
       const output = target.find(t => t.address === to.asset);
       for (const [asset, market] of [[input, from], [output, to]]) {
         assert.ok(asset.reviewed && !asset.flagged);
-        assert.equal(asset.chain, market === solana ? 'solana:mainnet' : market.network.replace('eip155:', 'evm:'));
+        assert.equal(asset.chain, market === solana ? 'solana:mainnet'
+          : market === aptos ? 'aptos:1' : market.network.replace('eip155:', 'evm:'));
       }
       assert.equal(input.symbol, swap ? from.native : 'USDC');
       assert.equal(output.symbol, 'USDC');
