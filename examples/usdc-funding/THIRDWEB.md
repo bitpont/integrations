@@ -34,8 +34,10 @@ export function offerFunding(root, client, wallet, payer, invoice, uri, choice) 
 
   const panel = thirdweb.mountThirdwebFunding(root, {
     client, getWalletBalance, wallet, payer, order, destination: base,
+    mobileWallet: choice.mobileWallet,
     allowSourceChain: !swap && choice.reviewOnSource === true,
     source: {
+      accountId: choice.accountId, payer: choice.payer,
       chain, network: choice.network, token: swap ? 'native' : 'USDC',
       asset: choice.asset, decimals: choice.decimals, amount: choice.units,
       gasReserve: choice.gasUnits, expiresAt: choice.expiresAt
@@ -45,7 +47,7 @@ export function offerFunding(root, client, wallet, payer, invoice, uri, choice) 
 }
 ```
 
-Pass the original metadata from the payer's current selection and cost estimate. Never relabel a previous estimate after changing networks or tokens.
+Pass the original metadata from the payer's current selection and cost estimate. Keep the local `accountId` and `payer` address with the selection. The adapter checks these against the order and payer before subscribing or reading balances. Earlier callers may omit them. Discard a saved selection when the session changes, even if the wallet address is unchanged. Never relabel a previous estimate after changing networks or tokens.
 
 | Choice | Network | Input asset | Decimals |
 | --- | --- | --- | --- |
@@ -68,6 +70,12 @@ For the 25 USDC example, `invoice` has the following fields.
 | `expiresAt` | Checkout deadline from the app |
 
 Call the returned cleanup function if present before changing an invoice, estimate, payment method or wallet, on payment start and on unmount. Cancel, account changes, network changes and disconnects remove the panel and wallet subscriptions. Create a new panel only after revalidation. For a checkout that already has a verified [funding order](README.md#verify-one-source-for-a-usdc-shortfall), pass it directly to the panel and skip the URI helper. Custom interfaces using `thirdwebFundingReader` must manage their own subscriptions and clear stale results.
+
+## Offer an optional wallet browser
+
+Keep the direct market link. If the customer explicitly selects an app, set `choice.mobileWallet` to `'metamask'` or `'trust'` before mounting. Leave it unset otherwise. Changing this choice requires a new review. Do not select an app based on the connected network or the browser.
+
+The [MetaMask browser link](https://docs.metamask.io/metamask-connect/evm/guides/metamask-exclusive/use-deeplinks/) shares the market path. The [Trust Wallet link](https://github.com/trustwallet/tw-agent-skills/blob/main/skills/sdk/references/trust-developer.md) shares the source coin ID and market URL. Neither receives the invoice, local session, payer, recipient or amount in the link. Verify the app's account and network again. If the app does not open the expected market, return to checkout and use the direct link after rechecking balances. Test app launches on the target device before enabling them.
 
 ## What the customer sees
 
