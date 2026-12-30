@@ -41,7 +41,7 @@ export async function stripeFundingWindow(stripe, readInvoice) {
 
 // Browser only. Use a separate, merchant-owned container next to the Element.
 // Call the returned function before confirmation, order changes and teardown.
-export function mountStripeFunding(root, paymentElement, revision, readWindow) {
+export function mountStripeFunding(root, paymentElement, revision, readWindow, isCurrent) {
   const doc = root.ownerDocument;
   const make = (tag, text) => {
     const node = doc.createElement(tag);
@@ -52,16 +52,26 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
   root.replaceChildren();
 
   function clear() {
-    detach?.();
+    const remove = detach;
     detach = undefined;
-    root.replaceChildren();
+    remove?.();
+  }
+
+  // A local order update can arrive without a Payment Element event.
+  function active() {
+    if (closed) return false;
+    try {
+      if (isCurrent === undefined || isCurrent() === true) return !closed;
+    } catch { /* An unavailable checkout cannot authorize a stale offer. */ }
+    dispose();
+    return false;
   }
 
   function change(event) {
     if (closed) return;
     clear();
     if (!validRevision(revision) || event?.elementType !== 'payment' ||
-        event.value?.type !== 'crypto' || event.complete !== true || event.collapsed) return;
+        event.value?.type !== 'crypto' || event.complete !== true || event.collapsed || !active()) return;
     const label = make('label', 'Need USDC? Choose your intended network ');
     const choice = make('select', '');
     for (const name of ['', ...networks.map(m => m.name)]) {
@@ -89,8 +99,18 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       cancel();
     }
 
+    // A framework can replace the picker but keep the earlier market links.
+    function attached() {
+      if (!active()) return false;
+      if (root.isConnected !== false && root.contains(choice) && root.contains(result) && choice.form === form &&
+          !choice.disabled && !choice.matches?.(':disabled')) return true;
+      dispose();
+      return false;
+    }
+
     async function review() {
       cancel();
+      if (!attached()) return;
       const market = networks.find(m => m.name === choice.value);
       if (!market) return;
       controller = new AbortController();
@@ -100,7 +120,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       const monotonicStart = performance.now();
       result.replaceChildren(make('p', 'Checking checkout availability…'));
       const unavailable = () => {
-        if (signal.aborted) return;
+        if (signal.aborted || !attached()) return;
         reset();
         result.append(make('p', 'Funding links unavailable. You can continue with Stripe.'));
       };
@@ -111,7 +131,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       } catch {
         // Checkout remains usable when the optional review fails.
       }
-      if (signal.aborted) return;
+      if (signal.aborted || !attached()) return;
       if (!selected()) return reset();
       clearTimeout(timer);
       const duration = snapshot?.validForMs;
@@ -131,14 +151,14 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       // Keep only local guidance on return, never a claim about a transfer.
       let reminder;
       const expire = () => {
-        if (signal.aborted) return;
+        if (signal.aborted || !attached()) return;
         const keepReminder = reminder && selected();
         reset();
         if (keepReminder) result.append(reminder);
       };
       // A phone can suspend the expiry timer while the shopper is in another tab.
       // Recheck local state on return without fetching another checkout window.
-      const current = () => fresh() && selected();
+      const current = () => fresh() && attached() && selected();
       doc.addEventListener('visibilitychange', () => {
         if (!current()) expire();
       }, { signal });
@@ -190,11 +210,16 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
     choice.addEventListener('input', cancel);
     choice.addEventListener('change', review);
     form?.addEventListener('reset', reset);
+    // Retire this review before the form's payment handler. Never block submit.
+    form?.addEventListener('submit', dispose, { capture: true });
     detach = () => {
       choice.removeEventListener('input', cancel);
       choice.removeEventListener('change', review);
       form?.removeEventListener('reset', reset);
+      form?.removeEventListener('submit', dispose, { capture: true });
       cancel();
+      // A late response from an earlier mount must not clear its replacement.
+      if (root.contains(label) || root.contains(result)) root.replaceChildren();
     };
   }
 
@@ -207,6 +232,6 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
   }
 
   paymentElement.on('change', change);
-  doc.defaultView?.addEventListener('pagehide', dispose);
+  if (!closed) doc.defaultView?.addEventListener('pagehide', dispose);
   return dispose;
 }
