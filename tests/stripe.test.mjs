@@ -96,15 +96,10 @@ test('only an explicit network choice after a crypto change requests public mark
   ]) {
     await panel.choose(market);
     const links = panel.all('a');
-    // Keep the destination and absence of checkout fields exact during the
-    // bridge form update. Accept only the two verified entry points.
-    for (const link of links.slice(1)) {
-      assert.match(new URL(link.href).hash, /^#(bridgeTicket|sourceToken)$/);
-    }
-    assert.deepEqual(links.map(a => a.href.replace(/#sourceToken$/, '#bridgeTicket')), [
+    assert.deepEqual(links.map(a => a.href), [
       'https://www.bitpont.com/swap/' + swap + '/usdc/#swap-workspace',
       ...sources.map(source =>
-        'https://www.bitpont.com/bridge/' + source + '/usdc/' + market.toLowerCase() + '/usdc/#bridgeTicket')
+        'https://www.bitpont.com/bridge/' + source + '/usdc/' + market.toLowerCase() + '/usdc/#sourceToken')
     ]);
     assert.ok(links.every(a => a.target === '_blank' && a.rel === 'noopener noreferrer'));
   }
@@ -437,4 +432,66 @@ test('reset and silent network changes clear the previous destination reminder',
     }
     assert.equal(panel.all('p').length, 0);
   }
+});
+
+test('returning to checkout removes expired markets before a suspended timer fires', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let reads = 0;
+  const panel = ui(t, () => {
+    reads++;
+    return { revision, validForMs: 12000 };
+  });
+  const resume = () => panel.doc.dispatchEvent(new Event('visibilitychange'));
+  panel.method('crypto');
+  for (const [market, count] of [['Base', 7], ['Solana', 2]]) {
+    await panel.choose(market);
+    const bridge = panel.all('a')[1];
+    resume();
+    assert.equal(panel.all('a').length, count);
+    bridge.dispatchEvent(new Event('click'));
+    // Move the wall clock only. The timeout remains queued in the background.
+    t.mock.timers.setTime(Date.now() + 12000);
+    resume();
+    assert.equal(panel.all('a').length, 0);
+    assert.equal(panel.all('select')[0].value, '');
+    assert.match(panel.all('p')[0].textContent, new RegExp('USDC on ' + market));
+    assert.match(panel.all('p')[0].textContent, /separately/);
+    resume();
+    assert.equal(panel.all('p').length, 1);
+  }
+  assert.equal(reads, 2);
+});
+
+test('long pressing a fresh link is allowed but expired or replaced links are blocked', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  const panel = ui(t, () => ({ revision, validForMs: 5000 }));
+  const inspect = a => a.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+  panel.method('crypto');
+  await panel.choose('Base');
+  const bridge = panel.all('a').at(-1);
+  assert.ok(inspect(bridge));
+  assert.ok(!panel.all('p').some(p => p.textContent.includes('Check your wallet')));
+  await panel.choose('Solana');
+  assert.equal(inspect(bridge), false);
+  assert.equal(panel.all('a').length, 2);
+  t.mock.timers.setTime(Date.now() + 5001);
+  assert.equal(inspect(panel.all('a')[0]), false);
+  assert.equal(panel.all('a').length, 0);
+  assert.equal(panel.all('p').length, 0);
+});
+
+test('returning with a different network clears the old reminder without another read', async t => {
+  let reads = 0;
+  const panel = ui(t, () => {
+    reads++;
+    return { revision, validForMs: 15000 };
+  });
+  panel.method('crypto');
+  await panel.choose('Base');
+  panel.all('a')[1].dispatchEvent(new Event('click'));
+  panel.all('select')[0].value = 'Solana';
+  panel.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(panel.all('a').length, 0);
+  assert.equal(panel.all('p').length, 0);
+  assert.equal(reads, 1);
 });
