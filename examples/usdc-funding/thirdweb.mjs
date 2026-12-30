@@ -99,6 +99,7 @@ export function mountThirdwebFunding(root, options) {
   const order = { ...options.order, expiresAt: session.deadline };
   const panel = mountUsdcReview(root, order, session.read, {
     mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
+    isCurrent: session.current,
     onDestroy
   });
   try {
