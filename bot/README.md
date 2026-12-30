@@ -20,9 +20,6 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | Command | Result |
 | --- | --- |
 | `/bitpont` | Shortcuts and syntax |
-| `/bitpont usdc solana` | USDC funding buttons for Solana. Replace `solana` with `base`, `arbitrum` or `ethereum` for another destination. |
-| `/bitpont swap-usdt-usdc 250` | Estimate for 250 USDT to USDC on Solana |
-| `/bitpont bridge-evm-56-usdt-arbitrum-usdc 500` | Estimate for 500 Binance-Peg USDT on BNB Smart Chain to USDC on Arbitrum |
 | `/bitpont find swap base USDC` | Up to five matching tokens and their contract addresses |
 | `/bitpont find bridge ethereum USDC 5` | The next page of bridge token results |
 | `/bitpont MARKET_ID 100` | Estimate for the exact ID copied from Widget Studio |
@@ -30,8 +27,6 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | `/bitpont swap-base-usdc-weth` | Pair link without an API call |
 | `/bitpont bridge-base-usdc-ethereum-usdc 100` | Estimate for 100 USDC on Base to USDC on Ethereum |
 | `/bitpont swap-sol-usdc 0.1 25` | SOL to USDC at 25 basis points of requested slippage |
-
-**Getting USDC on Solana.** The private command `/bitpont usdc solana` shows the destination mint and a button for each supported shortcut. A trader with USDT on Solana can [swap on Solana](https://www.bitpont.com/swap/usdt/usdc/). A trader with Binance-Peg [USDT](https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/) or [USDC](https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/) can review a bridge from BNB Smart Chain. The menu runs locally and sends no amount or address to Bitpont. Opening a button loads the selected market. Check the source token, receiving mint, fees and minimum before signing.
 
 Use `s~network~input~output` for swaps or `b~source~input~destination~output` for bridges. Replace network fields with the catalogue slugs and input and output fields with the full token identifiers. Preserve case. Search results display ticker labels, token identifiers and catalogue warnings. Verify each contract or mint before selecting a pair. Search by ticker, a single keyword or the exact token contract or mint. Here is a Base to Ethereum bridge example.
 
@@ -43,7 +38,11 @@ Supply a positive decimal source amount and, optionally, 1 through 300 whole bas
 
 ## Discord with discord.js
 
-Add the exported `discordCommand` and `discordMarketCommand` objects once to the application's existing slash-command registration list. Preserve the other commands. Registration remains in your deployment workflow. `/bitpont` offers 25 shortcuts. Re-register the updated command in the host application to make new choices visible. `/bitpont-market` accepts a Widget Studio ID or a search like `find swap base USDC` in the market field. Omit amount and slippage for searches. Amounts use strings to preserve precision.
+Add the exported `discordCommand` and `discordMarketCommand` objects once to the application's existing slash-command registration list. Preserve the other commands. Registration remains in your deployment workflow. When upgrading from a fixed menu, re-register the updated commands and forward autocomplete interactions to the same handler as slash commands.
+
+In `/bitpont`, type a network, token or direction in the **market** field. Try `bridge` to see bridge routes, `Polygon to Base` to prioritize that direction or `Avalanche` to see both swaps and bridges. The bot searches all 30 reviewed shortcuts locally and returns at most 25 suggestions per response. Typing does not request a quote or look up a wallet. Select a suggestion and submit without an amount for a review link. Unrecognized text returns a selection prompt.
+
+`/bitpont-market` accepts a Widget Studio ID or a search like `find swap base USDC` in the market field. Omit amount and slippage for searches. Amounts use strings to preserve precision.
 
 ```js
 import { createBitpontBot, discordCommand, discordMarketCommand } from './bot/index.mjs';
@@ -58,7 +57,7 @@ client.on('interactionCreate', interaction => {
 });
 ```
 
-If your bot already dispatches commands, use `if (await bitpont.handleDiscord(interaction)) return;` inside its async handler. Avoid attaching both patterns. Responses are deferred as ephemeral and disable mentions. Discord servers and group DMs never invoke the wallet resolver. Studio EVM IDs can still request estimates without a wallet in these contexts.
+If your bot already dispatches commands, use `if (await bitpont.handleDiscord(interaction)) return;` inside its async handler. Avoid attaching both patterns. Autocomplete responds directly with public market names and IDs. Submitted commands defer privately and disable mentions. Discord servers and group DMs never invoke the wallet resolver. Studio EVM IDs can still request estimates without a wallet in these contexts.
 
 ## Optional EVM comparisons
 
@@ -86,6 +85,6 @@ npm install --ignore-scripts --no-save --no-package-lock telegraf@4.16.3 grammy@
 node --test bot/frameworks.check.mjs
 ```
 
-The optional checks dispatch synthetic updates through both Telegram frameworks and serialize Discord command and button data locally. Neither check requires a bot token, posts a message or sends an order.
+The optional checks dispatch synthetic updates through both Telegram frameworks and exercise Discord command serialization, focused market suggestions and link buttons locally. Neither check requires a bot token, posts a message or sends an order.
 
 Framework references include [Telegraf command middleware](https://telegraf.js.org/classes/Telegraf.html#command), [grammY commands](https://grammy.dev/ref/core/composer#command), [Telegram inline buttons](https://core.telegram.org/bots/api#inlinekeyboardbutton), [Discord commands](https://docs.discord.com/developers/interactions/application-commands) and [Discord interaction contexts](https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object-interaction-context-types).

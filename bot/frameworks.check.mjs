@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Telegraf } from 'telegraf';
 import { Bot } from 'grammy';
-import { ApplicationCommandManager, MessageFlags, ButtonStyle, ActionRowBuilder, InteractionContextType } from 'discord.js';
-import { createBitpontBot, discordCommand } from './index.mjs';
+import {
+  ApplicationCommandManager, ApplicationCommandOptionType, CommandInteractionOptionResolver,
+  MessageFlags, ButtonStyle, ActionRowBuilder, InteractionContextType
+} from 'discord.js';
+import { createBitpontBot, discordCommand, discordMarketCommand } from './index.mjs';
 
 const identity = { id: 1234, is_bot: true, username: 'testbot', first_name: 'Local' };
 const market = 'bridge-base-usdc-ethereum-usdc';
@@ -22,27 +25,26 @@ for (const name of ['Telegraf', 'grammY']) {
     });
     createBitpontBot(noNetwork).installTelegram(bot);
     let id = 0;
-    for (const [command, args] of [['/bitpont@otherbot', market], ['/bitpont@testbot', market],
-      ['/bitpont', 'usdc solana']]) {
+    for (const command of ['/bitpont@otherbot', '/bitpont@testbot']) {
       const sender = {id: 42, is_bot: false, first_name: 'Trader'};
       await bot.handleUpdate({update_id:++id, message:{
         message_id:id, chat:{type:'private', id:sender.id}, from:sender, date:Math.floor(Date.now()/1000),
-        text:command + ' ' + args, entities:[{type:'bot_command',offset:0,length:command.length}]
+        text:command + ' ' + market, entities:[{type:'bot_command',offset:0,length:command.length}]
       }});
     }
-    assert.equal(replies.length, 2);
+    assert.equal(replies.length, 1);
     assert.match(replies[0].text, /Pair link only/);
     assert.equal(replies[0].options.reply_markup.inline_keyboard[0][0].url, destination);
-    const buttons = replies[1].options.reply_markup.inline_keyboard.flat();
-    assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'));
-    assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/swap/usdt/usdc/'));
   });
 }
 
 test('discord.js serializes the slash command and link component', async () => {
   const cmd = ApplicationCommandManager.transformCommand(discordCommand);
-  assert.equal(cmd.options[0].choices.length, 25);
-  assert.ok(cmd.options[0].choices.some(c => c.value === 'bridge-evm-56-usdc-solana-usdc'));
+  assert.equal(cmd.options[0].autocomplete, true);
+  assert.equal(cmd.options[0].choices, undefined);
+  const full = ApplicationCommandManager.transformCommand(discordMarketCommand);
+  assert.equal(full.options[0].max_length, 800);
+  assert.ok(!full.options[0].autocomplete);
   assert.equal(cmd.options[1].type, 3);
   assert.equal(cmd.options[1].max_length, 97);
   let link;
@@ -55,4 +57,18 @@ test('discord.js serializes the slash command and link component', async () => {
   });
   assert.equal(link.url, destination);
   assert.equal(link.style, ButtonStyle.Link);
+});
+
+test('discord.js focused market finds a bridge beyond the initial suggestions', async () => {
+  const options = new CommandInteractionOptionResolver(null, [{
+    type: ApplicationCommandOptionType.String, name:'market', value:'Avalanche to Base', focused:true
+  }]);
+  let results;
+  const handled = await createBitpontBot(noNetwork).handleDiscord({
+    commandName:discordCommand.name, user:{id:'12345'}, isAutocomplete:() => true, options,
+    respond:async choices => { results = choices; }
+  });
+  assert.equal(handled, true);
+  assert.equal(results[0].value, 'bridge-avalanche-usdc-base-usdc');
+  assert.ok(results.length <= 25);
 });
