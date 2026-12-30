@@ -163,3 +163,70 @@ test('numeric SDK block fields use a canonical RPC block tag', async () => {
   assert.equal((await readSafePayouts(sdk, batch(), opts)).state, 'shortfall');
   assert.equal(calls[1][1], '0x123');
 });
+
+test('removing a payout while the balance is pending requires a fresh review', async () => {
+  const { sdk } = mock();
+  const b = batch();
+  const started = Promise.withResolvers();
+  const balance = Promise.withResolvers();
+  sdk.eth.call = () => { started.resolve(); return balance.promise; };
+  const pending = readSafePayouts(sdk, b, opts);
+  await started.promise;
+  b.transactions.pop();
+  balance.resolve('0x' + word(20000000));
+  assert.deepEqual(await pending, { state: 'unavailable' });
+  const fresh = await readSafePayouts(sdk, b, opts);
+  assert.equal(fresh.state, 'covered');
+  assert.equal(fresh.url, undefined);
+});
+
+test('reject edits at the final network check even if the payout total is unchanged', async () => {
+  for (const edit of [
+    b => b.transactions[0].contractInputsValues.to = '0x' + '4'.repeat(40),
+    b => b.transactions[1].data = b.transactions[1].data.replace('3'.repeat(40), '4'.repeat(40)),
+    b => {
+      b.transactions[0].contractInputsValues.value = '12000000';
+      b.transactions[1].data = b.transactions[1].data.slice(0, 74) + word(13000000);
+    },
+    b => b.transactions.reverse(),
+    b => b.chainId = '1',
+    b => b.meta.createdFromSafeAddress = usdc
+  ]) {
+    const { sdk, chain } = mock();
+    const b = batch();
+    let checks = 0;
+    sdk.safe.getChainInfo = async () => {
+      if (++checks === 2) edit(b);
+      return chain;
+    };
+    assert.deepEqual(await readSafePayouts(sdk, b, opts), { state: 'unavailable' }, String(edit));
+  }
+});
+
+test('discard stale coverage and funding choices when review inputs change', async () => {
+  for (const edit of [
+    o => o.reservedUnits = '7000000',
+    o => o.safeAddress = '0x' + '4'.repeat(40),
+    o => o.source = 'base-eth',
+    o => delete o.source,
+    o => o.signal = new AbortController().signal
+  ]) {
+    for (const balance of [20000000, 27000000]) {
+      const { sdk } = mock();
+      const options = { ...opts };
+      sdk.eth.call = async () => { edit(options); return '0x' + word(balance); };
+      assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' }, String(edit));
+    }
+  }
+});
+
+test('moving the clock backwards cannot extend a pending review', async t => {
+  const { sdk } = mock();
+  const now = Date.now();
+  const clock = t.mock.method(Date, 'now', () => now);
+  sdk.eth.call = async () => {
+    clock.mock.mockImplementation(() => now - 1000);
+    return '0x' + word(20000000);
+  };
+  assert.deepEqual(await readSafePayouts(sdk, batch(), opts), { state: 'unavailable' });
+});
