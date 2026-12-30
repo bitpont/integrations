@@ -4,6 +4,35 @@ const lifetime = 30_000;
 const mounts = new WeakMap();
 const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
 
+// A checkout theme may clone a summary outside the panel. cloneNode copies
+// attributes, but not the original's JS property or its invoice checks.
+const marker = 'data-bitpont-stripe-market';
+const selector = 'a[' + marker + ']';
+const original = Symbol.for('bitpont.stripe.original');
+const watched = new WeakSet();
+
+function rejectCopy(event) {
+  const link = event.target.closest?.(selector);
+  if (link && !link[original]) {
+    event.preventDefault();
+    link.removeAttribute('href');
+  }
+}
+
+function watch(scope) {
+  // A theme can restore a cached fragment after disposal. Keep only stateless
+  // listeners per tree, without retaining a form, shopper or order.
+  if (watched.has(scope)) return;
+  watched.add(scope);
+  for (const type of activations) scope.addEventListener(type, rejectCopy, true);
+}
+
+function retireCopies(scope) {
+  for (const link of scope.querySelectorAll?.(selector) ?? []) {
+    if (!link[original]) link.removeAttribute('href');
+  }
+}
+
 function visible(node) {
   return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
     node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
@@ -108,9 +137,17 @@ function mount(root, paymentElement, revision, readWindow, isCurrent, preview) {
     root.replaceChildren(label, result);
 
     const links = new Set();
-    let controller, timer;
+    let controller, timer, scope;
     function cancel() {
       clearTimeout(timer);
+      for (const link of links) {
+        delete link[original];
+        link.removeAttribute?.('href');
+      }
+      if (links.size) {
+        retireCopies(doc);
+        if (scope !== doc) retireCopies(scope);
+      }
       links.clear();
       controller?.abort();
       controller = undefined;
@@ -202,6 +239,9 @@ function mount(root, paymentElement, revision, readWindow, isCurrent, preview) {
         if (!current()) expire();
       }, { signal });
       timer = setTimeout(expire, remaining());
+      scope = root.getRootNode?.() ?? doc;
+      watch(doc);
+      if (scope !== doc) watch(scope);
       let more, tokenNote;
       const tokenMessage = 'Choose the network that holds your native USDC. Check the token contract first.';
       for (const item of fundingOptions(market)) {
@@ -218,6 +258,8 @@ function mount(root, paymentElement, revision, readWindow, isCurrent, preview) {
           }
         }
         const link = make('a', item.label);
+        link.setAttribute(marker, '');
+        link[original] = true;
         // Open at the source token so the recipient and Compare routes fit on mobile.
         const url = new URL(item.url);
         if (item.kind === 'bridge') url.hash = 'sourceToken';
