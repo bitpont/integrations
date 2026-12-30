@@ -32,6 +32,21 @@ For a treasury preparing vendor payments, compare a proposed [Safe Transaction B
 
 Use [safe-payouts.mjs](safe-payouts.mjs) beside [funding.mjs](funding.mjs). In an existing Safe App with a trusted parent, pass its [Safe Apps SDK](https://github.com/safe-global/safe-apps-sdk) instance. Restrict allowed domains to the exact trusted origin, such as `/^https:\/\/app\.safe\.global$/`. Read only after the user requests a check. Obtain the expected Safe address from an independent treasury record. Treat the parsed batch and reservations as an immutable snapshot.
 
+### Try the payout review without a wallet
+
+Open the [offline Safe example](safe-demo/README.md) for a synthetic batch,
+a standalone browser simulator and optional command-line checks. On a
+successful **Safe payout preview** run in this repository, sign in to GitHub
+and download **Bitpont-Safe-Review.zip** from the run summary within seven
+days. Extract it and open **Bitpont-Safe-Simulator.html** in a browser.
+Use the build instructions in the example when the download has expired.
+
+Select **USDC on Solana** and check the sample balance to see a bridge
+for the 7 USDC shortfall. Leave the external link closed. Select **27 USDC**
+and check again to see the action disappear. The simulator checks a mock
+destination balance only. Confirm the beneficiary Safe, actual destination
+credit and payout approval separately in a real integration.
+
 ### Show a shortfall inside a Safe App
 
 Use a dedicated empty element with `aria-live="polite"` for the result. The host supplies the SDK, a button with `type="button"`, and a picker with an empty default and the optional source values below. The check runs only on request.
