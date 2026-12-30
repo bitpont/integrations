@@ -48,14 +48,12 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
     node.textContent = text;
     return node;
   };
-  let closed = false, controller, timer, select;
+  let closed = false, detach;
   root.replaceChildren();
 
   function clear() {
-    clearTimeout(timer);
-    controller?.abort();
-    controller = undefined;
-    select = undefined;
+    detach?.();
+    detach = undefined;
     root.replaceChildren();
   }
 
@@ -66,7 +64,6 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         event.value?.type !== 'crypto' || event.complete !== true || event.collapsed) return;
     const label = make('label', 'Need USDC? Choose your intended network ');
     const choice = make('select', '');
-    select = choice;
     for (const name of ['', ...networks.map(m => m.name)]) {
       const option = make('option', name || 'Choose a network');
       option.value = name;
@@ -77,23 +74,35 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
     label.append(choice);
     root.replaceChildren(label, result);
 
-    choice.addEventListener('change', async () => {
-      if (closed || select !== choice) return;
+    let controller, timer;
+    function cancel() {
       clearTimeout(timer);
       controller?.abort();
+      controller = undefined;
       result.replaceChildren();
+    }
+
+    // A native reset fires on the owning form, without a select change.
+    const form = choice.form;
+    function reset() {
+      choice.value = '';
+      cancel();
+    }
+
+    async function review() {
+      cancel();
       const market = networks.find(m => m.name === choice.value);
       if (!market) return;
       controller = new AbortController();
       const { signal } = controller;
+      const selected = () => choice.value === market.name;
       const started = Date.now();
       const monotonicStart = performance.now();
       result.replaceChildren(make('p', 'Checking checkout availability…'));
       const unavailable = () => {
         if (signal.aborted) return;
-        controller.abort();
-        choice.value = '';
-        result.replaceChildren(make('p', 'Funding links unavailable. You can continue with Stripe.'));
+        reset();
+        result.append(make('p', 'Funding links unavailable. You can continue with Stripe.'));
       };
       timer = setTimeout(unavailable, lifetime);
       let snapshot;
@@ -103,6 +112,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         // Checkout remains usable when the optional review fails.
       }
       if (signal.aborted) return;
+      if (!selected()) return reset();
       clearTimeout(timer);
       const duration = snapshot?.validForMs;
       if (snapshot?.revision !== revision || !Number.isSafeInteger(duration) ||
@@ -122,10 +132,9 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       let reminder;
       const expire = () => {
         if (signal.aborted) return;
-        controller.abort();
-        choice.value = '';
-        if (reminder) result.replaceChildren(reminder);
-        else result.replaceChildren();
+        const keepReminder = reminder && selected();
+        reset();
+        if (keepReminder) result.append(reminder);
       };
       timer = setTimeout(expire, remaining());
       result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
@@ -149,7 +158,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         const guard = event => {
-          if (!fresh()) {
+          if (!fresh() || !selected()) {
             event.preventDefault();
             expire();
             return;
@@ -165,7 +174,17 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         row.append(link);
         (extra ? more : result).append(row);
       }
-    });
+    }
+
+    choice.addEventListener('input', cancel);
+    choice.addEventListener('change', review);
+    form?.addEventListener('reset', reset);
+    detach = () => {
+      choice.removeEventListener('input', cancel);
+      choice.removeEventListener('change', review);
+      form?.removeEventListener('reset', reset);
+      cancel();
+    };
   }
 
   function dispose() {
