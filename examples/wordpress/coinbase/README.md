@@ -12,10 +12,20 @@ When shoppers select the gateway, they can expand **Need USDC on Base?** before 
 
 The panel uses the [classic payment template](https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/templates/checkout/payment-method.php) and does not support Checkout Blocks. A different gateway version, sandbox mode, a non-USD cart, an order awaiting payment or a WooCommerce endpoint hides the panel. The panel also stays hidden when WooCommerce Subscriptions reports a subscription or a renewal cart. Recheck the gateway's currency, network and sandbox behavior before extending support to other versions.
 
+## Check refresh and recovery
+
+Version 1.0.1 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A coupon change, failed review, page restore or order submission hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
+
+On a staging site, expand the panel on a phone and switch payment methods. Confirm it closes. Apply a full discount to remove the payment requirement, then remove the discount and reselect the gateway. Simulate a failed order review and confirm the links stay hidden until the review succeeds. If the panel remains hidden after returning from another tab, refresh the checkout and recheck the total before paying.
+
+Keep the standard classic checkout scripts and payment template active. Custom checkout AJAX endpoints, blocked inline scripts or a missing payment fragment can keep the panel hidden. Clear cached checkout HTML after upgrading.
+
 ## Payment stays with the merchant
 
 Each link opens a fixed market in a new tab without referrer, order data, customer identifiers or amount. The add-on makes no API requests, reads no credentials and never connects a wallet or changes an order. It cannot determine a shopper's balance. Bitpont may earn a fee on eligible routes. Review minimum received, destination, [fees](https://www.bitpont.com/fees/), gas and timing. Fund only your own wallet. Confirm the USDC arrived, return to the store, recheck the total and pay separately. Keep the gateway's [server-side payment confirmation](https://docs.cdp.coinbase.com/coinbase-business/checkout-apis/overview) in place.
 
 ## Offline check
 
-Run `php test.php` in this folder. It exercises 22 simulated gateway and checkout cases, including empty descriptions and repeated renders. It checks the four fixed markets, the fee disclosure and the removal of the temporary filter. It does not process a payment.
+Run `php test.php` in this folder. It exercises 26 simulated script, gateway and checkout cases, including empty descriptions and repeated renders. It checks the four fixed markets, the fee disclosure and the removal of the temporary filter. It does not process a payment.
+
+From a repository checkout, run `node --test tests/woocommerce-classic.test.mjs` with Node.js 24 to simulate delayed replies, failed updates, method changes, coupons and page restoration.
