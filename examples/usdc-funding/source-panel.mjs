@@ -103,6 +103,20 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
   cancel.textContent = 'Cancel';
   root.replaceChildren(status, check, review, cancel);
 
+  // Anchor the order at mount, before any reads. Keep the latest mapping
+  // from elapsed time to Unix milliseconds so a clock correction or a
+  // delayed timer cannot give a balance or gas estimate extra time.
+  let lastWall = Date.now();
+  let offset = lastWall - performance.now();
+  function remaining(until) {
+    const now = Date.now();
+    if (now < lastWall) return 0;
+    lastWall = now;
+    const tick = performance.now();
+    offset = Math.max(offset, now - tick);
+    return until - (offset + tick);
+  }
+
   let pending, timer, destroyed = false;
   function reset(state = 'idle') {
     if (destroyed) return;
@@ -115,7 +129,8 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
   }
 
   function show(result, until) {
-    if (Number.isSafeInteger(until) && until <= Date.now()) return reset('expired');
+    const delay = Number.isSafeInteger(until) ? remaining(until) : undefined;
+    if (delay !== undefined && delay <= 0) return reset('expired');
     status.textContent = config.messages[result.state];
     if (result.state === 'shortfall') {
       status.textContent = config.missing(result);
@@ -126,7 +141,7 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         function open(event) {
-          if (destroyed || !review.contains(link) || Date.now() >= until) {
+          if (destroyed || !review.contains(link) || remaining(until) <= 0) {
             event.preventDefault();
             if (review.contains(link)) reset('expired');
             return;
@@ -156,22 +171,24 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
       }
     }
     // Timers can be delayed in background tabs. Check again on link activation.
-    if (Number.isSafeInteger(until)) {
-      timer = setTimeout(() => reset('expired'), Math.min(until - Date.now(), 2147483647));
+    if (delay !== undefined) {
+      timer = setTimeout(() => reset('expired'), Math.min(delay, 2147483647));
     }
   }
 
   async function refresh() {
     if (destroyed) return;
     reset('checking');
-    if (!Number.isSafeInteger(terms.expiresAt) || terms.expiresAt <= Date.now()) return reset('expired');
+    const delay = Number.isSafeInteger(terms.expiresAt) ? remaining(terms.expiresAt) : 0;
+    if (delay <= 0) return reset('expired');
     if (!parseFundingOrder(terms, config.mode)) return reset('unsupported');
     const current = pending = new AbortController();
-    timer = setTimeout(() => reset('expired'), Math.min(terms.expiresAt - Date.now(), 2147483647));
+    timer = setTimeout(() => reset('expired'), Math.min(delay, 2147483647));
     try {
       const snapshot = await read(current.signal);
       if (current !== pending) return;
       clearTimeout(timer);
+      if (remaining(terms.expiresAt) <= 0) return reset('expired');
       const result = config.inspect(terms, snapshot);
       show(result, result.validUntil);
     } catch {
