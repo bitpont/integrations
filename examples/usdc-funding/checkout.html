@@ -30,7 +30,22 @@
     #cancel {background:#eef4f1; color:#15443d}
     #amount {font-size:30px; font-weight:650; letter-spacing:-1px; color:#123634}
     [hidden] {display:none}
-    @media(max-width:720px) {.grid {grid-template-columns:1fr} section {padding:18px} main {padding:16px 0}}
+    @media(max-width:720px) {
+      main {padding:8px 0}
+      header {gap:4px 8px; padding-bottom:6px}
+      header strong {font-size:21px}
+      header span {font-size:13px; padding:4px 8px}
+      h1 {font-size:clamp(21px,5.8vw,27px); line-height:1.15; margin:12px 0 6px}
+      p {font-size:14px; line-height:1.45; margin:4px 0 9px}
+      .grid {grid-template-columns:1fr; margin:10px 0; gap:9px}
+      section {padding:12px}
+      h2 {font-size:17px; margin:0 0 6px}
+      button,select,.action {margin:3px 0 7px; padding:8px}
+      small {display:block; font-size:14px; line-height:1.4}
+      #check {margin-top:8px}
+      #amount {font-size:26px}
+      #explore {min-height:44px; align-content:center}
+    }
   </style>
 </head>
 <body>
@@ -44,6 +59,7 @@
       <label for="invoice">Invoice status</label>
       <select id="invoice">
         <option value="open">Open for payment</option>
+        <option value="discount">Discounted to 18 USDC</option>
         <option value="pending">Payment pending</option>
         <option value="settled">Already paid</option>
         <option value="unknown">Status unavailable</option>
@@ -87,8 +103,18 @@
   import { reviewGas } from './funding.mjs';
   const get = id => document.getElementById(id);
   const invoice = get('invoice');
-  const readInvoice = () => ({ id: 'demo-order', status: invoice.value });
-  let session = invoiceCheckout(readInvoice);
+  const due = () => invoice.value === 'discount' ? '18000000' : '25000000';
+  const status = () => invoice.value === 'discount' ? 'open' : invoice.value;
+  // The sample merchant fixes the deadline for each fresh review.
+  function readInvoice(expiresAt) {
+    return { id: 'demo-order', status: status(), terms: {
+      network: base.network, asset: base.asset, amount: due(), revision: invoice.value,
+      payTo: '0x1111111111111111111111111111111111111111', expiresAt
+    } };
+  }
+  let deadline;
+  const merchant = () => invoiceCheckout(() => readInvoice(deadline));
+  let session = merchant();
   const funds = get('funds');
   const gas = get('gas');
   const route = get('route');
@@ -128,7 +154,17 @@
   function key(option) {
     return [option.from.network, option.inputSymbol, option.to.network, option.to.asset].join('/');
   }
+  function visibleSource() {
+    if (invoice.value !== active.invoice || funds.value !== active.funds || gas.value !== active.gas) return;
+    return active.options.find(item => item.url === route.value);
+  }
+  function rememberVisible() {
+    if (!active) return;
+    const option = visibleSource();
+    preferred = option && key(option);
+  }
   function expire() {
+    rememberVisible();
     show('Check again', 'The sample review expired. Refresh both balances and the payment terms.');
   }
   function remaining() {
@@ -139,10 +175,9 @@
     return Math.min(active.expiresAt - now, lifetime - elapsed);
   }
   function selection() {
-    if (!active || hold(invoice.value)) return;
-    const option = active.options.find(item => item.url === route.value);
-    if (!option || remaining() <= 0 ||
-        funds.value !== active.funds || gas.value !== active.gas) {
+    if (!active || hold(status())) return;
+    const option = visibleSource();
+    if (!option || remaining() <= 0) {
       expire();
       return;
     }
@@ -152,7 +187,7 @@
     link.href = option.url;
     link.textContent = option.label + ' ↗';
   }
-  route.onchange = () => {
+  route.oninput = route.onchange = () => {
     const option = selection();
     if (!option) return;
     preferred = key(option);
@@ -160,8 +195,9 @@
   };
   function leave() {
     if (!active && session.state !== 'checking') return;
+    rememberVisible();
     session.cancel();
-    session = invoiceCheckout(readInvoice);
+    session = merchant();
     show('Check again', 'Refresh both balances and review new payment terms. Opening a route does not confirm delivery.');
   }
   window.addEventListener('pagehide', leave);
@@ -170,7 +206,7 @@
   const restored = navigation === 'back_forward' || navigation === 'reload';
   window.addEventListener('pageshow', event => {
     if (event.persisted) leave();
-    if ((restored || event.persisted) && !invoice.disabled) hold(invoice.value);
+    if ((restored || event.persisted) && !invoice.disabled) hold(status());
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
   link.onclick = link.onauxclick = link.oncontextmenu = event => {
@@ -188,26 +224,31 @@
     const current = active;
     setTimeout(() => { if (!event.defaultPrevented && active === current) leave(); }, 0);
   };
-  invoice.onchange = funds.onchange = gas.onchange = () => {
+  function invalidate() {
+    if (invoice.disabled) return;
     preferred = undefined;
     session.cancel();
-    session = invoiceCheckout(readInvoice);
-    if (!hold(invoice.value)) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
-  };
+    session = merchant();
+    if (!hold(status())) show('Check again', 'The sample changed. Refresh the invoice, balances and terms.');
+  }
+  for (const control of [invoice, funds, gas]) control.oninput = control.onchange = invalidate;
   async function check() {
+    rememberVisible();
     show('Checking', 'Reading sample data.');
     const current = session;
-    const sample = { funds: funds.value, gas: gas.value, started: Date.now(), tick: performance.now() };
-    const result = await current.check(balance, () => sampleRequest());
+    const sample = { invoice: invoice.value, funds: funds.value, gas: gas.value,
+      started: Date.now(), tick: performance.now() };
+    deadline = sample.started + lifetime;
+    const result = await current.check(balance, () => sampleRequest(due()));
     if (current !== session || result.state === 'superseded' || result.state === 'cancelled') return;
-    if (hold(result.state.startsWith('invoice-') ? result.state.slice(8) : invoice.value)) return;
+    if (hold(result.state.startsWith('invoice-') ? result.state.slice(8) : status())) return;
     if (!['covered', 'shortfall'].includes(result.state)) {
       show('Unable to verify', 'Check the network, token and balance. A missing balance cannot establish a shortfall.');
       return;
     }
-    if (sample.funds !== funds.value || sample.gas !== gas.value) return expire();
+    if (sample.invoice !== invoice.value || sample.funds !== funds.value || sample.gas !== gas.value) return expire();
     const reserve = {network: base.network, asset: '0x' + '0'.repeat(40),
-      accountId: 'demo', units: '100000000000000', expiresAt: sample.started + lifetime};
+      accountId: 'demo', units: '100000000000000', expiresAt: Math.min(result.expiresAt, sample.started + lifetime)};
     const gasReview = reviewGas(reserve, {...reserve, units: gas.value});
     if (gasReview.state === 'shortfall') {
       show('ETH needed on Base', 'Check an incoming bridge from a network where you have gas. Fees may exceed the gap. Recheck both balances after delivery.');
@@ -238,8 +279,12 @@
     get('options').hidden = false;
     get('explore').hidden = false;
   }
+  let checks = 0;
   get('check').onclick = async () => {
+    const current = session;
+    const run = ++checks;
     await check();
+    if (current !== session || run !== checks) return;
     if (!document.hidden && !invoice.disabled && window.matchMedia?.('(max-width: 720px)').matches) {
       get('review').scrollIntoView({ block: 'nearest' });
     }
