@@ -333,6 +333,71 @@ test('Dawn rechecks the visible cart and selected link before opening or draggin
   }
 });
 
+test('Dawn blocks copied markets in sticky summaries and keeps the original and ordinary links usable', async () => {
+  const { host, copies } = await pageCart();
+  const original = host.market;
+  const ordinary = original.cloneNode();
+  ordinary.removeAttribute('data-bitpont-dawn-market');
+  copies.push(ordinary);
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const copy = original.cloneNode();
+    copies.push(copy);
+    let blocked = false;
+    copy.fire(type, () => { blocked = true; });
+    assert.equal(blocked, true, type);
+    assert.equal(copy.href, undefined);
+    ordinary.fire(type, assert.fail);
+    original.fire(type, assert.fail);
+    assert.equal(host.market, original);
+    assert.equal(original.href, ordinary.href);
+  }
+});
+
+test('Dawn retires copies with the cart and leaves unrelated links alone', async () => {
+  for (const retire of [
+    ({ edit }) => edit(),
+    ({ saved }) => saved(),
+    ({ callbacks }) => callbacks.pagehide(),
+    ({ callbacks }) => callbacks['shopify:cart:error'](),
+    ({ callbacks }) => callbacks.submit({ target: { id: 'cart' }, preventDefault: assert.fail }),
+    ({ callbacks }) => callbacks.submit({ target: { id: 'cart-notification-form' }, preventDefault: assert.fail })
+  ]) {
+    const fixture = await pageCart();
+    const { host, copies, requests, tick } = fixture;
+    const original = host.market;
+    const ordinary = original.cloneNode();
+    ordinary.removeAttribute('data-bitpont-dawn-market');
+    const copy = original.cloneNode();
+    copies.push(ordinary, copy);
+    await retire(fixture);
+    assert.equal(original.href, undefined);
+    assert.equal(copy.href, undefined);
+    assert.ok(ordinary.href);
+    requests[0]?.finish();
+    await tick();
+  }
+});
+
+test('a cached Dawn copy inserted after a fresh check cannot reuse or clear the new market', async () => {
+  const { host, copies, edit, saved, requests, tick } = await pageCart();
+  const cached = host.market.cloneNode();
+  edit();
+  await saved();
+  requests[0].finish();
+  await tick();
+  assert.equal(host.market.href, cached.href);
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const copy = cached.cloneNode();
+    copies.push(copy);
+    let blocked = false;
+    copy.fire(type, () => { blocked = true; });
+    assert.ok(blocked, type);
+    assert.equal(copy.href, undefined);
+    host.market.fire(type, assert.fail);
+    assert.equal(host.market.href, cached.href);
+  }
+});
+
 test('a late section response cannot validate a silently replaced quantity', async () => {
   const { host, input, edit, saved, requests, tick } = await pageCart();
   edit();
