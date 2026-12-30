@@ -77,3 +77,58 @@ test('building a checkout cannot overwrite an existing download', t => {
   assert.match(result.stderr, /FileExistsError/);
   assert.equal(readFileSync(dest, 'utf8'), 'keep');
 });
+
+// Opt in with BITPONT_WALLET_BROWSER=1 from a development checkout with Playwright.
+if (process.env.BITPONT_WALLET_BROWSER === '1') {
+  test('the offline review shows the minimum through Cancel and returns focus for a retry', async t => {
+    const { chromium } = await import('playwright');
+    const { pathToFileURL } = await import('node:url');
+    const cwd = temp(t);
+    const zip = join(cwd, 'example.zip');
+    execFileSync('python3', [...python, build, zip], { cwd });
+    execFileSync('python3', [...python, '-m', 'zipfile', '-e', zip, cwd], { cwd });
+    const url = pathToFileURL(join(cwd, 'Bitpont-Wallet-Checkout', 'checkout.html')).href;
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+    t.after(() => browser.close());
+    for (const [width, height] of [[320, 568], [360, 780], [1280, 840]]) {
+      const touch = width < 700;
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch,
+        offline: true, serviceWorkers: 'block' });
+      page.setDefaultTimeout(5000);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(url);
+      const check = page.locator('#panel > button').first();
+      const sources = await page.locator('#source option').evaluateAll(nodes => nodes.map(n => n.value));
+      assert.equal(sources.filter(value => value !== 'skip').length, 7);
+      for (const scenario of ['short', 'wallet']) {
+        await page.selectOption('#sample', scenario);
+        for (const source of sources) {
+          if (source === 'skip') continue;
+          await page.selectOption('#source', source);
+          await page.evaluate(() => window.scrollTo(0, 0));
+          if (touch) await check.tap();
+          else await check.press('Enter');
+          await page.locator('#panel > div > a').waitFor();
+          for (const selector of ['#minimum', '#panel [role=status]', '#panel > button:first-of-type',
+            '#panel > div > a', '#panel > div > p', '#panel > button:last-child']) {
+            const box = await page.locator(selector).boundingBox();
+            assert.ok(box && box.y >= 0 && box.y + box.height <= height, [width, scenario, source, selector].join(' '));
+          }
+          if (touch) await page.locator('#panel > button:last-child').tap();
+          else {
+            for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+            assert.ok(await page.locator('#panel > button:last-child:focus').count());
+            await page.keyboard.press('Space');
+          }
+          assert.equal(await page.locator('#panel a').count(), 0);
+          assert.equal(await page.locator('#refresh:focus').count(), 1);
+          await page.keyboard.press('Enter');
+          await check.waitFor();
+        }
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  });
+}
