@@ -84,7 +84,7 @@ test('USDC buttons show the correct source assets for each destination, without 
     ['Bridge USDC on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/'],
     ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/']
   ]);
-  for (const network of ['solana','arbitrum','ethereum','base']) {
+  for (const network of ['solana','arbitrum','ethereum']) {
     const r = await ask('usdc ' + network);
     const buttons = r.options.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.length && r.options.link_preview_options.is_disabled);
@@ -104,6 +104,16 @@ test('USDC buttons show the correct source assets for each destination, without 
   assert.equal(group.options, undefined);
   assert.match(group.text,/private chat/);
   assert.equal(calls,0);
+});
+
+test('Base USDC keeps the original shortcuts and destination', async () => {
+  const ask = telegram(createBitpontBot({transport:noQuote}));
+  const menu = await ask('usdc base');
+  const buttons = menu.options.reply_markup.inline_keyboard.flat();
+  for (const route of routes.filter(r => r.to.network === 'base' && r.to.symbol === 'USDC')) {
+    assert.ok(menu.text.includes(route.to.address));
+    assert.ok(buttons.some(b => b.url.split('#')[0] === route.url));
+  }
 });
 
 test('Telegram group and malformed commands never resolve, forward or echo addresses', async () => {
