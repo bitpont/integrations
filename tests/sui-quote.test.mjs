@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {requestQuote} from '../core/quote.mjs';
-import {formatQuote} from '../core/display.mjs';
+import {readFileSync} from 'node:fs';
+import {describeQuote,formatQuote} from '../core/display.mjs';
 import {routes} from '../core/routes.mjs';
 
 const route=routes.find(r=>r.id==='swap-sui-sui-usdc');
@@ -30,4 +31,33 @@ test('Sui quote verifies exact Move identities, 40 bps fee and minimum before fo
     {feeAmount:'4000001'}, {netInput:'995999999'}, {feeRecipient:'0x1'},
     {minimum:'1000000'}, {slippageBps:100}, {expiresAt:Date.now()-1}
   ]) await assert.rejects(requestQuote(route.id,'1',50,undefined,async()=>response([synthetic(patch)])));
+});
+
+test('reject stale, submitted or mismatched Sui options even in an available response',async()=>{
+  for(const patch of [
+    {stale:true},{expired:true},{submitted:true},{partial:true},{status:'pending'},
+    {from:{...synthetic().from,decimals:6}}, {to:{...synthetic().to,decimals:9}},
+    {from:{...synthetic().from,symbol:'USDC'}}, {to:{...synthetic().to,symbol:'SUI'}}
+  ]) await assert.rejects(requestQuote(route.id,'1',50,undefined,async()=>response([
+    synthetic(),synthetic({venues:['BLUEFIN'],...patch})
+  ])),JSON.stringify(patch));
+});
+
+test('recorded Sui previews use destination units for outputs and source units for fees',async()=>{
+  const records=JSON.parse(readFileSync(new URL('./recorded.json',import.meta.url)));
+  for(const [id,output,minimum] of [
+    ['swap-sui-sui-usdc','544584','541861'], ['swap-sui-usdc-sui','1820457556','1811355268']
+  ]){
+    const market=routes.find(item=>item.id===id);
+    const {from,to}=market;
+    const amount=10n**BigInt(from.decimals),fee=amount*40n/10000n;
+    const asset=t=>({chainId:t.chain,address:t.address,symbol:t.symbol,decimals:t.decimals});
+    const record=records[id];
+    const sample=synthetic({from:asset(from),to:asset(to),amount:String(amount),output,minimum,
+      feeAmount:String(fee),netInput:String(amount-fee),venues:[record.view.rows[0].name]});
+    const quote=await requestQuote(id,record.quantity,50,undefined,async()=>response([sample]));
+    const view=describeQuote(market,quote);
+    assert.deepEqual(view.rows,record.view.rows);
+    assert.equal(view.quantity,record.view.quantity);
+  }
 });
