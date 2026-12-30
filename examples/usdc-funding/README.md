@@ -68,7 +68,12 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
 3. Select a missing balance or another network and recheck. Both cases hide all funding links.
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
-6. The links expire after one minute. Cancel to discard the result. Reload to start again.
+6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
+7. The links expire after one minute. Cancel to discard the result. Reload to start again.
+
+Keep a source preference only for the same open invoice and payer. The [example](checkout.html) remembers the source network, input asset and target asset on this page. It looks up the choice in the fresh list after each check. It never uses a previous URL to restore a link. Changing the sample invoice, balance or gas setting clears the preference. A gas bridge delivers ETH and cannot cover a USDC shortfall.
+
+When a customer leaves checkout, hide the links and cancel pending reads. On return, let them request another check. Confirm actual destination credit before resuming the separate payment. Run `node --test tests/checkout-routes.test.mjs` to exercise the page with synthetic controls.
 
 The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. These fields belong to the host application. Keep them out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
 
