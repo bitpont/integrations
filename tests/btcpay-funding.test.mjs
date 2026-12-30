@@ -46,3 +46,58 @@ test('rejects stale, mismatched and unready balances', () => {
   const stale = reviewBtcpayFunding(invoice, { destination: { ...destinationBalance, expiresAt: now }, source: arbitrumSource }, 'arbitrum-usdc', now);
   assert.equal(stale.state, 'balance-unknown');
 });
+
+test('a verified zero Base balance shows the full shortfall for each supported source', () => {
+  const destination = { ...destinationBalance, units: '0' };
+  assert.equal(sources.length, 6);
+  for (const { id, network, asset, url } of sources) {
+    const source = { ...arbitrumSource, network, asset, units: '50000000' };
+    const result = reviewBtcpayFunding(invoice, { destination, source }, id, now);
+    assert.equal(result.state, 'shortfall');
+    assert.equal(result.missingUnits, '25000000');
+    assert.equal(result.url, url);
+    assert.equal(JSON.stringify(result).split('https://').length, 2);
+    for (const change of [{ units: '0' }, { accountId: 'other' }, { expiresAt: now }, { gasReady: false }]) {
+      const bad = reviewBtcpayFunding(invoice, { destination, source: { ...source, ...change } }, id, now);
+      assert.equal(bad.state, 'check-source');
+      assert.equal(JSON.stringify(bad).includes('https://'), false);
+    }
+  }
+});
+
+test('the picker carries only choices and never outlives the checked balance', () => {
+  const snapshot = { destination: destinationBalance };
+  const pending = reviewBtcpayFunding(invoice, snapshot, undefined, now);
+  assert.deepEqual(pending.options, sources.map(({ id, label }) => ({ id, label })));
+  assert.equal(pending.validUntil, destinationBalance.expiresAt);
+  const retry = reviewBtcpayFunding(invoice, snapshot, 'arbitrum-usdc', now);
+  assert.equal(retry.state, 'check-source');
+  assert.equal(retry.validUntil, destinationBalance.expiresAt);
+  const source = { ...arbitrumSource, expiresAt: now + 1 };
+  const ready = reviewBtcpayFunding(invoice, { ...snapshot, source }, 'arbitrum-usdc', now);
+  assert.equal(ready.validUntil, now + 1);
+  assert.equal(reviewBtcpayFunding(invoice, { ...snapshot, source }, 'arbitrum-usdc', now + 1).url, undefined);
+  const early = { ...invoice, expiresAt: now + 2 };
+  assert.equal(reviewBtcpayFunding(early, snapshot, '', now).validUntil, early.expiresAt);
+  assert.equal(reviewBtcpayFunding(invoice, snapshot, '', pending.validUntil).state, 'balance-unknown');
+});
+
+test('invalid amounts and clocks cannot be interpreted as a funded or empty wallet', () => {
+  const snapshot = { destination: destinationBalance, source: arbitrumSource };
+  for (const units of [null, undefined, 0, '00', ' 0', '-1', '0.0', '1e6', '1'.repeat(79), String(1n << 256n)]) {
+    const destination = { ...destinationBalance, units };
+    assert.deepEqual(reviewBtcpayFunding(invoice, { ...snapshot, destination }, '', now), { state: 'balance-unknown' });
+    const source = { ...arbitrumSource, units };
+    assert.equal(reviewBtcpayFunding(invoice, { ...snapshot, source }, 'arbitrum-usdc', now).url, undefined);
+  }
+  for (const clock of [null, NaN, -1, 0.5, '0', Infinity]) {
+    assert.equal(projectBtcpayUsdcInvoice(invoice, clock), undefined);
+  }
+  for (const amount of ['0', '0.0000001', '9'.repeat(73)]) {
+    assert.equal(projectBtcpayUsdcInvoice({ ...invoice, amount }, now), undefined);
+  }
+  assert.equal(projectBtcpayUsdcInvoice({ ...invoice, amount: '0.000001' }, now).amount, 1n);
+  const solana = sources.find(s => s.network === 'solana');
+  const source = { ...arbitrumSource, network: 'solana', asset: solana.asset, units: String(1n << 64n) };
+  assert.equal(reviewBtcpayFunding(invoice, { ...snapshot, source }, solana.id, now).url, undefined);
+});
