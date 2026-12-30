@@ -119,7 +119,7 @@ export function reviewGas(reserve, balance) {
   }
   // A local swap could itself need the gas the payer is missing.
   const to = gasAsset(market);
-  const options = markets.filter(m => m !== market).map(m => {
+  const options = markets.filter(m => m !== market && !m.network.startsWith('aptos')).map(m => {
     const from = gasAsset(m);
     const path = [from.name, from.symbol, to.name, to.symbol].join('/').toLowerCase();
     return {
