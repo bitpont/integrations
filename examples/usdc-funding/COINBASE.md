@@ -2,7 +2,7 @@
 
 Offer this on the merchant's own page **before** redirecting to Coinbase, only when the payer chooses to use their own Base USDC wallet. Other payment methods may be available. Keep the usual checkout available if the payer skips the review or any check fails.
 
-This independent example uses an existing [Coinbase Business Get Checkout](https://docs.cdp.coinbase.com/api-reference/business-api/rest-api/checkouts/get-checkout) read. It does not directly call Coinbase, create a checkout, use the x402 authorization URL or initiate payment. For a WordPress store using the classic gateway, see the [WooCommerce example](../wordpress/coinbase/README.md).
+This independent example uses an existing [Coinbase Business Get Checkout](https://docs.cdp.coinbase.com/api-reference/business-api/rest-api/checkouts/get-checkout) read. It does not directly call Coinbase, create a checkout, use the x402 authorization URL or initiate payment. For a WordPress store using the classic gateway, see the [WooCommerce example](https://github.com/bitpont/integrations/blob/main/examples/wordpress/coinbase/README.md).
 
 ## On the merchant server
 
@@ -69,12 +69,12 @@ const initial = await readOrder();
 const review = mountCoinbaseReview(container, initial, readOrder, readBalances);
 ```
 
-If this panel also uses copies of local terms, pass `{ isCurrent }` as a fifth argument to check the host's current selection as above. Implement both callbacks with the supplied abort signal. For `readBalances`, use the existing [account-bound USDC and gas snapshot](README.md#verify-one-source-for-a-usdc-shortfall) for the payer's chosen input. Keep wallet reads in the client.
+If this panel also uses copies of local terms, pass `{ isCurrent }` as a fifth argument to check the host's current selection as above. Implement both callbacks with the supplied abort signal. For `readBalances`, use the [account-bound USDC and gas snapshot in the checkout tests](../../tests/coinbase-checkout.test.mjs) for the payer's chosen input. Keep wallet reads in the client.
 
 ## Refresh and test
 
 Choose one panel. Both recheck the order before and after the wallet read. Destroy the panel with `review?.destroy()` before replacing the source, order or wallet, on a status change, when starting payment and on unmount. Cancel outstanding reads on navigation and discard any initial result if the selected account or order changed while waiting. Mount again only from a new authorized read.
 
-Run `node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs` from the repository root. One synthetic case needs 25.01 USDC and has 18.01 USDC. For a 7 USDC gap, the payer can review a [Base ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a USDC bridge from [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), [Arbitrum One](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [OP Mainnet](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket), [Avalanche C-Chain](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken) or [Polygon PoS](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken). The link carries no checkout or wallet details. Check the receiving wallet, minimum output, gas, timing and [fees](https://www.bitpont.com/fees/). Bitpont may earn fees on eligible routes.
+Run `node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs` from the repository root. One synthetic case needs 25.01 USDC and has 18.01 USDC. For a 7 USDC gap, the payer can review a [Base ETH swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a USDC bridge from [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), [Arbitrum One](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [OP Mainnet](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket), [Avalanche C-Chain](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken), [Polygon PoS](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) or [Binance-Peg USDC from BNB Smart Chain](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken). The link carries no checkout or wallet details. Check the receiving wallet, minimum output, gas, timing and [fees](https://www.bitpont.com/fees/). Bitpont may earn fees on eligible routes.
 
 After returning, confirm the wallet credit and refresh the checkout. Funding and payment require separate approvals. Leave fulfillment to the merchant's normal Coinbase settlement verification. A redirect, a funded wallet or a `PROCESSING` status cannot establish payment.
