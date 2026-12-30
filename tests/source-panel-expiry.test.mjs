@@ -11,11 +11,11 @@ const start = 1700000000000;
 const row = (market, asset, units) => ({ accountId, network: market.network, asset, units });
 
 // Control both clocks independently and hold the browser's timer queue.
-function panel(t, gas = false, isCurrent) {
+function panel(t, gas = false, isCurrent, read) {
   const clock = { wall: 0, elapsed: 0 };
   t.mock.method(Date, 'now', () => start + clock.wall);
   t.mock.method(performance, 'now', () => clock.elapsed);
-  t.mock.method(globalThis, 'setTimeout', (callback, delay) => { clock.delay = delay; });
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => { clock.delay = delay; clock.fire = callback; });
   const doc = new EventTarget();
   doc.defaultView = new EventTarget();
   doc.createElement = () => Object.assign(new EventTarget(), {
@@ -36,7 +36,7 @@ function panel(t, gas = false, isCurrent) {
         expiresAt: start + 5000 } }
   };
   const mount = gas ? mountGasReview : mountUsdcReview;
-  const view = mount(root, order, () => snapshot, { mobileWallet: 'trust', isCurrent });
+  const view = mount(root, order, read ?? (() => snapshot), { mobileWallet: 'trust', isCurrent });
   t.after(() => view.destroy());
   const [status, button, output] = root.children;
   function check() {
@@ -273,3 +273,68 @@ for (const gas of [false, true]) {
     });
   }
 }
+
+test('a stalled USDC read clears at 15 seconds and retries only on request', async t => {
+  const calls = [];
+  const { clock, check, status, output, snapshot } = panel(t, false, undefined,
+    signal => new Promise(resolve => calls.push({ signal, resolve })));
+  await check();
+  assert.equal(clock.delay, 15000);
+  assert.match(status.textContent, /Checking/);
+  const timeout = clock.fire;
+  clock.wall = clock.elapsed = 15000;
+  timeout();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.match(status.textContent, /timed out/);
+  assert.equal(output.children.length, 0);
+  await check();
+  timeout();
+  assert.equal(calls[1].signal.aborted, false);
+  snapshot.validUntil = snapshot.source.gas.expiresAt = start + 25000;
+  calls[1].resolve(snapshot);
+  await setImmediate();
+  const link = output.children[0];
+  assert.ok(link.href);
+  calls[0].resolve({ ...snapshot, usdc: { ...snapshot.usdc, units: '25000000' } });
+  await setImmediate();
+  assert.equal(output.children[0], link);
+});
+
+test('a delayed USDC timeout cannot admit late balances or extend checkout', async t => {
+  const { clock, check, status, output, snapshot } = panel(t);
+  snapshot.validUntil = snapshot.source.gas.expiresAt = start + 60000;
+  const pending = check();
+  clock.wall = clock.elapsed = 15000;
+  await pending;
+  assert.match(status.textContent, /timed out/);
+  assert.equal(output.children.length, 0);
+  clock.wall = clock.elapsed = 29000;
+  const again = check();
+  assert.equal(clock.delay, 1000);
+  clock.wall = clock.elapsed = 30000;
+  clock.fire();
+  await again;
+  assert.match(status.textContent, /expired/);
+  assert.equal(output.children.length, 0);
+});
+
+test('a suspended tab cannot use a late USDC read when only the wall clock advanced', async t => {
+  const { clock, check, status, output, snapshot } = panel(t);
+  snapshot.validUntil = snapshot.source.gas.expiresAt = start + 60000;
+  const pending = check();
+  clock.wall = 16000;
+  await pending;
+  assert.match(status.textContent, /timed out/);
+  assert.equal(output.children.length, 0);
+});
+
+test('the USDC retry window does not shorten a gas check', async t => {
+  const { clock, check, snapshot, output } = panel(t, true);
+  snapshot.validUntil = snapshot.source.gas.expiresAt = start + 25000;
+  const pending = check();
+  assert.equal(clock.delay, 30000);
+  clock.wall = clock.elapsed = 16000;
+  await pending;
+  assert.match(output.children[0].href, /\/eth\/#bridgeTicket$/);
+});
