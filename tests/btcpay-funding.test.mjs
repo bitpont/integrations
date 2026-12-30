@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { destination, sources, projectBtcpayUsdcInvoice, reviewBtcpayFunding } from '../examples/btcpay/funding.mjs';
+import { destination, sources, projectBtcpayUsdcInvoice, reviewBtcpayFunding, reviewBtcpayCheckout } from '../examples/btcpay/funding.mjs';
 
 const now = 1798624800000;
 const invoice = Object.freeze({ status: 'open', currency: 'USDC', network: 'base',
@@ -163,4 +163,65 @@ test('Binance-Peg USDC funds a Base shortfall only with verified BNB Smart Chain
   }
   assert.equal(review({}, invoice, { ...destinationBalance, units: '25000000' }).state, 'covered');
   assert.equal(review({}, { ...invoice, status: 'paid' }).state, 'unsupported');
+});
+
+const sourceTerms = [
+  ['base-eth', 8453, 18], ['ethereum-usdc', 1, 6], ['arbitrum-usdc', 42161, 6],
+  ['optimism-usdc', 10, 6], ['polygon-usdc', 137, 6], ['solana-usdc', undefined, 6],
+  ['avalanche-usdc', 43114, 6], ['bnb-usdc', 56, 18]
+];
+
+for (const [id, chainId, decimals] of sourceTerms) {
+  test(id + ' rejects conflicting network and precision without losing the verified Base gap', () => {
+    const market = sources.find(item => item.id === id);
+    const balance = { ...arbitrumSource, network: market.network, asset: market.asset,
+      units: decimals === 6 ? '10000000' : '10000000000000000' };
+    const review = fields => reviewBtcpayFunding(invoice,
+      { destination: destinationBalance, source: { ...balance, ...fields } }, id, now);
+    const terms = chainId === undefined ? { decimals } : { chainId, decimals };
+    assert.equal(review(terms).url, market.url);
+    for (const fields of [{}, { chainId }, { decimals }]) {
+      // Only BNB requires both fields. The original snapshots remain usable elsewhere.
+      assert.equal(review(fields).url, id === 'bnb-usdc' ? undefined : market.url);
+    }
+    for (const change of [
+      { chainId: chainId === 1 ? 8453 : 1 }, { chainId: String(chainId) }, { chainId: null },
+      { decimals: decimals === 6 ? 18 : 6 }, { decimals: String(decimals) }, { decimals: null }
+    ]) {
+      const blocked = review({ ...terms, ...change });
+      assert.equal(blocked.state, 'check-source', JSON.stringify(change));
+      assert.equal(blocked.missingUnits, '7000000');
+      assert.doesNotMatch(JSON.stringify(blocked), /https?:/);
+    }
+  });
+}
+
+test('the published source list distinguishes native amounts, bridged precision and Solana mints', () => {
+  assert.deepEqual(sources.map(({ id, chainId, decimals }) => [id, chainId, decimals]), sourceTerms);
+});
+
+test('each checkout recheck uses current reads and drops the market when source terms change', () => {
+  const expiresAt = Date.now() + 30000;
+  const order = { ...invoice, expiresAt };
+  const base = { ...destinationBalance, expiresAt };
+  const source = { ...arbitrumSource, chainId: 42161, decimals: 6, expiresAt };
+  const read = (balances, current = order) =>
+    reviewBtcpayCheckout(current, balances, 'arbitrum-usdc').result;
+  const ready = () => read({ destination: base, source });
+  for (const [snapshot, state] of [
+    [undefined, 'balance-unknown'], [{ source }, 'balance-unknown'],
+    [{ destination: base }, 'check-source'],
+    [{ destination: base, source: { ...source, chainId: 1 } }, 'check-source'],
+    [{ destination: base, source: { ...source, decimals: 18 } }, 'check-source'],
+    [{ destination: base, source: { ...source, expiresAt: 0 } }, 'check-source'],
+    [{ destination: { ...base, units: '25000000' }, source }, 'covered']
+  ]) {
+    const first = read(snapshot);
+    assert.equal(first.state, state);
+    assert.equal(first.url, undefined);
+    assert.equal(ready().url, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+    assert.deepEqual(read(snapshot), first);
+  }
+  assert.equal(ready().missingUnits, '7000000');
+  assert.deepEqual(read({ destination: base, source }, { ...order, status: 'paid' }), { state: 'unsupported' });
 });
