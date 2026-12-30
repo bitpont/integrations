@@ -1,6 +1,6 @@
 // Read-only glue for thirdweb/wallets getWalletBalance and mountUsdcReview.
 // The host supplies its configured client, trusted chains and verified payer.
-import { markets, parseFundingOrder } from './funding.mjs';
+import { binancePeg, markets, parseFundingOrder } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const native = '0x' + '0'.repeat(40);
@@ -18,9 +18,10 @@ function prepare(options) {
     isCurrent: hostCurrent } = options;
   const terms = parseFundingOrder(order, 'usdc');
   const { chain, token, amount, gasReserve, expiresAt } = source ?? {};
-  const from = markets.find(m => m.network === 'eip155:' + chain?.id);
   const targetId = destination?.id;
   const sourceId = chain?.id;
+  const pegged = sourceId === 56;
+  const from = pegged ? binancePeg : markets.find(m => m.network === 'eip155:' + sourceId);
   if (!terms || !from || !Number.isSafeInteger(targetId) || !Number.isSafeInteger(sourceId) ||
       terms.to.network !== 'eip155:' + targetId || !Number.isSafeInteger(expiresAt) ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
@@ -29,6 +30,9 @@ function prepare(options) {
 
   // The invoice selects the payment network even when the wallet is on the source.
   const { asset, decimals, network, accountId: sourceAccount } = source;
+  // The payer can hold the pegged input on BNB Smart Chain, never as the payment asset.
+  if (pegged && (targetId !== 8453 || token !== 'USDC' || asset === undefined || decimals !== 18)) return;
+  if (order.decimals !== undefined && order.decimals !== 6) return;
   if (order.status !== undefined && order.status !== 'open') return;
   if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
   if (source.reviewId !== undefined && source.reviewId !== order.reviewId) return;
@@ -39,7 +43,8 @@ function prepare(options) {
   const expected = token === 'USDC' ? from.asset : native;
   if (network !== undefined && network !== from.network) return;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
-  if (decimals !== undefined && decimals !== (token === 'USDC' ? 6 : 18)) return;
+  const inputDecimals = token === 'native' || pegged ? 18 : 6;
+  if (decimals !== undefined && decimals !== inputDecimals) return;
   const connectedId = wallet?.getChain?.()?.id;
   if (connectedId !== targetId && (allowSourceChain !== true || connectedId !== sourceId ||
       token !== 'USDC' || asset === undefined || decimals === undefined)) return;
@@ -49,7 +54,7 @@ function prepare(options) {
   const sameOptions = unchanged(options, ['wallet', 'payer', 'order', 'source', 'destination', 'client',
     'getWalletBalance', 'allowSourceChain', 'mobileWallet', 'isCurrent']);
   const shared = ['accountId', 'payer', 'reviewId', 'network', 'asset', 'amount', 'expiresAt'];
-  const sameOrder = unchanged(order, [...shared, 'recipient', 'status']);
+  const sameOrder = unchanged(order, [...shared, 'recipient', 'status', 'decimals']);
   const sameSource = unchanged(source, [...shared, 'chain', 'token', 'gasReserve', 'decimals']);
   function current() {
     try {
@@ -75,7 +80,10 @@ function prepare(options) {
       if (asset !== native) request.tokenAddress = asset;
       const result = await getWalletBalance(request);
       check();
-      if (result.chainId !== network.id || result.decimals !== (asset === native ? 18 : 6) ||
+      const sourceBnb = market === binancePeg;
+      const expectedDecimals = asset === native || sourceBnb ? 18 : 6;
+      if (result.chainId !== network.id || result.decimals !== expectedDecimals ||
+          (sourceBnb && result.symbol !== undefined && result.symbol !== (asset === native ? 'BNB' : 'USDC')) ||
           result.tokenAddress?.toLowerCase() !== (asset === native ? sdkNative : asset) ||
           typeof result.value !== 'bigint' || result.value < 0n || result.value >= (1n << 256n)) {
         throw new Error('Unexpected wallet balance');
@@ -91,7 +99,13 @@ function prepare(options) {
       network: from.network, amount, asset: expected,
       gas: { ...gas, requiredUnits: gasReserve }
     };
-    if (token === 'USDC') input.usdc = await balance(chain, from, from.asset);
+    if (token === 'USDC') {
+      input.usdc = await balance(chain, from, from.asset);
+      if (pegged) {
+        input.decimals = decimals;
+        input.usdc.decimals = decimals;
+      }
+    }
     check();
     return { validUntil, usdc, source: input };
   }
@@ -114,7 +128,7 @@ export function mountThirdwebFunding(root, options) {
 
   // Older panels do not call isCurrent on activation. Guard direct and
   // wallet links before the event reaches the link, without another RPC.
-  const actions = ['click', 'auxclick', 'contextmenu'];
+  const actions = ['click', 'auxclick', 'contextmenu', 'dragstart'];
   const capture = { capture: true };
   let validUntil = 0;
   async function read(signal) {
