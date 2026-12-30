@@ -69,6 +69,9 @@
         <option value="18000000">18 USDC on Base</option>
         <option value="25000000">25 USDC on Base</option>
         <option value="31000000">31 USDC on Base</option>
+        <option value="brief">18 USDC valid for 3 seconds</option>
+        <option value="expired">18 USDC expired</option>
+        <option value="expired-full">25 USDC expired</option>
         <option value="unknown">Balance unavailable</option>
         <option value="other">25 USDC on another network</option>
       </select>
@@ -173,6 +176,10 @@
   function balance() {
     if (funds.value === 'unknown') return undefined;
     if (funds.value === 'other') return { network: 'eip155:1', asset: base.asset, units: '25000000' };
+    if (funds.value === 'brief') return { ...base, units: '18000000', expiresAt: deadline - lifetime + 3000 };
+    if (funds.value === 'expired' || funds.value === 'expired-full') {
+      return { ...base, units: funds.value === 'expired' ? '18000000' : '25000000', expiresAt: Date.now() };
+    }
     return { ...base, units: funds.value };
   }
   // The same source can fund either USDC or gas. Remember the input and
@@ -219,7 +226,7 @@
     const now = Date.now();
     const elapsed = performance.now() - active.tick;
     if (now < active.started || elapsed < 0) return 0;
-    return Math.min(active.expiresAt - now, lifetime - elapsed);
+    return Math.min(active.expiresAt - now, active.expiresAt - active.started - elapsed);
   }
   function selection() {
     if (!active || hold(status())) return;
@@ -242,7 +249,7 @@
     display(option);
   };
   function leave() {
-    if (!active && session.state !== 'checking') return;
+    if (!active && session.state !== 'checking' && session.state !== 'covered') return;
     rememberVisible();
     session.cancel();
     session = merchant();
@@ -330,6 +337,8 @@
       return;
     } else if (result.state === 'covered') {
       show('Balance sufficient', 'No funding needed. A real checkout still requires a separate review of the merchant, gas and payment terms. No payment was made.');
+      const budget = reserve.expiresAt - sample.started;
+      timer = setTimeout(expire, Math.min(reserve.expiresAt - Date.now(), budget - (performance.now() - sample.tick)));
       return;
     } else {
       const decimal = result.missingUnits.padStart(7, '0');
