@@ -4,7 +4,10 @@ import { markets, parseFundingOrder } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
-const ethereum = markets.find(m => m.network === 'eip155:1');
+// Limit the picker to reviewed networks with ETH gas and the same payer as Base.
+const sourceChains = new Map([
+  ['base-eth', 8453], ['ethereum-usdc', 1], ['arbitrum-usdc', 42161], ['optimism-usdc', 10]
+]);
 const native = '0x' + '0'.repeat(40);
 const events = ['accountsChanged', 'chainChanged', 'disconnect'];
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < 2n ** 256n;
@@ -26,10 +29,22 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { kind, amount, reserveWei, expiresAt } = source ?? {};
-  const bridge = kind === 'ethereum-usdc';
+  const chain = sourceChains.get(kind);
+  if (chain === undefined) return;
+  const from = markets.find(m => m.network === 'eip155:' + chain);
+  if (!from) return;
+  const bridge = from !== base;
+  // Resolve the native USDC contract from the selected chain. Never use a
+  // token address supplied by the host as an RPC target.
+  if (bridge) {
+    const { network, decimals, asset } = source;
+    if (network !== undefined && network !== from.network) return;
+    if (decimals !== undefined && decimals !== 6) return;
+    if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== from.asset)) return;
+  }
   const wallet = selected?.provider;
   const destination = bridge ? baseRpc : wallet;
-  if (terms?.to !== base || (kind !== 'base-eth' && !bridge) ||
+  if (terms?.to !== base ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
       !positive(amount) || !positive(reserveWei) || !Number.isSafeInteger(expiresAt) ||
       typeof store?.getProviders !== 'function' || typeof store.subscribe !== 'function' ||
@@ -41,7 +56,6 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   if (deadline <= Date.now()) return;
   request.expiresAt = deadline;
   const owner = payer.toLowerCase();
-  const from = bridge ? ethereum : base;
   const { accountId } = terms;
 
   async function read(signal) {
@@ -59,7 +73,7 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     async function verify() {
       const accounts = await rpc(wallet, 'eth_accounts');
       if (!Array.isArray(accounts) || typeof accounts[0] !== 'string' || accounts[0].toLowerCase() !== owner ||
-          await rpc(wallet, 'eth_chainId') !== (bridge ? '0x1' : '0x2105') ||
+          quantity(await rpc(wallet, 'eth_chainId')) !== BigInt(chain) ||
           (bridge && await rpc(destination, 'eth_chainId') !== '0x2105')) {
         throw new Error('Check the payer and networks');
       }
