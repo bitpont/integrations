@@ -34,14 +34,13 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   const from = markets.find(m => m.network === 'eip155:' + chain);
   if (!from) return;
   const bridge = from !== base;
-  // Resolve the native USDC contract from the selected chain. Never use a
-  // token address supplied by the host as an RPC target.
-  if (bridge) {
-    const { network, decimals, asset } = source;
-    if (network !== undefined && network !== from.network) return;
-    if (decimals !== undefined && decimals !== 6) return;
-    if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== from.asset)) return;
-  }
+  // A previous USDC estimate can survive a switch to an ETH swap.
+  // Validate supplied metadata before subscribing or reading either provider.
+  const { network, decimals, asset } = source;
+  const expectedAsset = bridge ? from.asset : native;
+  if (network !== undefined && network !== from.network) return;
+  if (decimals !== undefined && decimals !== (bridge ? 6 : 18)) return;
+  if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expectedAsset)) return;
   const wallet = selected?.provider;
   const destination = bridge ? baseRpc : wallet;
   if (terms?.to !== base ||
@@ -102,7 +101,7 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
       const tag = bridge ? await block(wallet) : height;
       const wei = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
       snapshot.source = {
-        network: from.network, asset: bridge ? from.asset : native, amount,
+        network: from.network, asset: expectedAsset, amount,
         gas: { accountId, network: from.network, asset: native, units: String(wei), requiredUnits: reserveWei }
       };
       if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
