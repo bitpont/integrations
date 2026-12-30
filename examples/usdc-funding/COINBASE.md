@@ -57,6 +57,8 @@ Use a stable local `checkout` object that always points to the host's current in
 
 Here `readOrder(signal)` fetches only the current projection from the merchant. Provide the original picker entry and a fresh source estimate with a gas reserve. For a bridge, use the [matching source kind](MIPD.md#bridge-native-usdc-to-base) and a trusted, read-only Base provider. Include any additional bridge charge in the source reserve. Use ETH on Ethereum, Arbitrum One and OP Mainnet. On Avalanche C-Chain and Polygon PoS, [pass the payer's AVAX or POL estimate](MIPD.md#avalanche-c-chain-and-polygon-pos) together with the exact native USDC contract. Never reuse an ETH estimate. Explain which wallet and RPC services will receive the address before the shopper selects **Check funding balances**.
 
+For a payer already on BNB Smart Chain, use the [Binance-Peg USDC example](MIPD.md#bridge-binance-peg-usdc-from-bnb-smart-chain) with a fresh BNB reserve. Keep the invoice and every refresh in six-decimal native Base USDC. The 18-decimal token is only a funding source. Recheck the active checkout and the new Base balance before redirecting. A bridge does not settle the invoice.
+
 ## With a custom balance reader
 
 ```js
