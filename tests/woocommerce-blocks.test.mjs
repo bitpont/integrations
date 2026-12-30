@@ -20,7 +20,8 @@ function mount() {
   };
   const checkoutStore = { isIdle: () => true, isCalculating: () => false, hasError: () => false };
   const cartStore = {
-    getCartData: () => ({ needsPayment: true, email: 'private@example.org' }),
+    getCartData: () => ({ needsPayment: true, paymentMethods: [id, 'cod'], errors: [], email: 'private@example.org' }),
+    hasFinishedResolution: () => true, hasResolutionFailed: () => false, getCartErrors: () => [],
     getCartTotals: () => ({ currency_code: 'USD', total_price: '1542' }),
     isCartDataStale: () => false, isCustomerDataUpdating: () => false,
     isShippingRatesStale: () => false, isShippingRateBeingSelected: () => false,
@@ -78,7 +79,7 @@ test('removes help on method, checkout and cart changes and restores it when eli
     [p, 'getAvailablePaymentMethods', { [id]: { name: 'other' } }], [p, 'isPaymentIdle', false],
     [c, 'isIdle', false], [c, 'isCalculating', true], [c, 'hasError', true],
     [cart, 'isCartDataStale', true], [cart, 'isCustomerDataUpdating', true],
-    [cart, 'getCartData', { needsPayment: false }],
+    [cart, 'getCartData', { ...cart.getCartData(), needsPayment: false }],
     [cart, 'getCartTotals', { currency_code: 'EUR', total_price: '1542' }],
     ...['0', '-1', '00', '1.2', 42, null].map(total_price =>
       [cart, 'getCartTotals', { currency_code: 'USD', total_price }]),
@@ -111,7 +112,8 @@ test('waits for shipping, items and coupons even when checkout reports idle', ()
   assert.equal(render(checkout), null);
   cart.isApplyingCoupon = () => false;
   assert.equal(render(checkout), null);
-  cart.getCartData = () => ({ needsPayment: false });
+  const snapshot = cart.getCartData();
+  cart.getCartData = () => ({ ...snapshot, needsPayment: false });
   cart.isShippingRatesStale = () => false;
   assert.equal(render(checkout), null);
 });
