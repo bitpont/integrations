@@ -86,6 +86,7 @@ function catalogue(kind) {
   const lines = [
     'Bitpont markets',
     'Get USDC: /bitpont usdc solana (or base, arbitrum, ethereum)',
+    'One Base route: /bitpont usdc base polygon',
     '/bitpont MARKET AMOUNT [BPS]',
     'Use a Widget Studio ID or one of the shortcuts below.',
     '/bitpont find swap base USDC',
@@ -101,13 +102,61 @@ function catalogue(kind) {
   return { text: lines.join('\n') };
 }
 
+// The private menu can offer link-only markets without changing Discord's
+// 25 shortcuts or enabling new quote requests. Only constants enter URLs.
+const extraBaseBridges = [
+  ['Avalanche', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+  ['Polygon', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+  ['Optimism', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+];
+
+function baseUsdcMenu(options, source) {
+  const choices = [
+    { key:'eth', text:'Swap ETH on Base', asset:'Native ETH',
+      url:'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' },
+    ...options.map(({kind, from, url}) => ({
+      key:from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
+      text:(kind === 'swap' ? 'Swap ' + from.symbol + ' on ' : 'Bridge ' + from.symbol + ' from ') + from.name,
+      asset:from.address,
+      url:url + (kind === 'swap' ? '#swap-workspace' : '#bridgeTicket')
+    })),
+    ...extraBaseBridges.map(([name, asset]) => ({
+      key:name.toLowerCase(), text:'Bridge USDC from ' + name, asset,
+      url:'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/base/usdc/#bridgeTicket'
+    }))
+  ];
+  const selected = source === undefined ? choices : choices.filter(c => c.key === source.toLowerCase());
+  if (!selected.length || (source !== undefined && selected.length !== 1)) {
+    return { text:'Choose a source with /bitpont usdc base. ' + PRIVACY };
+  }
+  const intro = source === undefined
+    ? 'Choose what you have. For one route, try /bitpont usdc base polygon.'
+    : selected[0].text + '\n' + selected[0].asset;
+  let caution = 'Use native USDC for USDC bridges. USDC.e is unsupported. ';
+  if (source !== undefined) {
+    const key = selected[0].key;
+    if (key === 'polygon') caution = 'Use native USDC. Check POL for gas and any extra source charge. ';
+    if (key === 'eth' || key === 'weth') caution = 'Keep enough native ETH on Base for gas. ';
+    if (key === 'wbnb') caution = 'Check that you hold wrapped BNB and have BNB for gas. ';
+  }
+  return {
+    text:'Receive USDC on Base\n' + options[0].to.address + '\n\n' + intro +
+      '\n' + caution +
+      'Check the recipient, gas, fees and fresh minimum received. Bitpont may earn a fee. ' +
+      'Confirm USDC arrived on Base before paying separately.\n' + PRIVACY,
+    keyboard:selected.map(({text, url}) => [{text, url}])
+  };
+}
+
 // Show only reviewed shortcuts. Building the menu never contacts a quote or wallet service.
 function usdcMenu(args) {
-  const destination = args.length === 2 ? args[1].toLowerCase() : '';
+  const destination = args[1]?.toLowerCase();
   const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
-  if (!options.length || options.some(r => r.to !== options[0].to)) {
+  const validLength = args.length === 2 || (destination === 'base' && args.length === 3);
+  if (!validLength || !options.length || options.some(r => r.to !== options[0].to)) {
     return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by solana, base, arbitrum or ethereum. ' + PRIVACY };
   }
+  if (destination === 'base') return baseUsdcMenu(options, args[2]);
   const target = options[0].to;
   return {
     text: 'Receive USDC on ' + target.name + '\n' + target.address +
@@ -223,7 +272,7 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
     let response;
     if (!args.length || (args.length === 1 && ['swap','bridge','help'].includes(args[0]))) {
       response = catalogue(args[0] === 'help' ? undefined : args[0]);
-    } else if (args[0] === 'usdc') {
+    } else if (args[0].toLowerCase() === 'usdc') {
       response = usdcMenu(args);
     } else if (args[0] === 'find') {
       response = await respond({platform:'telegram',userId:String(ctx.from.id),direct:true,search:args});
