@@ -37,7 +37,13 @@ function checkout() {
     },
     classList: { contains: name => name === 'processing' && Boolean(form.processing) }
   };
+  const copies = [];
+  const capture = new Map();
   const document = {
+    addEventListener(type, fn, useCapture) { if (useCapture) capture.set(type, fn); },
+    querySelectorAll(selector) {
+      return selector === '.bitpont-base-help[data-bitpont-mounted]' ? [panel, ...copies] : [];
+    },
     body: {}, querySelector: s => s === 'form.checkout' ? form : null,
     createElement(tag) {
       if (tag === 'label') return { append(...children) { this.children = children; } };
@@ -76,6 +82,21 @@ function checkout() {
   const signal = event => emit(document.body, event, {});
   const refresh = () => { signal('update_checkout'); send()(success); };
   return { panel, method, form, signal, send, refresh, items,
+    mirror(index) {
+      const link = { href: items[index - 1].link.href, removeAttribute(key) { delete this[key]; } };
+      const copy = { dataset: { ...panel.dataset }, open: true, hidden: false, link,
+        querySelectorAll: selector => selector === '.bitpont-sources a' ? [link] : [] };
+      copies.push(copy);
+      link.closest = selector => selector === '.bitpont-base-help[data-bitpont-mounted]' ? copy : null;
+      copy.activate = type => {
+        let allowed = true;
+        capture.get(type)?.({ type, button: type === 'mouseup' ? 2 : 0,
+          target: { closest: s => s === '.bitpont-sources a' ? link : null },
+          preventDefault() { allowed = false; } });
+        return allowed;
+      };
+      return copy;
+    },
     get picker() { return picker; },
     choose(index) { picker.selectedIndex = index; emit(picker, 'change'); },
     input(index) { picker.selectedIndex = index; emit(picker, 'input'); },
@@ -411,4 +432,45 @@ test('only a review started after all coupon requests settle can restore funding
   c.choose(7);
   stale(success);
   assert.deepEqual(c.visible(), [c.items[6].link.href]);
+});
+
+test('copied order summaries cannot send shoppers to a market or reset the original picker', () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup', 'dragstart']) {
+    const c = checkout();
+    c.refresh();
+    c.panel.open = true;
+    for (let i = 1; i <= 8; i++) {
+      c.choose(i);
+      const copy = c.mirror(i);
+      assert.equal(copy.activate(type), false);
+      assert.equal(copy.link.href, undefined);
+      assert.equal(copy.hidden, true);
+      assert.equal(c.activate(i, type), true);
+    }
+  }
+});
+
+test('retire a copied market on checkout changes and allow a fresh choice', () => {
+  for (const change of [c => c.choose(0), c => c.input(3), c => c.send(),
+    c => c.resetForm(), c => c.submit(), c => {
+      c.method.checked = false;
+      c.signal('payment_method_selected');
+    }]) {
+    const c = checkout();
+    c.refresh();
+    c.panel.open = true;
+    c.choose(5);
+    const copy = c.mirror(5);
+    change(c);
+    assert.equal(copy.hidden, true);
+    assert.equal(copy.open, false);
+    assert.equal(copy.link.href, undefined);
+    c.method.checked = true;
+    c.refresh();
+    c.panel.open = true;
+    c.choose(6);
+    assert.equal(c.activate(6, 'click'), true);
+    c.picker.selectedIndex = 5;
+    assert.equal(c.activate(6, 'dragstart'), false);
+  }
 });
