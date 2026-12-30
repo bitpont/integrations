@@ -4,6 +4,7 @@ import { marketId, resolveMarket, tokensFor } from '../core/catalogue.mjs';
 import { markets, reviewGas } from '../examples/usdc-funding/funding.mjs';
 
 const [base, solana, ethereum] = markets;
+const aptos = markets.find(m => m.network === 'aptos');
 const native = market => market === solana ? '1'.repeat(32) : '0x' + '0'.repeat(40);
 function snapshot(market, units = '0') {
   return {network: market.network, asset: native(market), units,
@@ -16,8 +17,12 @@ test('42 incoming gas markets match reviewed native assets and canonical links',
     const result = reviewGas(snapshot(to, '2'), snapshot(to, '1'));
     assert.equal(result.state, 'shortfall');
     assert.equal(result.missingUnits, '1');
-    assert.equal(result.options.length, markets.length - 1);
     assert.doesNotMatch(JSON.stringify(result), /private-payer/);
+    if (to === aptos) {
+      assert.deepEqual(result.options, []);
+      continue;
+    }
+    assert.equal(result.options.length, markets.length - 2);
     for (const route of result.options) {
       assert.equal(route.kind, 'bridge');
       const from = markets.find(m => m.network === route.from.network);
