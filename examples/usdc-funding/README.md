@@ -307,6 +307,12 @@ Both panels also accept an optional synchronous `isCurrent` callback in the four
 
 Both USDC and gas panels track elapsed time from mount as well as the clock deadlines. For example, a source gas estimate valid for five seconds limits the bridge to five seconds even if the order lasts a minute. A delayed browser timer cannot extend that review. The same check applies to direct links and mobile wallet links. If a read expires, check again with fresh balances and estimates. If the order expires, mount a new panel only after refreshing the order.
 
+Use a dedicated container for each review. Keep the checked input, shortfall, market label, wallet disclosure and fee link together. A theme that copies the panel or hides these details can make a link misleading. If a responsive layout needs a second panel, mount it separately and supply its own current checkout state. Destroy the old instance before removing its container.
+
+When the host supplies a source picker or payment method, have `isCurrent` compare the original selection with the visible, enabled controls on every call. A browser can restore a different network without firing a change event. Stop the review if a control is hidden, replaced or no longer shows the checked option.
+
+Before opening a direct or wallet link, the panel checks the displayed details, destination and new-tab settings. The same checks run on a middle click, context menu or drag. Inspecting a current link leaves it available. If the panel reports changed details, restore the original controls and run the balance check again. A link already copied outside the page cannot be recalled. Always check the recipient, network, gas, fees and minimum received on a fresh quote.
+
 The panel clears the offer after opening a market or losing focus. On return, a manual check uses current balances. A covered balance only removes the funding offer. The checkout needs a fresh payment request and separate wallet approval.
 
 Run `node --test tests/usdc-source.test.mjs tests/source-panel-expiry.test.mjs` for balances, routes and expiry checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
