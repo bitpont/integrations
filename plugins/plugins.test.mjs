@@ -39,6 +39,28 @@ const bridge={market:'bridge-base-usdc-ethereum-usdc',amount:'100',slippageBps:5
 const evm={market:'swap-base-weth-usdc',amount:'0.1',slippageBps:50};
 const address='0x'+'1'.repeat(40);
 const response=data=>({ok:true,json:async()=>({data})});
+test('USDC discovery keeps the two BNB contracts separate and reviews them without a wallet',async()=>{
+  let calls=0;
+  const unexpected=()=>{calls++};
+  const {execute}=createBitpont({transport:unexpected,publicAddressFor:unexpected});
+  const result=await execute('bitpont_markets',{kind:'bridge',fromNetwork:'bnb',fromToken:'any',
+    toNetwork:'solana',toToken:'USDC'});
+  const expected=[
+    ['usdc','0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'],
+    ['usdt','0x55d398326f99059ff775485246999027b3197955']
+  ];
+  assert.deepEqual(result.markets.map(r=>r.market),expected.map(([s])=>'bridge-evm-56-'+s+'-solana-usdc'));
+  for(const [symbol,address] of expected){
+    const review=await execute('bitpont_review',{market:'bridge-evm-56-'+symbol+'-solana-usdc'});
+    assert.equal(review.from.assetId,address);
+    assert.equal(review.from.decimals,18);
+    assert.equal(review.to.assetId,'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+    assert.equal(review.to.decimals,6);
+    assert.equal(review.reviewUrl,'https://www.bitpont.com/bridge/evm-56/'+symbol+'/solana/usdc/');
+  }
+  assert.equal(calls,0);
+});
+
 function bridgeData(body) {
   return {source:{chainId:'evm:8453',address:body.from},destination:{chainId:'evm:1',address:body.to},
     submitted:false,provider:'debridge',warning:null,additionalSourceFee:null,

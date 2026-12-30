@@ -4,9 +4,6 @@ import { fundingOptions } from './funding.mjs';
 class BitpontFunding extends HTMLElement {
   static observedAttributes = ['network', 'asset', 'native-bridges'];
 
-  // Only remember an explicit choice. Never carry over a destination URL.
-  #source;
-
   constructor() {
     super();
     this.attachShadow({mode: 'open'});
@@ -17,7 +14,6 @@ class BitpontFunding extends HTMLElement {
 
   render() {
     const root = this.shadowRoot;
-    root.querySelector('.action')?.removeAttribute('href');
     root.replaceChildren();
     const options = fundingOptions({
       network: this.getAttribute('network'), asset: this.getAttribute('asset')
@@ -37,7 +33,6 @@ class BitpontFunding extends HTMLElement {
         select {margin:8px 0 16px; background:transparent; color-scheme:inherit}
         .action {display:block; text-align:center; font-weight:600; background:#075b50;
           border-color:#075b50; color:white; text-decoration:none; line-height:1.45}
-        .action[hidden] {display:none}
         .action:hover {background:#06473f}
         a {color:inherit; text-underline-offset:3px}
         p {font-size:.86em; line-height:1.55; margin:14px 0 0}
@@ -52,33 +47,13 @@ class BitpontFunding extends HTMLElement {
     for (const {inputSymbol, from} of options) {
       select.add(new Option(inputSymbol + ' on ' + from.name));
     }
-    // A destination can change in two attribute updates. Keep the source
-    // through the intermediate invalid pair, then match both chain and asset.
-    const index = this.#source ? options.findIndex(({ from, inputSymbol }) =>
-      from.network === this.#source.network && inputSymbol === this.#source.symbol
-    ) : 0;
-    if (index < 0) {
-      const prompt = new Option('Choose another source');
-      prompt.disabled = true;
-      select.add(prompt);
-    }
-    select.selectedIndex = index < 0 ? options.length : index;
-
-    const update = (remember) => {
-      if (!root.contains(select)) return;
+    function update() {
       const option = options[select.selectedIndex];
-      link.hidden = !option;
-      if (!option) {
-        link.removeAttribute('href');
-        link.textContent = '';
-        return;
-      }
-      if (remember) this.#source = { network: option.from.network, symbol: option.inputSymbol };
       link.href = option.url;
       link.textContent = option.label + ' ↗';
-    };
-    select.addEventListener('change', () => update(true));
-    update(false);
+    }
+    select.addEventListener('change', update);
+    update();
   }
 }
 
