@@ -52,6 +52,8 @@ Call `review.invalidate()` on any edit or change of batch, reservation, account 
 
 For the sample shortfall the view shows **7 USDC needed on Base**. This is the net gap. Choose the input amount using a fresh quote. Only a recognized source adds a link. A covered balance, invalid batch or failed read offers no funding action. The view checks expiry again on activation and when opening the link menu. An already opened menu or copied URL cannot be recalled.
 
+**Check the destination before funding.** The Base swap has no separate receiving address. Use it only when the connected wallet is the intended Safe. For a bridge, check the receiving address on Base against the independently verified Safe address. The browser view opens at the source token so the receiving field is easier to find on a phone. No address is inserted into the link.
+
 ### Use the balance reader with a custom UI
 
 ```js
