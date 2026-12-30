@@ -125,6 +125,7 @@ export function reviewGas(reserve, balance) {
 export function parseFundingOrder(order, mode) {
   const to = identify(order);
   if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
+  if (mode === 'usdc' && order.decimals !== undefined && order.decimals !== 6) return;
   if (mode === 'gas' && to.native !== 'ETH') return;
   const amount = units(order.amount, to);
   const { accountId, expiresAt } = order;
@@ -210,18 +211,25 @@ export function reviewUsdcSource(order, snapshot) {
   }
   if (validUntil <= Date.now()) return { state: 'expired' };
 
+  // Compare only like units, including when a balance appears to cover the order.
+  if (usdc?.decimals !== undefined && usdc.decimals !== 6) return { state: 'unknown' };
   const available = identify(usdc) === to && usdc.accountId === accountId ? units(usdc.units, to) : undefined;
   if (available === undefined) return { state: 'unknown' };
   if (available >= amount) return { state: 'covered', validUntil };
 
   const blocked = { state: 'check-source', validUntil };
-  if (to.native === 'SOL' && source?.network === binancePeg.network) {
+  if (source?.network === binancePeg.network) {
+    const base = to.network === 'eip155:8453';
+    if (!base && to.native !== 'SOL') return blocked;
+    if ((source.accountId !== undefined && source.accountId !== accountId) ||
+        (source.gas?.decimals !== undefined && source.gas.decimals !== 18)) return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
       state: 'shortfall', validUntil, missingUnits: String(amount - available),
-      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Solana',
-      url: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on ' + to.name,
+      url: base ? 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken'
+        : 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
     };
   }
   const from = markets.find(m => m.network === source?.network);

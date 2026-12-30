@@ -103,7 +103,11 @@ cd examples/usdc-funding
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-The destination stays fixed in your app. Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
+Set the destination with `network` and `asset`. The panel starts with the local swap. Once the customer chooses a source, updating the destination on the same element keeps that exact asset and network when possible. For example, choosing USDC on Solana and changing the destination from Base to Ethereum gives the customer the [Solana to Ethereum USDC bridge](https://www.bitpont.com/bridge/solana/usdc/ethereum/usdc/#bridgeTicket).
+
+If that source no longer works, the panel asks for another source and hides the market link. This happens when the selected USDC is already on the destination network or a host disables native bridges. The previous choice returns if it becomes eligible again, unless the customer chose a replacement. A new element starts fresh. The panel stores no payment or wallet details.
+
+Each network has one local swap and six incoming USDC bridges. The optional `native-bridges` attribute adds six ways to start with another network's native asset. Omit the attribute for the original seven choices. These links open markets. The user must check availability, minimum received and fees for the actual amount. Leave enough of the source network's native asset for gas and any separate source charges.
 
 Check the [USDC contract or mint with Circle](https://developers.circle.com/stablecoins/usdc-contract-addresses) before deploying.
 
@@ -157,6 +161,10 @@ export function offerFunding(root, previousPanel, verifiedUri, checkout, readSna
 ```
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
+
+On a mismatch, discard the previous panel and ask the customer to check the invoice before trying again. A reference match alone cannot verify the merchant or payment status. Confirm that the invoice is still unpaid before offering funding.
 
 Use the [source balance format](#verify-one-source-for-a-usdc-shortfall) for `readSnapshot`. Reserve SOL for the final payment and any account creation. For a bridge, check source gas separately. Ask the customer to confirm the receiving wallet, minimum of at least 7 USDC in this example and [current costs](https://www.bitpont.com/fees/). The customer funds their **own** wallet.
 
@@ -277,6 +285,33 @@ Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Play
 ## Verify one source for a USDC shortfall
 
 Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
+
+For a Base payment, a payer can also select [Binance-Peg USDC on BNB Smart Chain](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) as the input. Verify the contract and 18 decimals on both source records. The order and the [native USDC balance on Base](https://developers.circle.com/stablecoins/usdc-contract-addresses) use six decimals. Never use the pegged asset as payment.
+
+This synthetic example checks an 8-token input against a 7 USDC shortfall. In a checkout, supply fresh reads for the same payer and a current gas budget including any approval. Use the same snapshot with `mountUsdcReview` for the interactive version.
+
+```js
+import { reviewUsdcSource } from './funding.mjs';
+
+const accountId = 'local-session';
+const base = { accountId, network: 'eip155:8453', asset: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' };
+const peg = { network: 'eip155:56', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 };
+const order = { ...base, amount: '25010000', expiresAt: Date.now() + 60000 };
+const review = reviewUsdcSource(order, {
+  validUntil: Date.now() + 15000,
+  usdc: { ...base, units: '18010000' },
+  source: {
+    ...peg, amount: '8000000000000000000',
+    usdc: { ...peg, accountId, units: '9000000000000000000' },
+    gas: { accountId, network: peg.network, asset: '0x' + '0'.repeat(40),
+      units: '3000000000000000', requiredUnits: '2000000000000000' }
+  }
+});
+```
+
+Only offer the [BNB Smart Chain to Base market](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) while the review is fresh and returns a URL. The payer must enter their own Base wallet, check a fresh quote, [fees](https://www.bitpont.com/fees/), BNB gas and the minimum USDC received. Verify the actual Base credit and ETH for payment gas before requesting separate payment approval.
+
+For a same-network Base ETH swap, use this panel example.
 
 ```js
 import { mountUsdcReview } from './source-panel.mjs';
