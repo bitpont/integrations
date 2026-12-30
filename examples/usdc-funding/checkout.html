@@ -26,6 +26,7 @@
     button,.action {border:0; cursor:pointer; font-weight:600; background:#075b50; color:white; text-align:center; text-decoration:none}
     button:hover,.action:hover {background:#123634}
     button:disabled {background:#c9d9d4; color:#425955; cursor:default}
+    #review {scroll-margin-block:12px}
     #cancel {background:#eef4f1; color:#15443d}
     #amount {font-size:30px; font-weight:650; letter-spacing:-1px; color:#123634}
     [hidden] {display:none}
@@ -66,11 +67,11 @@
       <button id="cancel">Cancel checkout</button>
       <a id="explore" hidden href="./index.html">Explore all seven destinations</a>
     </section>
-    <section>
+    <section id="review">
       <h2>Funding review</h2>
       <div role="status"><div id="amount">Check balance</div><p id="message">Use the sample order to start.</p></div>
       <div id="options" hidden>
-        <label for="route">Optional funding route</label>
+        <label for="route" id="source">Optional funding source</label>
         <select id="route"></select>
         <a class="action" id="open" target="_blank" rel="noopener noreferrer">Review on Bitpont ↗</a>
         <small>Opens Bitpont in a new tab. Check the recipient, gas, fees and minimum received. Bitpont can earn fees. No amount or merchant is forwarded. Funding and payment require separate approvals.</small>
@@ -164,18 +165,28 @@
     show('Check again', 'Refresh both balances and review new payment terms. Opening a route does not confirm delivery.');
   }
   window.addEventListener('pagehide', leave);
-  window.addEventListener('pageshow', event => { if (event.persisted) leave(); });
+  // History navigation can rebuild the page before restoring the form controls.
+  const navigation = performance.getEntriesByType?.('navigation')[0]?.type;
+  const restored = navigation === 'back_forward' || navigation === 'reload';
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) leave();
+    if ((restored || event.persisted) && !invoice.disabled) hold(invoice.value);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
-  link.onclick = link.onauxclick = event => {
+  link.onclick = link.onauxclick = link.oncontextmenu = event => {
     const option = selection();
     if (!option || link.getAttribute('href') !== option.url) {
       event.preventDefault();
       if (active) expire();
       return;
     }
+    // Inspecting a link can fire both contextmenu and a right-button auxclick.
+    const opens = (event.type === 'click' && event.button === 0) ||
+      (event.type === 'auxclick' && event.button === 1);
+    if (!opens || event.defaultPrevented) return;
     // Allow normal navigation first. A newer review owns its own controls.
     const current = active;
-    setTimeout(() => { if (active === current) leave(); }, 0);
+    setTimeout(() => { if (!event.defaultPrevented && active === current) leave(); }, 0);
   };
   invoice.onchange = funds.onchange = gas.onchange = () => {
     preferred = undefined;
@@ -212,7 +223,11 @@
       show(amount + ' USDC short', 'This is the amount missing on Base. Actual swap input depends on the quote and fees.');
     }
     const review = gasReview.state === 'shortfall' ? gasReview : result;
-    for (const option of review.options) route.add(new Option(option.label, option.url));
+    const target = gasReview.state === 'shortfall' ? 'ETH' : 'USDC';
+    get('source').textContent = 'Optional source for ' + target + ' on Base';
+    for (const option of review.options) {
+      route.add(new Option(option.inputSymbol + ' on ' + option.from.name, option.url));
+    }
     active = { ...sample, options: review.options, expiresAt: review.expiresAt ?? reserve.expiresAt };
     const previous = review.options.find(option => key(option) === preferred);
     if (previous) route.value = previous.url;
@@ -223,13 +238,22 @@
     get('options').hidden = false;
     get('explore').hidden = false;
   }
-  get('check').onclick = check;
+  get('check').onclick = async () => {
+    await check();
+    if (!document.hidden && !invoice.disabled && window.matchMedia?.('(max-width: 720px)').matches) {
+      get('review').scrollIntoView({ block: 'nearest' });
+    }
+  };
   get('cancel').onclick = () => {
     preferred = undefined;
     session.cancel();
     show('Checkout cancelled', 'No payment was made. Reload this page to start a new simulation.');
     for (const control of [invoice, funds, gas, get('check'), get('cancel')]) control.disabled = true;
   };
-  check();
+  if (restored) {
+    show('Check again', 'Review the invoice and check both balances after returning to checkout.');
+  } else {
+    check();
+  }
 </script>
 </body></html>
