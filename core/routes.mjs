@@ -11,11 +11,13 @@ function asset(network,symbol,address,decimals) {
 }
 const baseUsd=asset('base','USDC','0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',6);
 const baseWeth=asset('base','WETH','0x4200000000000000000000000000000000000006',18);
-const bnbUsd=asset('bnb','USDT','0x55d398326f99059ff775485246999027b3197955',18);
+const bnbUsdt=asset('bnb','USDT','0x55d398326f99059ff775485246999027b3197955',18);
+const bnbUsdc=asset('bnb','USDC','0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',18);
 const bnbWrapped=asset('bnb','WBNB','0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c',18);
 const ethUsd=asset('ethereum','USDC','0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',6);
 const arbUsd=asset('arbitrum','USDC','0xaf88d065e77c8cc2239327c5edb3a432268e5831',6);
 const solUsd=asset('solana','USDC','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',6);
+const solUsdt=asset('solana','USDT','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',6);
 const solAsset=asset('solana','SOL','So11111111111111111111111111111111111111112',9);
 function market(a,b) {
   const kind=a.chain===b.chain?'swap':'bridge';
@@ -30,11 +32,13 @@ function market(a,b) {
 }
 const roundTrip=(a,b)=>[market(a,b),market(b,a)];
 export const routes=Object.freeze([
-  ...roundTrip(baseWeth,baseUsd), ...roundTrip(bnbUsd,bnbWrapped),
+  ...roundTrip(baseWeth,baseUsd), ...roundTrip(bnbUsdt,bnbWrapped),
   ...roundTrip(solAsset,solUsd), ...roundTrip(asset('ethereum','ETH',nativeETH,18),ethUsd),
   ...roundTrip(asset('arbitrum','ETH',nativeETH,18),arbUsd),
   ...roundTrip(baseUsd,ethUsd), ...roundTrip(baseUsd,solUsd), ...roundTrip(baseUsd,arbUsd),
-  market(bnbWrapped,baseUsd),market(ethUsd,solUsd)
+  market(bnbWrapped,baseUsd),market(ethUsd,solUsd),
+  ...roundTrip(solUsdt,solUsd), ...roundTrip(solUsdt,solAsset),
+  market(bnbUsdc,solUsd),market(bnbUsdt,solUsd),market(bnbUsdt,arbUsd)
 ]);
 
 // Only a confirmed single credit on the same chain, token contract and precision can suggest a market.
