@@ -74,6 +74,24 @@ For Polygon PoS, build a **new** estimate with `polygon-usdc`, `eip155:137`, `0x
 
 Use the actual input and gas deadlines in Unix milliseconds. The first deadline across those estimates and the order ends the review. Recalculate both estimates when the payer, network or input changes. Skip the offer if a cost is unknown. The link opens at the source token so the customer can check both networks and enter a receiving address on a phone.
 
+### Bridge Binance-Peg USDC from BNB Smart Chain
+
+For a payer already on chain 56, offer [Binance-Peg USDC to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) only when the independent Base check finds a shortfall. This [Binance-Peg token](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) has **18 decimals**. The payment still requires **six-decimal native USDC on Base**. A 7 USDC shortfall is 7,000,000 Base units. Never copy those units into the bridge input.
+
+For example, the payer selects 8 Binance-Peg USDC. Pass a new source object with the payer's total native BNB reserve in wei, including approvals, gas and any additional bridge charge. Omit `reserveWei`. Set both expiry times in Unix milliseconds.
+
+```js
+const network = 'eip155:56';
+const source = {
+  kind: 'bnb-usdc', network, decimals: 18,
+  asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',
+  amount: '8000000000000000000', expiresAt: inputExpiresAt,
+  gas: { network, symbol: 'BNB', payer, units: totalBnbWei, expiresAt: gasExpiresAt }
+};
+```
+
+The adapter checks native BNB, token precision and the token balance at the same BNB Chain block. Skip the offer if estimates are unavailable. On Bitpont, verify the receiving account on Base and a fresh minimum output that covers the gap after fees. Keep enough ETH for Base gas and verify the actual credit before approving the separate payment.
+
 ### Verify the shortfall
 
 **Check funding balances** starts the reads. The example verifies the first exposed account, checks the networks before and after the reads, and pins balances to one recent block per network. It requests no account access, network switch or signature. With 18 USDC on Base, the example shows a 7 USDC gap only if the selected source can cover the input and reserve. The market link omits the address, order and amount. Check the actual minimum received, destination and [fees](https://www.bitpont.com/fees/) before deciding. Bitpont can earn fees on eligible routes.
