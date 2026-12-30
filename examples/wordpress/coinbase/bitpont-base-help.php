@@ -49,7 +49,7 @@ jQuery(function ($) {
         const label = document.createElement('label');
         const select = document.createElement('select');
         select.autocomplete = 'off';
-        const blank = new Option('Choose token and network', '');
+        const blank = new Option('Choose a source', '');
         select.add(blank);
         // A theme can reorder options or add a placeholder. Never route by position.
         const sources = new Map();
@@ -192,7 +192,7 @@ function help_text( $description, $id ) {
         '<li hidden data-source="USDC on Arbitrum One"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken">Bridge USDC from Arbitrum</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
         '<li hidden data-source="USDC on OP Mainnet"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken">Bridge USDC from Optimism</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
         '<li hidden data-source="USDC on Solana"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken">Bridge USDC from Solana</a></li>' .
-        '<li hidden data-source="Binance-Peg USDC on BNB"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken">Bridge Binance-Peg USDC from BNB Smart Chain</a></li></ul>' .
+        '<li hidden data-source="BNB Binance-Peg USDC"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken">Bridge Binance-Peg USDC from BNB Smart Chain</a></li></ul>' .
         '<p>Bitpont opens in a new tab. Check <a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/fees/">fees</a>, gas, recipient, minimum received and timing on a fresh quote.</p>' .
         '<p>Funding does not pay this order. Confirm receipt on Base, then return to pay separately.</p></details>';
 }
