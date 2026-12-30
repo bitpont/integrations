@@ -122,26 +122,30 @@ test('Dawn staging wraps the same Liquid in an inert template and refuses to ove
   assert.equal(schema, source.split('{% schema %}')[1]);
   const dawn = new Liquid({ strictFilters: true });
   dawn.registerFilter('asset_url', name => '/assets/' + name);
-  const view = (overrides = {}, enabled = true, mode = 'page') => dawn.parseAndRenderSync(body, {
-    request: { page_type: 'cart' }, settings: { cart_type: mode },
+  const view = (overrides = {}, enabled = true, mode = 'page', page = 'cart') => dawn.parseAndRenderSync(body, {
+    request: { page_type: page }, settings: { cart_type: mode },
     section: { settings: { enable_help: enabled } },
     cart: { currency: { iso_code: 'USD' }, total_price: 2500, item_count: 1, items: [item], ...overrides }
   }).trim();
   const valid = view();
   assert.match(valid, /<script src="\/assets\/bitpont-dawn.js" defer="defer"><\/script>/);
-  assert.equal(valid.match(/<template data-bitpont-dawn>([\s\S]*?)<\/template>/)[1].trim(), render());
+  assert.doesNotMatch(valid, /<template data-bitpont-dawn>/);
+  assert.equal(valid.match(/<template data-bitpont-dawn-v2>([\s\S]*?)<\/template>/)[1].trim(), render());
   assert.doesNotMatch(valid.replace(/<template[\s\S]*?<\/template>/, ''), /href=|<form/);
   assert.match(valid, /<div data-bitpont-help><\/div>/);
-  assert.equal(view({}, false), '');
-  assert.equal(view({}, true, 'drawer'), '');
-  assert.equal(view({}, true, 'notification'), '');
-  for (const cart of [{ item_count: 0 }, { currency: { iso_code: 'EUR' } },
-    { items: [{ ...item, error_message: 'Unavailable' }] }, { items: [{ ...item, gift_card: true }] }]) {
-    assert.equal(view(cart), '');
+  for (const mode of ['drawer', 'unknown', '', null]) assert.equal(view({}, true, mode), '');
+  for (const mode of ['page', 'notification']) {
+    assert.equal(view({}, true, mode), valid);
+    assert.equal(view({}, false, mode), '');
+    assert.equal(view({}, true, mode, 'product'), '');
+    for (const cart of [{ item_count: 0 }, { currency: { iso_code: 'EUR' } },
+      { items: [{ ...item, error_message: 'Unavailable' }] }, { items: [{ ...item, gift_card: true }] }]) {
+      assert.equal(view(cart, true, mode), '');
+    }
   }
 });
 
-async function pageCart() {
+async function pageCart({ blocked = false, legacy = false } = {}) {
   const { runInNewContext } = await import('node:vm');
   const asset = readFileSync(new URL('../../examples/shopify/bitpont-dawn.js', import.meta.url), 'utf8');
   const callbacks = {};
@@ -166,8 +170,12 @@ async function pageCart() {
     document: {
       ...events,
       getElementById: () => shell,
-      querySelector: selector => selector === 'cart-drawer' ? null : shell,
-      querySelectorAll: selector => selector.startsWith('template') ? [original] : [error],
+      querySelector: selector => selector.includes('cart-drawer') && !blocked ? null : shell,
+      querySelectorAll: selector => {
+        if (!selector.startsWith('template')) return [error];
+        const marker = legacy ? 'data-bitpont-dawn' : 'data-bitpont-dawn-v2';
+        return selector === 'template[' + marker + ']' ? [original] : [];
+      },
       createElement: () => ({
         set innerHTML(html) {
           this.content = { childElementCount: 1, firstElementChild: {
@@ -232,4 +240,49 @@ test('Dawn clears on Shopify cart events and ignores a late save after pagehide'
   await saved();
   assert.equal(requests.length, 0);
   assert.equal(host.action, undefined);
+});
+
+test('Dawn ignores an older section and unsupported cart controls', async () => {
+  for (const options of [{ legacy: true }, { blocked: true }]) {
+    const { host, requests } = await pageCart(options);
+    assert.equal(host.action, undefined);
+    assert.equal(requests.length, 0);
+  }
+});
+
+test('Dawn leaves full-cart and popup checkout submissions alone', async () => {
+  const { host, callbacks, requests } = await pageCart();
+  for (const form of ['cart-items', 'cart-notification']) {
+    callbacks.submit({ target: { closest: selector => selector === form } });
+    assert.equal(host.action, 'local links');
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('a product submit hides help without waiting for a Shopify event or response', async () => {
+  const { host, callbacks, requests, edit, saved } = await pageCart();
+  assert.equal(host.action, 'local links');
+  callbacks.submit({ target: { closest: selector => selector === 'product-form' } });
+  assert.equal(host.action, undefined);
+  callbacks['shopify:cart:error']();
+  edit();
+  await saved();
+  assert.equal(requests.length, 0);
+  assert.equal(host.action, undefined);
+});
+
+test('a late quantity response cannot restore help after another cart mutation', async () => {
+  for (const source of ['product-form', 'quick-add', 'external-refresh']) {
+    const { host, callbacks, requests, edit, saved, tick } = await pageCart();
+    edit();
+    await saved();
+    callbacks['cart-update']({ source, cartData: { item_count: 2 } });
+    assert.ok(requests[0].options.signal.aborted);
+    requests[0].finish();
+    await tick();
+    assert.equal(host.action, undefined);
+    edit();
+    await saved();
+    assert.equal(requests.length, 1);
+  }
 });
