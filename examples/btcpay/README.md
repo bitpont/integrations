@@ -15,6 +15,7 @@ Extract the ZIP and open **Bitpont-BTCPay-Simulator.html** in a browser. Keep th
 1. Leave the Base balance at 18 USDC, choose **Binance-Peg USDC on BNB** and select **Check funding**. Inspect the 7 USDC gap and bridge destination without opening it.
 2. Select **Test a copied checkout summary**, then **Simulate invoice paid**. Both links should become inactive. Select **Reset sample invoice** and try **ETH on Base** for a swap.
 3. Try **Balance unavailable**, then a confirmed zero. Only the confirmed zero should offer funding. A covered balance, expired invoice or missing gas should remove the action.
+4. Choose **Wrong source network** or **Wrong token decimals**, select **USDC on Solana** and check again. Neither case should show a bridge. Switch to **Current**, select the source again and check for the 7 USDC gap.
 
 The browser and terminal walkthroughs use synthetic data. They cannot check a real balance, obtain a quote or pay an invoice. Keep the sample host out of production. The separate Partner Kit does not include this example.
 
@@ -43,11 +44,24 @@ The balance snapshot must be bound to the same account and use the expected toke
 ```js
 {
   destination: { accountId: 'sample-payer-123', network: 'base', asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913', units: '18000000', expiresAt: Date.now() + 15000 },
-  source: { accountId: 'sample-payer-123', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true, expiresAt: Date.now() + 15000 }
+  source: { accountId: 'sample-payer-123', network: 'arbitrum', chainId: 42161, decimals: 6, asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true, expiresAt: Date.now() + 15000 }
 }
 ```
 
 `amount` and `units` are decimal strings. The destination uses six USDC decimals. `expiresAt` is the provider's short freshness deadline in Unix milliseconds. `gasReady` must come from an independent current check for the chosen source. A missing, stale or mismatched balance produces no link.
+
+### Check the network and units before showing a market
+
+Keep the provider's original network, asset, chain ID and decimal precision together. Read them independently of the shopper's source choice. Never fill in missing values from the picker or drop a conflicting field. Normalize numeric fields to integers on the server. Reject unknown or malformed metadata before building the snapshot.
+
+| Source | Expected EVM chain ID | Decimals |
+| --- | --- | --- |
+| ETH on Base | 8453 | 18 |
+| USDC on Ethereum, Arbitrum One, OP Mainnet, Polygon PoS or Avalanche C-Chain | 1, 42161, 10, 137 or 43114 respectively | 6 |
+| USDC on Solana | Omit `chainId` and verify the exact mainnet mint | 6 |
+| Binance-Peg USDC on BNB Smart Chain | 56 | 18 |
+
+Existing normalized reads can omit `chainId` and `decimals` except for Binance-Peg USDC, which always requires both. Every supplied value must agree with the selected source. A mismatch returns `check-source` without a market. Refresh the balance before retrying. Check [native USDC contracts and mints](https://developers.circle.com/stablecoins/usdc-contract-addresses) against the issuer's list. The Base invoice and destination always use native USDC with six decimals.
 
 ## Render the server result directly
 
