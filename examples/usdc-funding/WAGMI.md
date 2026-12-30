@@ -12,13 +12,26 @@ import { mountWagmiFunding } from './wagmi.mjs';
 
 export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
   const order = erc20PaymentOrder(verifiedUri, invoice);
-  if (!order || order.network !== 'eip155:8453') return;
+  if (!order || order.network !== 'eip155:8453' || !choice ||
+      (choice.chainId !== undefined && choice.chainId !== 42161) ||
+      (choice.token !== undefined && choice.token !== 'USDC')) return;
+
+  // The URI helper and the source mapping make copies of the original terms.
+  const payment = { ...order, asset: invoice.asset, recipient: invoice.recipient,
+    payer: invoice.payer, reviewId: invoice.reviewId, status: invoice.status };
+  const fields = ['chainId', 'token', 'network', 'asset', 'decimals', 'accountId', 'payer',
+    'reviewId', 'usdcUnits', 'sourceReserveWei', 'estimateExpiresAt', 'openInMetaMask'];
+  const selected = fields.map(key => choice[key]);
   return mountWagmiFunding(root, {
-    config, payer, order,
+    config, payer, order: payment,
+    isCurrent: () => Object.keys(payment).every(key => invoice[key] === payment[key]) &&
+      fields.every((key, index) => choice[key] === selected[index]),
     mobileWallet: choice.openInMetaMask === true ? 'metamask' : undefined,
     source: {
       chainId: 42161,
       token: 'USDC',
+      accountId: choice.accountId, payer: choice.payer, reviewId: choice.reviewId,
+      network: choice.network, asset: choice.asset, decimals: choice.decimals,
       amount: choice.usdcUnits,
       gasReserve: choice.sourceReserveWei,
       expiresAt: choice.estimateExpiresAt
@@ -28,6 +41,10 @@ export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
 ```
 
 See the [EIP-681 request requirements](THIRDWEB.md) for the invoice fields. A checkout can also supply its own verified order with `network`, `asset`, `amount`, `accountId` and `expiresAt`. Bind the local account ID to the verified payer. For a Base swap use `chainId: 8453`, `token: 'native'` and the selected ETH input in wei.
+
+When a coupon drops a 25 USDC invoice to 18 USDC and the shopper already holds 18 USDC, remove the old funding offer. Recheck the new invoice before showing any link. Supply `status: 'open'` for an unpaid order. The adapter rejects other explicit statuses. If supplied, the payer must match the connected account and the quote's `reviewId` must match the invoice's nonempty local string.
+
+The adapter rechecks the order and estimate during balance reads and on direct or wallet link activation. When passing copies, use a synchronous `isCurrent` callback that returns exactly `true` only for the current checkout. The example detects edits in place. Destroy the panel before replacing the original objects, starting a payment or changing the method.
 
 Amounts and reserves are positive integer strings in atomic units. Use six decimals for USDC and 18 for native inputs. The host supplies a fresh reserve for gas and any additional native source charges. Include payment gas for a local swap and verify destination gas separately for a bridge. Both deadlines are Unix milliseconds.
 
@@ -42,11 +59,20 @@ By default the connected wallet must be on the payment network. If the payer has
 
 ```js
 // After the payer chooses native Arbitrum USDC for an existing Base order.
+const fields = ['chainId', 'token', 'network', 'asset', 'decimals', 'accountId', 'payer',
+  'reviewId', 'usdcUnits', 'sourceReserveWei', 'estimateExpiresAt'];
+const selected = fields.map(key => choice[key]);
 const panel = mountWagmiFunding(root, {
   config, payer, order, allowSourceChain: true,
+  isCurrent: () => (choice.chainId === undefined || choice.chainId === 42161) &&
+    (choice.token === undefined || choice.token === 'USDC') &&
+    fields.every((key, index) => choice[key] === selected[index]),
   source: {
-    chainId: 42161, token: 'USDC', decimals: 6,
-    asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+    chainId: 42161, token: 'USDC',
+    accountId: choice.accountId, payer: choice.payer, reviewId: choice.reviewId,
+    network: choice.network,
+    decimals: choice.decimals === undefined ? 6 : choice.decimals,
+    asset: choice.asset === undefined ? '0xaf88d065e77c8cc2239327c5edb3a432268e5831' : choice.asset,
     amount: choice.usdcUnits, gasReserve: choice.sourceReserveWei,
     expiresAt: choice.estimateExpiresAt
   }
@@ -81,6 +107,6 @@ Supply the verified invoice fields above plus `recipient` and the exact HTTPS `r
 
 Keep the client’s spend controls enabled. The isolated test previews 0.25 USDC against 0.10 USDC available. It also checks that the default client rejects a 25 USDC request before the preview runs.
 
-Only after the expected preview abort, use a matching `selectedOrder` as `order` in the same panel. Discard it on errors or changes. For a small payment the funding costs could exceed the shortfall. Let the customer cancel. Never replay a payment or retry the resource automatically.
+Only after the expected preview abort, use a matching `selectedOrder` as `order` in the same panel. Keep checking the original invoice, selected resource and offer through `isCurrent`. Discard it on errors or changes. For a small payment the funding costs could exceed the shortfall. Let the customer cancel. Never replay a payment or retry the resource automatically.
 
 Run `bash tests/wagmi-funding.sh` for the isolated Wagmi Core 3 and viem 2 example. The tests use a mock connector, simulated RPC and a local DOM. No private key, real wallet or public chain endpoint is needed.
