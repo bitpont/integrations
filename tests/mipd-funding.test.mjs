@@ -619,3 +619,87 @@ test('both merchant refreshes must still belong to the selected wallet session',
     if (stage === 1) assert.deepEqual(wallet.calls, []);
   }
 });
+
+test('a same-payer invoice or estimate change stops before reading any source balance', async t => {
+  for (const bridge of [false, true]) {
+    for (const change of [
+      o => { o.order.amount = '18000000'; },
+      o => { o.order.status = 'approved'; },
+      o => { o.order.expiresAt = Date.now(); },
+      o => { o.order.recipient = '0x' + '1'.repeat(40); },
+      o => { o.source.amount = '1'; },
+      o => { o.source.reserveWei = '500'; },
+      o => { o.source.kind = 'polygon-usdc'; }
+    ]) {
+      const { options, baseRpc, wallet, mount, check } = setup(t, bridge);
+      const request = baseRpc.request.bind(baseRpc);
+      baseRpc.request = args => {
+        const result = request(args);
+        if (args.method === 'eth_call') change(options);
+        return result;
+      };
+      assert.ok(mount());
+      assert.equal(await check(), undefined);
+      assert.equal(baseRpc.calls.at(-1)[0], 'eth_call');
+      assert.ok(!wallet.calls.some(([method]) => method === 'eth_getBalance'));
+    }
+  }
+});
+
+test('a Coinbase refresh cannot restore a changed local checkout with the same account', async t => {
+  for (const stage of [1, 2]) {
+    const { root, options, check, wallet } = setup(t, true);
+    const initial = { ...options.order, reviewId: 'original' };
+    const previous = { ...initial };
+    options.accountId = initial.accountId;
+    let reads = 0;
+    const panel = mountCoinbaseWallet(root, initial, async () => {
+      if (++reads === stage) initial.amount = '18000000';
+      return previous;
+    }, options);
+    t.after(() => panel.destroy());
+    assert.equal(await check(), undefined);
+    assert.equal(reads, stage);
+    if (stage === 1) assert.deepEqual(wallet.calls, []);
+  }
+});
+
+test('a changed checkout blocks the market before click, middle-click or context menu', async t => {
+  for (const type of ['click', 'auxclick', 'contextmenu']) {
+    const { options, root, mount, check, listeners } = setup(t);
+    mount();
+    const link = await check();
+    assert.ok(link);
+    options.order.amount = '18000000';
+    // Model a click on the link reaching the host's capture listener first.
+    root.closest = selector => selector === 'a' ? link : null;
+    assert.equal(root.dispatchEvent(new Event(type, { cancelable: true })), false);
+    assert.equal(root.children.length, 0);
+    assert.equal(listeners.size, 0);
+  }
+});
+
+test('a replaced host selection blocks a copied Coinbase review even for the same payer', async t => {
+  for (const change of ['invoice', 'source', 'throw', 'async']) {
+    const { options, root, check, wallet } = setup(t, true);
+    const invoice = { ...options.order, reviewId: 'original' };
+    const source = options.source;
+    const host = { invoice, source };
+    const initial = { ...invoice };
+    options.accountId = invoice.accountId;
+    options.isCurrent = () => {
+      if (host.failed) throw Error('Checkout unavailable');
+      if (host.pending) return Promise.resolve(true);
+      return host.invoice === invoice && host.source === source;
+    };
+    const panel = mountCoinbaseWallet(root, initial, async () => {
+      if (change === 'throw') host.failed = true;
+      else if (change === 'async') host.pending = true;
+      else host[change] = { ...host[change] };
+      return initial;
+    }, options);
+    t.after(() => panel.destroy());
+    assert.equal(await check(), undefined);
+    assert.deepEqual(wallet.calls, []);
+  }
+});
