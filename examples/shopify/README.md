@@ -21,11 +21,21 @@ Use the full cart page. The example skips free carts, non-USD presentment, selli
 
 Leave help off for Drawer, bulk ordering, customized carts and other theme versions.
 
-1. With Node.js 24, run the [preparation script](prepare-dawn.mjs) from the repository root. It creates a new local folder and stops if that folder already exists. No Shopify credentials or package installation are needed.
+1. Get the two matching files. Choose one method.
 
-   ```sh
-   node examples/shopify/prepare-dawn.mjs
-   ```
+   - **Download without Node.js.** In this pull request, open the **Dawn cart preview**
+     check and its workflow summary. Sign in to GitHub and download
+     **Bitpont-Dawn-Cart.zip** within seven days. Extract it and open
+     `bitpont-dawn/README.md`. The ZIP contains the paired files, license,
+     instructions and checksums. Copy only the two theme files in step 2.
+     Do not upload the ZIP as a complete theme.
+   - **From source.** With Node.js 24, run the [preparation script](prepare-dawn.mjs)
+     from the repository root. It creates a new local folder and stops if that
+     folder already exists. No credentials or package installation are needed.
+
+     ```sh
+     node examples/shopify/prepare-dawn.mjs
+     ```
 
 2. In an unpublished copy of the theme, add `bitpont-dawn/assets/bitpont-dawn.js` as `assets/bitpont-dawn.js`. Use `bitpont-dawn/sections/bitpont-usdc.liquid` as `sections/bitpont-usdc.liquid`. Update both files together. The template still uses the v3 marker. A cached v3 script can display the panel without the latest protections. Refresh the preview with caching disabled and verify that the loaded asset contains `data-bitpont-dawn-market`. Older template markers leave help hidden. Leave Dawn’s own cart files alone.
 3. Add **Base USDC help** once below the cart items and enable it only after confirming the payment method. Reload the full preview. In an eligible USD cart, open the panel, change quantity and confirm the links disappear immediately. After a successful save, eligible help should return collapsed. Remove the last item and check that help stays absent. Try a rejected edit and a correction. Verify normal checkout controls in a test shop without paying.
@@ -56,6 +66,22 @@ Only use a route if the shopper chooses Base and needs more USDC. The three brid
 | Binance-Peg USDC on BNB Smart Chain | [Bridge to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) | Verify the [18-decimal source token](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) and BNB for gas. |
 
 Check [Circle’s native USDC identifiers](https://developers.circle.com/stablecoins/usdc-contract-addresses) on Solana, Avalanche and Base. For bridges, verify the shopper’s own receiving address on Base. Replace any preset amount. Bitpont can earn [fees](https://www.bitpont.com/fees/). Review quote expiry, approvals, gas and the minimum received after costs. Links do not guarantee availability. Confirm the USDC credit to the wallet and review the current order total before paying separately. Shopify handles payment approval and order status.
+
+## Rebuild the Dawn download
+
+From the same source revision, use Node.js 24 and Python 3 to generate a new
+ZIP without installing dependencies. The [builder](package_dawn.py) runs the
+preparation script in a temporary directory. It leaves local theme edits alone
+and refuses to overwrite an existing ZIP.
+
+```sh
+python3 -I -B examples/shopify/package_dawn.py Bitpont-Dawn-Cart.zip
+node --test tests/shopify/package.test.mjs
+```
+
+After extraction check `SHA256SUMS` from inside `bitpont-dawn` with
+`shasum -a 256 -c SHA256SUMS` or `sha256sum -c SHA256SUMS`. For an upgrade,
+check the served script separately against the digest in the extracted guide.
 
 ## Run the offline fixtures
 
