@@ -16,10 +16,16 @@ function checkout() {
   assert.ok(script, 'The checkout must wait for a current review before displaying funding');
   const handlers = new Map();
   const items = Array.from(markup.matchAll(/<li hidden data-source="([^"]+)"><a [^>]+href="([^"]+)"/g),
-    ([, source, href]) => ({ hidden: true, dataset: { source }, href }));
-  let picker;
-  const list = { children: items, before(label) { assert.ok(label.children.includes(picker)); } };
-  const panel = { open: false, hidden: true, querySelector: s => s === 'ul.bitpont-sources' ? list : null };
+    ([, source, href]) => {
+      const item = { hidden: true, dataset: { source }, querySelector: s => s === 'a' ? item.link : null };
+      item.link = { href, target: '_blank', rel: 'noopener noreferrer', closest: s => s === 'li' ? item : null };
+      return item;
+    });
+  let picker, jqueryChange;
+  const list = { children: items,
+    addEventListener(type, fn) { on(this, type, fn); },
+    before(label) { assert.ok(label.children.includes(picker)); } };
+  const panel = { dataset: { picker: /data-picker="([^"]+)/.exec(markup)[1] }, open: false, hidden: true, querySelector: s => s === 'ul.bitpont-sources' ? list : null };
   const method = { checked: true, disabled: false };
   const form = {
     querySelector(selector) {
@@ -49,7 +55,11 @@ function checkout() {
   }
   function jQuery(target) {
     if (typeof target === 'function') return target(jQuery);
-    return { on(events, fn) { on(target, events, fn); return this; } };
+    return { on(events, fn) {
+      if (target === picker && events === 'change') jqueryChange = fn;
+      on(target, events, fn);
+      return this;
+    } };
   }
   const window = { addEventListener(name, fn) { on(window, name, fn); } };
   function Option(text, value = text) { Object.assign(this, { text, value }); }
@@ -65,7 +75,15 @@ function checkout() {
   return { panel, method, form, signal, send, refresh, items,
     get picker() { return picker; },
     choose(index) { picker.selectedIndex = index; emit(picker, 'change'); },
-    visible: () => items.filter(item => !item.hidden).map(item => item.href),
+    activate(index, type) {
+      let allowed = true;
+      emit(list, type, { type, button: type === 'mouseup' ? 2 : 0,
+        target: { closest: s => s === 'a' ? items[index - 1].link : s === 'li' ? items[index - 1] : null },
+        preventDefault() { allowed = false; } });
+      return allowed;
+    },
+    jqueryChoose(index) { picker.selectedIndex = index; jqueryChange?.(); },
+    visible: () => items.filter(item => !item.hidden).map(item => item.link.href),
     submit: () => emit(form, 'checkout_place_order', {}),
     resetForm: () => emit(form, 'reset', {}),
     restore: () => emit(window, 'pageshow', { persisted: true }) };
@@ -157,7 +175,7 @@ test('only an explicit local source choice reveals the matching fixed market', (
   assert.deepEqual(c.picker.options.slice(1).map(o => o.text), sources);
   for (const [i, chain] of ['base', 'ethereum', 'arbitrum', 'optimism', 'solana', 'evm-56'].entries()) {
     c.choose(i + 1);
-    const path = i ? 'bridge/' + chain + '/usdc/base/usdc/#bridgeTicket' : 'swap/base/eth/usdc/#swap-workspace';
+    const path = i ? 'bridge/' + chain + '/usdc/base/usdc/#sourceToken' : 'swap/base/eth/usdc/#swap-workspace';
     assert.deepEqual(c.visible(), ['https://www.bitpont.com/' + path]);
   }
   c.choose(0);
@@ -204,4 +222,96 @@ test('a native form reset discards the old route without waiting for a select ch
   c.refresh();
   assert.equal(c.picker.selectedIndex, 0);
   assert.deepEqual(c.visible(), []);
+});
+
+test('theme changes and clearing the source through jQuery cannot leave an old link', () => {
+  const c = checkout();
+  c.refresh();
+  c.choose(5);
+  c.jqueryChoose(2);
+  assert.deepEqual(c.visible(), ['https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken']);
+  c.jqueryChoose(0);
+  assert.deepEqual(c.visible(), []);
+});
+
+test('the original option identifies its market even after a theme inserts another choice', () => {
+  const c = checkout();
+  c.refresh();
+  c.picker.options.splice(1, 0, { text: 'ETH on Base', value: 'ETH on Base' });
+  c.choose(1);
+  assert.deepEqual(c.visible(), []);
+  c.choose(2);
+  assert.deepEqual(c.visible(), ['https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace']);
+  c.picker.options[2].text = 'USDC on Ethereum';
+  c.choose(2);
+  assert.deepEqual(c.visible(), []);
+  c.choose(-1);
+  assert.deepEqual(c.visible(), []);
+});
+
+test('a cached six-market panel cannot reuse a review for another selector version', () => {
+  const c = checkout();
+  c.panel.dataset.picker = 'source';
+  c.refresh();
+  assert.equal(c.panel.hidden, true);
+  assert.deepEqual(c.visible(), []);
+});
+
+test('stale links are blocked even when a theme changes the checkout silently', () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
+    const c = checkout();
+    for (const change of [() => { c.picker.selectedIndex = 0; }, () => { c.picker.selectedIndex = 4; },
+      () => { c.method.checked = false; }, () => { c.method.disabled = true; }, () => { c.form.processing = true; }]) {
+      Object.assign(c.method, { checked: true, disabled: false });
+      c.form.processing = false;
+      c.refresh();
+      c.panel.open = true;
+      c.choose(2);
+      assert.equal(c.activate(2, type), true);
+      change();
+      assert.equal(c.activate(2, type), false);
+      assert.deepEqual(c.visible(), []);
+    }
+  }
+});
+
+test('a WooCommerce notice without an order error keeps the refreshed picker available', () => {
+  const c = checkout();
+  c.refresh();
+  c.choose(2);
+  const notice = { ...success, result: 'failure', has_errors: false,
+    messages: '<div class="woocommerce-message" role="alert">Coupon applied</div>' };
+  c.send()(notice);
+  assert.equal(c.panel.hidden, false);
+  assert.deepEqual(c.visible(), []);
+  assert.equal(c.picker.selectedIndex, 0);
+  c.choose(3);
+  assert.equal(c.visible().length, 1);
+  const old = c.send();
+  c.send()({ ...notice, has_errors: true });
+  old(notice);
+  assert.equal(c.panel.hidden, true);
+  for (const change of [{ has_errors: true }, { has_errors: undefined }, { has_errors: 'false' },
+    { has_errors: 0 }, { result: 'unknown' }, { reload: true }, { messages: '' }, { messages: ' ' }, { messages: null }, { messages: {} }, { fragments: {} }]) {
+    c.refresh();
+    c.choose(5);
+    c.send()({ ...notice, ...change });
+    assert.equal(c.panel.hidden, true);
+    assert.deepEqual(c.visible(), []);
+  }
+});
+
+test('a rewritten market or lost tab isolation cannot open from the picker', () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
+    for (const key of ['href', 'target', 'rel']) {
+      const c = checkout();
+      c.refresh();
+      c.panel.open = true;
+      c.choose(2);
+      assert.equal(c.activate(2, type), true);
+      c.items[1].link[key] = key === 'href' ? c.items[4].link.href : '';
+      assert.equal(c.activate(2, type), false);
+      assert.deepEqual(c.visible(), []);
+    }
+  }
 });
