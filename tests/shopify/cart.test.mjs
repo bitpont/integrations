@@ -100,3 +100,136 @@ test('four static, opt-in markets with no cart fields or referrer', () => {
     'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken'
   ]);
 });
+
+test('Dawn staging wraps the same Liquid in an inert template and refuses to overwrite', async t => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { fileURLToPath } = await import('node:url');
+  const { spawnSync } = await import('node:child_process');
+  const cwd = mkdtempSync(join(tmpdir(), 'bitpont-cart-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const file = name => new URL('../../examples/shopify/' + name, import.meta.url);
+  const stage = () => spawnSync(process.execPath, [fileURLToPath(file('prepare-dawn.mjs'))], { cwd });
+  const result = stage();
+  assert.equal(result.status, 0, result.stderr.toString());
+  const output = name => readFileSync(join(cwd, 'bitpont-dawn', name), 'utf8');
+  const section = output('sections/bitpont-usdc.liquid');
+  assert.equal(output('assets/bitpont-dawn.js'), readFileSync(file('bitpont-dawn.js'), 'utf8'));
+  assert.notEqual(stage().status, 0);
+  assert.equal(output('sections/bitpont-usdc.liquid'), section);
+  const [body, schema] = section.split('{% schema %}');
+  assert.equal(schema, source.split('{% schema %}')[1]);
+  const dawn = new Liquid({ strictFilters: true });
+  dawn.registerFilter('asset_url', name => '/assets/' + name);
+  const view = (overrides = {}, enabled = true, mode = 'page') => dawn.parseAndRenderSync(body, {
+    request: { page_type: 'cart' }, settings: { cart_type: mode },
+    section: { settings: { enable_help: enabled } },
+    cart: { currency: { iso_code: 'USD' }, total_price: 2500, item_count: 1, items: [item], ...overrides }
+  }).trim();
+  const valid = view();
+  assert.match(valid, /<script src="\/assets\/bitpont-dawn.js" defer="defer"><\/script>/);
+  assert.equal(valid.match(/<template data-bitpont-dawn>([\s\S]*?)<\/template>/)[1].trim(), render());
+  assert.doesNotMatch(valid.replace(/<template[\s\S]*?<\/template>/, ''), /href=|<form/);
+  assert.match(valid, /<div data-bitpont-help><\/div>/);
+  assert.equal(view({}, false), '');
+  assert.equal(view({}, true, 'drawer'), '');
+  assert.equal(view({}, true, 'notification'), '');
+  for (const cart of [{ item_count: 0 }, { currency: { iso_code: 'EUR' } },
+    { items: [{ ...item, error_message: 'Unavailable' }] }, { items: [{ ...item, gift_card: true }] }]) {
+    assert.equal(view(cart), '');
+  }
+});
+
+async function pageCart() {
+  const { runInNewContext } = await import('node:vm');
+  const asset = readFileSync(new URL('../../examples/shopify/bitpont-dawn.js', import.meta.url), 'utf8');
+  const callbacks = {};
+  const requests = [];
+  const input = { validity: { valid: true }, value: '1', defaultValue: '1' };
+  const error = { textContent: '' };
+  const shell = { classList: { contains: () => false }, querySelectorAll: () => [input] };
+  const host = { isConnected: true, hasChildNodes: () => false, replaceChildren(node) { this.action = node; } };
+  const wrapper = { id: 'shopify-section-template--123__help', querySelector: () => host };
+  const original = {
+    isConnected: true, closest: () => wrapper, innerHTML: render(),
+    content: { cloneNode: () => 'local links' }
+  };
+  const events = { addEventListener(type, fn) { callbacks[type] = fn; } };
+  const saves = new Set();
+  runInNewContext(asset, {
+    Set, URL, AbortController, setTimeout, clearTimeout, window: events,
+    location: { href: 'https://store.example/fr/cart?note=private#cart' },
+    customElements: { get: () => ({ pendingQuantitySaves: saves }) },
+    PUB_SUB_EVENTS: { cartUpdate: 'cart-update' },
+    subscribe(type, fn) { callbacks[type] = fn; },
+    document: {
+      ...events,
+      getElementById: () => shell,
+      querySelector: selector => selector === 'cart-drawer' ? null : shell,
+      querySelectorAll: selector => selector.startsWith('template') ? [original] : [error],
+      createElement: () => ({
+        set innerHTML(html) {
+          this.content = { childElementCount: 1, firstElementChild: {
+            id: wrapper.id, querySelector: () => ({ innerHTML: html })
+          } };
+        }
+      })
+    },
+    fetch(url, options) {
+      // Ignore abort to verify that an old response still cannot restore actions.
+      return new Promise(resolve => requests.push({ url, options,
+        finish: (html = original.innerHTML) => resolve({ ok: true, text: async () => html })
+      }));
+    }
+  });
+  const edit = () => callbacks.input({ target: { closest: () => true } });
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  const saved = async () => {
+    saves.add('pending');
+    callbacks['cart-update']({ source: 'cart-items', cartData: { item_count: 1 } });
+    saves.clear();
+    await tick();
+  };
+  return { host, error, callbacks, requests, edit, saved, tick };
+}
+
+test('Dawn restores only the last matching local section after a successful save', async () => {
+  const { host, error, requests, edit, saved, tick } = await pageCart();
+  assert.equal(host.action, 'local links');
+  assert.equal(requests.length, 0);
+  edit();
+  assert.equal(host.action, undefined);
+  await saved();
+  assert.equal(requests[0].url.href, 'https://store.example/fr/cart?section_id=template--123__help');
+  assert.equal(requests[0].options.cache, 'no-store');
+  assert.equal(requests[0].options.referrerPolicy, 'no-referrer');
+  edit();
+  assert.ok(requests[0].options.signal.aborted);
+  await saved();
+  requests[1].finish('unavailable');
+  requests[0].finish();
+  await tick();
+  assert.equal(host.action, undefined);
+  error.textContent = 'Out of stock';
+  await saved();
+  assert.equal(requests.length, 2);
+  error.textContent = '';
+  await saved();
+  requests[2].finish();
+  await tick();
+  assert.equal(host.action, 'local links');
+});
+
+test('Dawn clears on Shopify cart events and ignores a late save after pagehide', async () => {
+  for (const type of ['lines-update', 'error', 'discount-update']) {
+    const { host, callbacks } = await pageCart();
+    callbacks['shopify:cart:' + type]();
+    assert.equal(host.action, undefined);
+  }
+  const { host, callbacks, saved, requests } = await pageCart();
+  callbacks.pagehide();
+  await saved();
+  assert.equal(requests.length, 0);
+  assert.equal(host.action, undefined);
+});
