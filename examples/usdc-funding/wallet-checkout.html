@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Bitpont · Fund a Base checkout</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--green:#006456;--ink:#123630;--muted:#465e58;--line:#cbdcd7}
+body{overflow-wrap:anywhere;margin:0;background:linear-gradient(155deg,#e8f4ef,#f5f8f7 54%);min-height:100vh;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{width:min(948px,92%);margin:clamp(14px,4vw,48px) auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+header{padding:0 0 14px;border-bottom:1px solid var(--line)}
+header strong{font-size:24px;letter-spacing:-1px}
+header span,.tag{max-width:100%;font-size:13px;font-weight:650;border-radius:20px;background:#d9ede7;padding:5px 10px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.13;letter-spacing:-.04em;margin:24px 0 8px}
+h2{font-size:18px;line-height:1.25;letter-spacing:-.025em}
+p,details{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 14px}
+section{min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 3px 12px #16413708}
+.price{display:block;font-size:clamp(26px,4vw,34px);font-weight:680;letter-spacing:-.035em;font-variant-numeric:tabular-nums;margin:6px 0 12px}
+label,button{font-weight:600}
+label{display:block;font-size:14px;margin:11px 0 5px}
+button,select,#panel>div>a{font:inherit;color:inherit;width:100%;min-width:0;min-height:46px;border:1px solid #80978e;border-radius:10px;padding:8px 11px;background:white}
+button,#panel>div>a{font-weight:650;cursor:pointer;text-align:center;border-color:transparent;background:var(--green);color:white}
+button:disabled,select:disabled{opacity:.52;cursor:default}
+button:hover:not(:disabled),#panel>div>a:hover{background:#063c35}
+#panel>p{margin:4px 0 12px}#panel>div>a{line-height:1.35}
+#panel>div>a{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px;padding:10px 12px}
+#panel>div>a::after{content:'↗';margin-left:.5em}
+#panel>div>p{font-size:14px;margin-top:10px}
+#panel>button:last-child{background:#f1f6f4;color:#264d46;margin-top:10px}
+#panel>button:last-child:hover{background:#deede7}
+#refresh{font-size:14px;color:var(--green);background:transparent;padding:0;width:auto;text-decoration:underline;text-underline-offset:3px}
+#panel[data-repriced] > button:first-of-type, #panel[data-repriced] > p {display:none}
+#notice:not(:empty){font-size:15px;background:#f5f7ea;padding:12px;border-radius:8px;margin:6px 0 10px}
+#source-note{margin-top:7px;font-size:14px;color:var(--ink)}.hint{font-size:14px;line-height:1.5;margin:12px 0 0}
+a{color:var(--green);text-underline-offset:3px}
+footer,details,.note{font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:14px}
+footer a,summary{display:inline-flex;align-items:center;min-height:44px}
+summary{display:list-item;padding:12px 0;cursor:pointer;color:var(--green)}
+details{overflow-wrap:anywhere}
+#license{white-space:pre-wrap;font-size:13px;margin:16px 0}
+:focus-visible{outline:3px solid #5b65ae;outline-offset:3px}
+@media(max-width:720px){
+  header{padding-bottom:10px}header strong{font-size:21px}header span{font-size:12px}
+  .grid{grid-template-columns:1fr;gap:10px;margin:13px 0}
+  h1{margin-top:15px}section{padding:14px}h2{font-size:17px}
+  .lead,.note{font-size:14px}
+  .price{margin:1px 0 3px}label{margin-top:7px}
+  select{padding-inline:6px}
+  .row{gap:0 8px}
+  .note{padding:0 2px}
+}
+@media(max-width:350px){
+  select{font-size:15px}
+  main{margin:8px auto}
+  header{padding-bottom:6px}
+  .grid{margin:9px 0;gap:7px}
+  h1{margin-top:9px;margin-bottom:4px}
+  section{padding:10px 12px}
+  #source-note{margin-top:5px}
+  label{margin:5px 0 3px}
+  #panel>p{margin:1px 0 7px}
+  #panel>div>a{margin-top:7px;line-height:1.28}
+  #refresh{min-height:44px}
+}
+header strong{display:flex;align-items:center;gap:8px;color:var(--green)}
+header strong::before{content:'';display:block;width:17px;height:17px;transform:rotate(45deg);border:4px solid currentColor;border-radius:4px;box-shadow:inset 0 0 0 3px #f1f6f4;background:currentColor}
+.tag{background:#e5edfe;color:#234991}
+#minimum{display:none;font-size:14px;color:#11463b;font-weight:625;margin:4px 0 9px;border-left:3px solid #47947f;padding:5px 9px;background:#eff8f4}
+#review-box:has(#panel>div>a) #minimum{display:block}
+#panel:has(>div>a)>button:first-of-type{background:white;border-color:#94aba4;color:var(--green)}
+#panel:has(>div>a)>button:first-of-type:hover{background:#e5f3ed}
+@media(max-width:350px){
+ #panel>p:has(+button+div:empty){font-size:13px;line-height:1.28}
+ #minimum{font-size:13px;line-height:1.35}
+}
+#source-note{line-height:1.35}
+#panel>div>p a{font-weight:700}
+@media(max-width:350px){
+ header strong::before{width:12px;height:12px;border-width:3px}
+ header strong{font-size:19px}
+ #source-note{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>bitpont</strong><span>Demo · No wallet or payment</span></header>
+<h1>Fund a Base checkout</h1>
+<p class="lead">Try a swap or bridge for a USDC shortfall.</p>
+<div class="grid">
+<section aria-labelledby="order">
+  <div class="row"><h2 id="order">Order total</h2><span class="tag">Base</span></div>
+  <span class="price" id="total" aria-live="polite">25.01 USDC</span>
+  <label for="sample">Scenario and Base balance</label>
+  <select id="sample">
+    <option value="short">Open · 18.01 USDC</option>
+    <option value="wallet">Wallet only · 18.01 USDC</option>
+    <option value="covered">Open · 25.01 USDC</option>
+    <option value="gas">No source gas · 18.01 USDC</option>
+    <option value="short-source">Low source funds · 18.01 USDC</option>
+    <option value="precision">Wrong decimals · BNB only</option>
+    <option value="account">Wallet account changes</option>
+    <option value="wrong">Wrong wallet network</option>
+    <option value="mismatch">Gas from another network</option>
+    <option value="expired">Expired gas estimate</option>
+    <option value="discount">Total drops to 18.01 USDC</option>
+    <option value="changed">Changed invoice amount</option>
+    <option value="pending">Payment pending</option>
+    <option value="paid">Already paid</option>
+  </select>
+  <label for="source">Funding source</label>
+  <select id="source" aria-describedby="source-note">
+    <option value="bnb-usdc">Binance-Peg USDC on BNB</option>
+    <option value="avalanche-usdc">USDC on Avalanche C-Chain</option>
+    <option value="polygon-usdc">USDC on Polygon PoS</option>
+    <option value="arbitrum-usdc">USDC on Arbitrum One</option>
+    <option value="optimism-usdc">USDC on OP Mainnet</option>
+    <option value="ethereum-usdc">USDC on Ethereum</option>
+    <option value="base-eth">ETH on Base</option>
+    <option value="skip">Skip funding</option>
+  </select>
+  <p id="source-note" class="hint" role="status"></p>
+</section>
+<section id="review-box" aria-labelledby="review">
+  <div class="row"><h2 id="review">Funding review</h2><button id="refresh" type="button">Refresh terms</button></div>
+  <p id="notice" role="status"></p>
+  <p id="minimum">Require a live quote with at least 7 USDC on Base after fees.</p>
+  <div id="panel"></div>
+  <p class="hint">Use your own Base address. Checks last up to 15 seconds and terms last 30 seconds. Refresh terms to retry.</p>
+  <noscript>Enable JavaScript to run the sample.</noscript>
+</section>
+</div>
+<p class="note">The checks run offline. Market and fee links open Bitpont in a new tab. Bitpont can earn fees. Bridge charges, gas and approval costs can make a small transfer expensive. Check the recipient and minimum received on a fresh quote. Confirm the Base credit and check ETH for gas before approving a separate payment.</p>
+<footer>
+  <details>
+    <summary>About this sample and license</summary>
+    <p>This independent Bitpont example uses simulated orders and providers. The checkout uses the Coinbase Business adapter. Wallet only checks a balance target without an invoice. Both paths use the selected wallet adapter. The sample checks 8 Binance-Peg USDC from BNB Smart Chain, 8 native USDC for other bridges or 0.009 ETH for a swap. On BNB Smart Chain (56) the token has 18 decimals and its contract is 0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d. On Base (8453) use native USDC at 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 with six decimals. The BNB fixture starts with 9 Binance-Peg USDC and 0.003 BNB. To simulate gas, approvals and extra charges it reserves 0.002 BNB on BNB Smart Chain, 0.06 AVAX on Avalanche C-Chain, 0.6 POL on Polygon PoS and 0.002 ETH on the other networks. These sample amounts are for testing only. In a real checkout, keep merchant records and authenticated checks on the server. No external requests are needed for this sample.</p>
+    <div id="license">See LICENSE at the repository root.</div>
+  </details>
+</footer>
+</main>
+<script type="module" src="./wallet-checkout.mjs"></script>
+</body>
+</html>
