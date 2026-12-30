@@ -24,6 +24,8 @@ For a browser with multiple extensions, [check the wallet chosen in a mipd picke
 
 For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts.
 
+For the Stripe Payment Element, [offer Base or Solana USDC markets after a shopper selects crypto](STRIPE.md).
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Check a Safe payout batch on Base
