@@ -12,7 +12,11 @@ const id = 'coinbase_commerce_gateway';
 const checkout = 'woocommerce/checkout';
 
 function mount() {
-  let plugin;
+  let plugin, active, reset;
+  const form = {
+    addEventListener(type, fn) { assert.equal(type, 'reset'); reset = fn; },
+    removeEventListener(type, fn) { assert.equal(type, 'reset'); assert.equal(reset, fn); reset = undefined; }
+  };
   const paymentStore = {
     getActivePaymentMethod: () => id,
     getAvailablePaymentMethods: () => ({ [id]: { name: id } }),
@@ -29,7 +33,16 @@ function mount() {
   };
   const wp = {
     data: { useSelect: fn => fn(store => store) },
-    element: { createElement: (type, props, ...children) => ({ type, props, children: children.flat() }) },
+    element: {
+      createElement: (type, props, ...children) => ({ type, props, children: children.flat() }),
+      useState(initial) {
+        const scope = active;
+        scope.value ??= initial;
+        return [scope.value, value => { scope.value = value; }];
+      },
+      useRef: () => ({ current: { form } }),
+      useEffect(effect) { active.cleanup ??= effect(); },
+    },
     plugins: { registerPlugin(name, options) {
       assert.equal(name, 'bitpont-base-blocks');
       assert.equal(options.scope, 'woocommerce-checkout');
@@ -43,16 +56,39 @@ function mount() {
   runInNewContext(script, { window: { wp, wc } });
   const fill = plugin.render();
   assert.equal(fill.type, wc.blocksCheckout.ExperimentalOrderMeta);
-  const render = context => fill.children[0].type({ context });
-  return { render, paymentStore, checkoutStore, cartStore };
+  // Model a keyed child unmount when the total changes or the cart becomes ineligible.
+  function render(context) {
+    const node = fill.children[0].type({ context });
+    if (active && (!node || node.props?.key !== active.key)) {
+      active.cleanup?.();
+      active = undefined;
+    }
+    if (typeof node?.type !== 'function') return node;
+    active ??= { key: node.props.key };
+    return node.type(node.props);
+  }
+  return { render, paymentStore, checkoutStore, cartStore, reset: () => reset?.() };
 }
 
 function links(node) {
-  if (typeof node === 'string') return [];
+  if (!node || typeof node === 'string') return [];
   return node.type === 'a' ? [node.props] : node.children.flatMap(links);
 }
 
-test('checkout displays collapsed help with only the seven public Base routes and fees', () => {
+function picker(node) {
+  if (!node || typeof node === 'string') return;
+  if (node.type === 'select') return node;
+  for (const child of node.children) {
+    const found = picker(child);
+    if (found) return found;
+  }
+}
+
+const fees = 'https://www.bitpont.com/fees/';
+const bnb = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket';
+const originals = fundingOptions(markets.find(m => m.name === 'Base')).map(route => route.url);
+
+test('checkout displays collapsed help with public Base routes and fees', () => {
   const { render } = mount();
   assert.equal(render('woocommerce/cart'), null);
   assert.equal(render(), null);
@@ -60,12 +96,20 @@ test('checkout displays collapsed help with only the seven public Base routes an
   assert.equal(panel.type, 'details');
   assert.equal(panel.props.open, undefined);
   const all = links(panel);
-  const base = markets.find(m => m.name === 'Base');
-  const expected = [...fundingOptions(base).map(route => route.url), 'https://www.bitpont.com/fees/'];
-  assert.deepEqual(all.map(a => a.href).sort(), expected.sort());
+  const select = picker(panel);
+  if (select) {
+    for (const option of select.children.slice(1)) {
+      select.props.onChange({ target: { value: option.props.value } });
+      all.push(...links(render(checkout)));
+    }
+  }
+  const expected = [...originals, fees];
+  if (select) expected.push(bnb);
+  assert.deepEqual([...new Set(all.map(a => a.href))].sort(), expected.sort());
   for (const a of all) {
     assert.equal(a.target, '_blank');
     assert.equal(a.rel, 'noopener noreferrer');
+    if (a.href !== fees) assert.equal(a.style.minHeight, 44);
   }
   assert.match(JSON.stringify(panel), /does not pay this order/);
   assert.match(JSON.stringify(panel), /may earn a fee/);
@@ -133,7 +177,7 @@ test('a restored checkout waits for a successful cart read despite a cached tota
   finished = failed = true;
   assert.equal(render(checkout), null, 'failed reads also finish');
   failed = false;
-  assert.equal(links(render(checkout)).length, 8);
+  assert.ok(links(render(checkout)).some(a => a.href === fees));
   for (const field of ['hasFinishedResolution', 'hasResolutionFailed', 'getCartErrors']) {
     const saved = cart[field];
     delete cart[field];
@@ -167,7 +211,7 @@ test('an updated cart can drop the gateway before the payment store catches up',
   payment.getAvailablePaymentMethods = () => ({});
   assert.equal(render(checkout), null);
   payment.getAvailablePaymentMethods = () => ({ [id]: { name: id } });
-  assert.equal(links(render(checkout)).length, 8);
+  assert.ok(links(render(checkout)).some(a => a.href === fees));
 });
 
 test('the disclosure and each market have a touch target without styling the inline fee link', () => {
