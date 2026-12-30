@@ -42,11 +42,12 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
         item.to?.chainId===route.to.chain && item.to?.address===route.to.address &&
         item.amount===body.amount && item.slippageBps===slippageBps && item.feeBps===40 &&
         item.feeRecipient==='0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419' &&
-        item.feeAmount===expected && BigInt(item.netInput)+BigInt(item.feeAmount)===BigInt(item.amount));
+        item.feeAmount===expected && Number.isSafeInteger(item.expiresAt) && item.expiresAt>started &&
+        BigInt(item.netInput)+BigInt(item.feeAmount)===BigInt(item.amount));
       checkSwapMinimum(item.output,item.minimum,slippageBps,'sui');
       const venues=Array.isArray(item.venues)?item.venues.filter(v=>typeof v==='string'&&/^[A-Za-z0-9 _-]{1,48}$/.test(v)):[];
       const name=venues[0]||item.label;
-      check(typeof name==='string'&&name.length>0&&!seen.has(name)); seen.add(name);
+      check(typeof name==='string'&&/^[A-Za-z0-9 _-]{1,48}$/.test(name)&&!seen.has(name)); seen.add(name);
       return {provider:'sui-'+index,providerName:name,amountOut:item.output,minOut:item.minimum,
         feeBps:item.feeBps,expectedFeeBaseUnits:item.feeAmount,feeRecipient:item.feeRecipient};
     });
