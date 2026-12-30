@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bitpont Base USDC help for classic checkout
  * Description: Optional funding links inside CoderPress Coinbase Business Gateway 2.0.0 on USD stores. No payment processing.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce, commerce-coinbase-for-woocommerce
  */
@@ -34,6 +34,7 @@ jQuery(function ($) {
     const form = document.querySelector('form.checkout');
     if (!form) return;
     let revision = 0;
+    let pendingCoupons = 0;
     let ready = false;
     const clearChoice = new WeakMap();
 
@@ -66,7 +67,9 @@ jQuery(function ($) {
         function currentChoice() {
             const option = select.options[select.selectedIndex];
             const choice = sources.get(option);
-            if (!choice || panel.hidden || select.disabled || option.disabled) return;
+            // A theme can replace the select or disable a surrounding fieldset.
+            if (!choice || panel.hidden || panel.querySelector('select') !== select ||
+                select.matches(':disabled') || option.disabled) return;
             const { item, link, href } = choice;
             if (option.text === item.dataset.source && option.value === item.dataset.source &&
                 link.href === href && link.target === '_blank' && link.rel === 'noopener noreferrer') return choice;
@@ -91,8 +94,8 @@ jQuery(function ($) {
         for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
             list.addEventListener(type, checkChoice);
         }
-        // Listen to both native changes and jQuery changes from checkout themes.
-        $(select).on('change', showChoice);
+        // The visible option can change before the theme commits a change event.
+        $(select).on('input change', showChoice);
         clearChoice.set(panel, () => {
             select.selectedIndex = Array.from(select.options).indexOf(blank);
             showChoice();
@@ -104,7 +107,7 @@ jQuery(function ($) {
     const panelSelector = '.payment_box.payment_method_coinbase_commerce_gateway .bitpont-base-help';
     function eligible() {
         const method = form.querySelector('#payment_method_coinbase_commerce_gateway');
-        return ready && method?.checked && !method.disabled && !form.classList.contains('processing');
+        return ready && method?.checked && !method.matches(':disabled') && !form.classList.contains('processing');
     }
     function render() {
         const panel = form.querySelector(panelSelector);
@@ -122,7 +125,7 @@ jQuery(function ($) {
     }
 
     $(document.body).on('update_checkout checkout_error', reset).on('payment_method_selected', render);
-    $(form).on('checkout_place_order reset', reset);
+    $(form).on('checkout_place_order submit reset', reset);
     window.addEventListener('pagehide', reset);
     window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
 
@@ -132,7 +135,14 @@ jQuery(function ($) {
         const action = /[?&]wc-ajax=(update_order_review|apply_coupon|remove_coupon)(&|$)/.exec(settings.url);
         if (!action) return;
         reset();
-        if (action[1] !== 'update_order_review') return;
+        if (action[1] !== 'update_order_review') {
+            pendingCoupons++;
+            request.always(() => { pendingCoupons--; });
+            return;
+        }
+        // A review started during a coupon change can finish after it and
+        // still describe the old cart. Wait for WooCommerce's next review.
+        if (pendingCoupons) return;
         const started = revision;
         request.done(function (data) {
             if (started !== revision) return;
