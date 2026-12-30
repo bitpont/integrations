@@ -60,6 +60,12 @@ function totals(batch, owner) {
   return { count: payouts.length, total, payouts };
 }
 
+function samePayouts(before, after) {
+  return !!before && before.count === after?.count &&
+    before.payouts.every(({ recipient, amount }, i) =>
+      recipient === after.payouts[i].recipient && amount === after.payouts[i].amount);
+}
+
 function compare(summary, available, source) {
   if (!summary || available === undefined) return { state: 'unsupported' };
   const { count, total } = summary;
@@ -87,14 +93,20 @@ export async function readSafePayouts(sdk, batch, options = {}) {
   const summary = totals(batch, owner);
   const reserve = units(reservedUnits);
   if (!summary || reserve === undefined) return { state: 'unsupported' };
-  let lastCheck = Date.now();
-  let validUntil = lastCheck + 15000;
+  const started = Date.now();
+  const tick = performance.now();
+  let lastCheck = started;
+  let validUntil = started + 15000;
   let timer;
   const unavailable = { state: 'unavailable' };
   function stop() {
     const now = Date.now();
-    if (signal?.aborted || now < lastCheck || now >= validUntil) throw Error('Refresh Safe review');
+    // A delayed timer and a clock correction must not extend either deadline.
+    const elapsed = performance.now() - tick;
+    const remaining = Math.floor(Math.min(validUntil - now, validUntil - started - elapsed));
+    if (signal?.aborted || now < lastCheck || elapsed < 0 || !(remaining > 0)) throw Error('Refresh Safe review');
     lastCheck = now;
+    return now + remaining;
   }
   async function checkSafe() {
     stop();
@@ -127,7 +139,7 @@ export async function readSafePayouts(sdk, batch, options = {}) {
     stop();
     const available = BigInt(balance) - reserve;
     if (available < 0n) return unavailable;
-    return { ...compare(summary, available, source), validUntil };
+    return compare(summary, available, source);
   }
   let cancel;
   const timeout = new Promise(resolve => {
@@ -140,15 +152,93 @@ export async function readSafePayouts(sdk, batch, options = {}) {
     if (result === unavailable || options.signal !== signal || options.source !== source ||
         address(options.safeAddress) !== owner || options.reservedUnits !== reservedUnits) return unavailable;
     // Equal totals can hide a changed beneficiary or a redistribution between payouts.
-    const current = totals(batch, owner);
-    if (current?.count !== summary.count || current.payouts.some(({ recipient, amount }, i) =>
-      recipient !== summary.payouts[i].recipient || amount !== summary.payouts[i].amount)) return unavailable;
-    stop();
-    return result;
+    if (!samePayouts(summary, totals(batch, owner))) return unavailable;
+    return { ...result, validUntil: stop() };
   } catch {
     return unavailable;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
   }
+}
+
+// Optional browser view. The host owns the check button, batch and source picker.
+export function mountSafePayoutReview(root, sdk) {
+  const doc = root.ownerDocument;
+  const lifetime = new AbortController();
+  let active, timer;
+
+  function invalidate() {
+    if (lifetime.signal.aborted) return;
+    clearTimeout(timer);
+    root.replaceChildren();
+    active?.abort();
+    active = undefined;
+  }
+
+  async function check(batch, options = {}) {
+    invalidate();
+    if (lifetime.signal.aborted || doc.hidden || options.signal?.aborted) return;
+    const controller = active = new AbortController();
+    const { safeAddress, source, reservedUnits, signal } = options;
+    signal?.addEventListener('abort', invalidate, { once: true, signal: controller.signal });
+    const payouts = totals(batch, safeAddress);
+    root.textContent = 'Checking Base USDC…';
+    const result = await readSafePayouts(sdk, batch, { safeAddress, source, reservedUnits, signal: controller.signal });
+    if (controller !== active) return;
+
+    function unchanged() {
+      return !doc.hidden && options.signal === signal && options.safeAddress === safeAddress &&
+        options.source === source && options.reservedUnits === reservedUnits &&
+        samePayouts(payouts, totals(batch, safeAddress));
+    }
+    if (!result.validUntil) {
+      root.textContent = 'Could not verify this payout. Check the batch, Safe and balance again.';
+      return;
+    }
+    const now = Date.now();
+    const remaining = result.validUntil - now;
+    const end = performance.now() + remaining;
+    if (!unchanged() || !(remaining > 0)) return invalidate();
+    timer = setTimeout(invalidate, remaining);
+    if (result.state === 'covered') {
+      root.textContent = 'Base USDC covers this batch. Review the payout separately.';
+      return;
+    }
+    const digits = result.missingUnits.padStart(7, '0');
+    const gap = digits.slice(0, -6) + ('.' + digits.slice(-6)).replace(/\.?0+$/, '');
+    root.textContent = gap + ' USDC needed on Base.';
+    if (!result.url) return;
+
+    const note = doc.createElement('p');
+    note.textContent = 'Bitpont may earn fees. Check the destination Safe, gas, fees and minimum received. ' +
+      'Confirm the Base credit before approving the payout separately.';
+    const link = doc.createElement('a');
+    link.textContent = result.label;
+    link.href = result.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    function guard(event) {
+      const wall = Date.now();
+      if (controller !== active || !unchanged() || wall < now ||
+          wall >= result.validUntil || performance.now() >= end) {
+        event.preventDefault();
+        if (controller === active) invalidate();
+        return;
+      }
+      // Inspecting a link or cancelling a click must not consume a fresh review.
+      if ((event.type === 'click' && event.button === 0) || (event.type === 'auxclick' && event.button === 1)) {
+        setTimeout(() => { if (!event.defaultPrevented && controller === active) invalidate(); }, 0);
+      }
+    }
+    for (const type of ['click', 'auxclick', 'contextmenu']) link.addEventListener(type, guard);
+    root.append(note, link);
+  }
+
+  const events = { signal: lifetime.signal };
+  doc.addEventListener('visibilitychange', invalidate, events);
+  doc.addEventListener('freeze', invalidate, events);
+  doc.defaultView.addEventListener('pagehide', invalidate, events);
+  invalidate();
+  return { check, invalidate, destroy() { invalidate(); lifetime.abort(); } };
 }
