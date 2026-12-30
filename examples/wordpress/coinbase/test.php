@@ -102,9 +102,9 @@ foreach ( $cases as $case ) {
     invoke( 'woocommerce_before_template_part', $name, '', '', [ 'gateway' => $gateway ] );
     $result = invoke( 'woocommerce_gateway_description', $text, $id );
     if ( in_array( $case, [ 'live', 'refresh', 'empty description', 'matching constants' ], true ) ) {
-        check( str_starts_with( $result, $text ) && substr_count( $result, '<details class="bitpont-base-help" data-picker="source-v2" hidden>' ) === 1, $case );
+        check( str_starts_with( $result, $text ) && substr_count( $result, '<details class="bitpont-base-help" data-picker="source-v3" hidden>' ) === 1, $case );
         check( str_contains( $result, 'Bitpont may earn a fee' ) && str_contains( $result, 'does not pay this order' ), 'disclosure' );
-        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 7, 'fixed links' );
+        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 9, 'fixed links' );
         check( invoke( 'woocommerce_gateway_description', $text, $id ) === $result, 'repeat render' );
         preg_match_all( '#<a target="_blank" rel="noopener noreferrer" href="([^"]+)">#', $result, $urls );
         check( $urls[1] === [
@@ -114,15 +114,21 @@ foreach ( $cases as $case ) {
             'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken',
             'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken',
             'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken',
+            'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken',
+            'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken',
             'https://www.bitpont.com/fees/',
         ], $case );
         preg_match_all( '#<li hidden data-source="([^"]+)">#', $result, $sources );
         check( $sources[1] === [
             'ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
             'USDC on OP Mainnet', 'USDC on Solana', 'BNB Binance-Peg USDC',
+            'USDC on Polygon PoS', 'USDC on Avalanche',
         ], 'source order' );
         check( str_contains( $result, 'class="bitpont-sources"' ) && str_contains( $result, 'USDC.e' )
             && str_contains( $result, 'extra bridge charge' ), 'native USDC and fees' );
+        foreach ( [ 'Polygon PoS' => 'POL', 'Avalanche C-Chain' => 'AVAX' ] as $chain => $gas ) {
+            check( str_contains( $result, "Bridge USDC from $chain</a>Use native USDC. USDC.e is unsupported. Keep $gas for gas" ), "$chain gas and native token" );
+        }
         check( invoke( 'woocommerce_gateway_description', $result, $id ) === $result, 'duplicate' );
     } else {
         check( $result === $text, $case );
