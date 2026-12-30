@@ -31,13 +31,15 @@ export function wagmiX402Order(context, invoice) {
   return { network: market.network, asset: market.asset, amount, accountId, expiresAt };
 }
 
-export function mountWagmiFunding(root, { config, payer, order, source, mobileWallet }) {
+export function mountWagmiFunding(root, { config, payer, order, source, mobileWallet, allowSourceChain }) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { chainId, token, amount, gasReserve, expiresAt } = source ?? {};
   const from = markets.find(m => m.network === 'eip155:' + chainId);
   const wallet = getConnection(config);
-  const targetId = wallet.chainId;
+  // The invoice selects the destination even when the wallet is on the source.
+  const targetId = Number(terms?.to.network.split(':')[1]);
+  const connectedId = wallet.chainId;
   const uid = wallet.connector?.uid;
   if (!terms || !from || !Number.isSafeInteger(chainId) || !Number.isSafeInteger(targetId) ||
       terms.to.network !== 'eip155:' + targetId || !Number.isSafeInteger(expiresAt) ||
@@ -45,11 +47,20 @@ export function mountWagmiFunding(root, { config, payer, order, source, mobileWa
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
+  // Check metadata even after the shopper switches back to the payment network.
+  const { asset, decimals } = source;
+  const expected = token === 'USDC' ? from.asset : native;
+  if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
+  if (decimals !== undefined && decimals !== (token === 'USDC' ? 6 : 18)) return;
+  if (connectedId !== targetId && (allowSourceChain !== true || connectedId !== chainId ||
+      token !== 'USDC' || asset === undefined || decimals === undefined)) return;
+
   const { to, accountId } = terms;
   const deadline = Math.min(request.expiresAt, expiresAt);
+  request.expiresAt = deadline;
   function matches(current) {
     return current.status === 'connected' && current.connector?.uid === uid &&
-      current.chainId === targetId && current.address?.toLowerCase() === payer.toLowerCase();
+      current.chainId === connectedId && current.address?.toLowerCase() === payer.toLowerCase();
   }
   if (!matches(wallet) || deadline <= Date.now() ||
       !config.chains.some(c => c.id === chainId) || !config.chains.some(c => c.id === targetId)) return;
