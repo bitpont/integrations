@@ -63,13 +63,14 @@ Run `node --test tests/safe-payouts.test.mjs` from the repository root. Tests us
 
 From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/usdc-funding` and open [the simulator](http://127.0.0.1:8080/checkout.html). The balance and merchant request are synthetic. The optional market links open live Bitpont pages. Leave them unopened for a fully local test.
 
-1. With **Open for payment** and 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled.
+1. With **Open for payment** and 18 USDC available for a 25 USDC order, check the 7 USDC shortfall. No input amount is prefilled. On a phone, selecting **Check balance and terms** brings the result into view. Pick a source token and network to see the full market on the link.
 2. Select **Payment pending**, **Already paid** or **Status unavailable**. The market choices disappear even if the customer also lacks ETH. Switching back to **Open for payment** requires another check.
 3. Select a missing balance or another network and recheck. Both cases hide all funding links.
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
 6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
-7. The links expire after one minute. Cancel to discard the result. Reload to start again.
+7. Right-click a fresh link and dismiss the menu. The route stays selected. The page checks the invoice, balances and one-minute deadline when the browser sends a menu event. It cannot revoke a copied link or an already open menu.
+8. Select **Explore all seven destinations**, then use Back. No market should be active. Review the restored form and select **Check balance and terms**. Reloading also requires a fresh check. Cancel to discard the result.
 
 Keep a source preference only for the same open invoice and payer. The [example](checkout.html) remembers the source network, input asset and target asset on this page. It looks up the choice in the fresh list after each check. It never uses a previous URL to restore a link. Changing the sample invoice, balance or gas setting clears the preference. A gas bridge delivers ETH and cannot cover a USDC shortfall.
 
