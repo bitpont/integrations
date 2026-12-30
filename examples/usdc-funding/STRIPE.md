@@ -1,6 +1,13 @@
 # Offer USDC funding beside Stripe’s Payment Element
 
-A shopper who plans to pay with USDC on Base can [swap Base ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or [bridge Solana USDC to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). For Solana, they can [swap SOL](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) or [bridge Base USDC to Solana](https://www.bitpont.com/bridge/base/usdc/solana/usdc/#bridgeTicket).
+Shoppers choose where they plan to pay. The helper offers these optional ways to fund their own wallet.
+
+| Intended payment network | Swap | Bridge native USDC from |
+| --- | --- | --- |
+| Base | [Base ETH](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) | [Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket), [Ethereum](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket), [Arbitrum](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [Avalanche](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket), [Polygon](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket) or [Optimism](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket) |
+| Solana | [SOL](https://www.bitpont.com/swap/sol/usdc/#swap-workspace) | [Base](https://www.bitpont.com/bridge/base/usdc/solana/usdc/#bridgeTicket) |
+
+For example, a shopper who holds native USDC on Ethereum and intends to pay on Base can choose **Base**, expand **Bridge USDC to Base from another network** and select **Ethereum**. These five extra sources never appear in the payment network picker. Check the source token contract before bridging. A bridged variant such as USDC.e may have a different contract.
 
 Use this independent example for an existing USD checkout with [Stripe stablecoin payments](https://docs.stripe.com/payments/stablecoin-payments) enabled and a live PaymentIntent already bound to the Payment Element. Skip it for Stripe-hosted Checkout or an integration that creates the intent only on submit. Keep [stripe.mjs](stripe.mjs) beside [funding.mjs](funding.mjs).
 
