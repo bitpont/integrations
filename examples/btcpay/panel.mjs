@@ -7,6 +7,35 @@ const networks = {
 const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
 const retry = 'Check the current invoice and balances again.';
 
+// A sticky summary can copy a link without its invoice checks. DOM copies keep
+// the attribute but lose the JS property. No invoice or wallet ID is needed.
+const marker = 'data-bitpont-btcpay-market';
+const selector = 'a[' + marker + ']';
+const original = Symbol.for('bitpont.btcpay.original');
+const watched = new WeakSet();
+
+function rejectCopy(event) {
+  const link = event.target.closest?.(selector);
+  if (link && !link[original]) {
+    event.preventDefault();
+    link.removeAttribute('href');
+  }
+}
+
+function watch(scope) {
+  // A cached fragment may return after destroy. Keep only a stateless listener
+  // per event and tree, with no reference to a checkout, review or account.
+  if (watched.has(scope)) return;
+  watched.add(scope);
+  for (const type of activations) scope.addEventListener(type, rejectCopy, true);
+}
+
+function retireCopies(scope) {
+  for (const link of scope.querySelectorAll?.(selector) ?? []) {
+    if (!link[original]) link.removeAttribute('href');
+  }
+}
+
 function gap(units) {
   if (typeof units !== 'string' || !/^[1-9][0-9]{0,77}$/.test(units) || BigInt(units) >= 2n ** 256n) return;
   const digits = units.padStart(7, '0');
@@ -25,7 +54,8 @@ export function mountInvoiceFunding(root, review) {
   picker.append(Object.assign(make('option', 'Choose a source'), { value: '' }));
   const options = new Map();
   for (const source of sources) {
-    const name = source.network === 'base' ? 'ETH on Base' : 'USDC on ' + networks[source.network];
+    const name = source.network === 'base' ? 'ETH on Base' :
+      source.id === 'bnb-usdc' ? 'Binance-Peg USDC on BNB' : 'USDC on ' + networks[source.network];
     const option = Object.assign(make('option', name), { value: source.id });
     picker.append(option);
     options.set(option, { source, name });
@@ -38,11 +68,18 @@ export function mountInvoiceFunding(root, review) {
   root.replaceChildren(label, check, status, action);
 
   let active, destroyed = false;
-  function reset(text = 'Choose a source or check the invoice first.') {
+  function reset(text = 'Choose a source or check the invoice first.', opening = false) {
     const previous = active;
     active = undefined;
     win.clearTimeout(previous?.timer);
     action.replaceChildren();
+    if (previous?.link) {
+      // The browser still needs the detached URL for a valid click or middle click.
+      delete previous.link[original];
+      if (!opening) previous.link.removeAttribute?.('href');
+      retireCopies(previous.scope);
+      if (previous.scope !== doc) retireCopies(doc);
+    }
     status.textContent = text;
     check.disabled = false;
     previous?.controller.abort();
@@ -122,10 +159,18 @@ export function mountInvoiceFunding(root, review) {
       const recipient = source.network === 'base' ? 'Check the connected wallet on Base.' :
         'Check your own Base receiving address.';
       const assetNote = source.network === 'avalanche'
-        ? ' Only native USDC is supported. Exclude USDC.e. Keep AVAX for gas and any extra bridge charge.' : '';
+        ? ' Only native USDC is supported. Exclude USDC.e. Keep AVAX for gas and any extra bridge charge.'
+        : source.id === 'bnb-usdc'
+          ? ' Use the 18-decimal Binance-Peg token on BNB Smart Chain. Confirm native USDC on Base. Keep BNB for approvals and gas. Check any extra bridge charge.'
+          : '';
       const message = recipient + assetNote + ' Replace any preset amount. Bitpont can earn fees. ' +
         'Check gas and the minimum received after costs. Confirm wallet credit. Pay separately.';
       const note = make('p', message);
+      link.setAttribute(marker, '');
+      link[original] = true;
+      request.scope = root.getRootNode?.() ?? doc;
+      watch(doc);
+      if (request.scope !== doc) watch(request.scope);
       request.link = link;
       action.append(link, note);
 
@@ -143,7 +188,7 @@ export function mountInvoiceFunding(root, review) {
         // A right-button release after a context menu does not open the market.
         if (event.defaultPrevented) return;
         if (event.type === 'click' || (event.type === 'auxclick' && event.button === 1)) {
-          reset('Recheck your wallet balance and invoice before paying.');
+          reset('Recheck your wallet balance and invoice before paying.', true);
         }
       }
       for (const type of activations) link.addEventListener(type, guard);
