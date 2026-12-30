@@ -1,13 +1,16 @@
 // Optional Dawn 16.2.0 page cart. Leave the section inert without the expected theme hooks.
 (() => {
-  const sources = document.querySelectorAll('template[data-bitpont-dawn]');
+  // An older cached asset must not activate a new section without the product-form guard.
+  const template = 'template[data-bitpont-dawn-v2]';
+  const sources = document.querySelectorAll(template);
   const source = sources[0];
   const section = source?.closest('.shopify-section');
   const host = section?.querySelector('[data-bitpont-help]');
   const id = section?.id.match(/^shopify-section-([\w-]+)$/)?.[1];
   const saves = customElements.get('cart-items')?.pendingQuantitySaves;
   if (sources.length !== 1 || !host || !id || host.hasChildNodes() ||
-      !(saves instanceof Set) || document.querySelector('cart-drawer') ||
+      !(saves instanceof Set) ||
+      document.querySelector('cart-drawer, quick-add-bulk, quick-order-list, product-form [type="submit"].loading') ||
       typeof subscribe !== 'function' || typeof PUB_SUB_EVENTS === 'undefined' ||
       !PUB_SUB_EVENTS.cartUpdate) return;
 
@@ -15,6 +18,7 @@
   let revision = 0;
   let active;
   let waitForEdit = false;
+  let needsReload = false;
 
   function clear() {
     revision++;
@@ -23,12 +27,17 @@
     host.replaceChildren();
   }
 
+  function requireReload() {
+    needsReload = true;
+    clear();
+  }
+
   function ready() {
     const rows = document.querySelector('cart-items #main-cart-items');
     const footer = document.getElementById('main-cart-footer');
     const inputs = rows?.querySelectorAll('input.quantity__input');
     const errors = document.querySelectorAll('#cart-errors, cart-items .cart-item__error-text');
-    return host.isConnected && source.isConnected && !saves.size && !waitForEdit &&
+    return host.isConnected && source.isConnected && !saves.size && !waitForEdit && !needsReload &&
       inputs?.length && footer && !footer.classList.contains('is-empty') &&
       !rows.classList.contains('cart__items--disabled') &&
       [...inputs].every(input => input.validity.valid && input.value === input.defaultValue) &&
@@ -60,7 +69,7 @@
       const wrapper = fragment.content.firstElementChild;
       if (controller.signal.aborted || revision !== ticket || !ready() ||
           fragment.content.childElementCount !== 1 || wrapper.id !== section.id ||
-          wrapper.querySelector('template[data-bitpont-dawn]')?.innerHTML !== original ||
+          wrapper.querySelector(template)?.innerHTML !== original ||
           source.innerHTML !== original) return;
       show();
     } catch {
@@ -78,6 +87,11 @@
     clear();
   }
 
+  // A product add can overlap a quantity save. Its response is only the added line.
+  // Leave Dawn in charge of the popup and both checkout forms.
+  document.addEventListener('submit', event => {
+    if (event.target.closest?.('product-form')) requireReload();
+  }, true);
   for (const type of ['input', 'change', 'click']) document.addEventListener(type, edit, true);
   for (const type of ['lines-update', 'error', 'discount-update', 'attributes-update']) {
     document.addEventListener('shopify:cart:' + type, clear, true);
@@ -88,8 +102,9 @@
     clear();
   });
   subscribe(PUB_SUB_EVENTS.cartUpdate, event => {
+    if (event?.source !== 'cart-items') return requireReload();
     clear();
-    if (event?.source !== 'cart-items' || event.cartData?.errors || !(event.cartData?.item_count > 0)) return;
+    if (needsReload || event.cartData?.errors || !(event.cartData?.item_count > 0)) return;
     if (saves.size > 1) waitForEdit = true;
     const ticket = revision;
     // Dawn publishes before removing the save from its pending set.
