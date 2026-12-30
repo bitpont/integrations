@@ -2,6 +2,29 @@
 
 This example adds one optional funding action beside a BTCPay invoice when a merchant's **trusted server** has verified a shortfall in native USDC on Base. A merchant can [mount the checkout panel](#mount-the-optional-checkout-panel) or render the result directly. It leaves the invoice and payment flow unchanged.
 
+## Try a sample invoice offline
+
+Open the **Bitpont-BTCPay-Review.zip** artifact from a successful BTCPay demo check on the pull request, if available. GitHub requires sign-in for that download and removes it after seven days. Alternatively, download the source for this branch, extract it, and run the following command at the repository root with Python 3. No Git history, npm packages, API keys or running server are needed. Choose a new output filename on each run.
+
+```sh
+python3 -I -B examples/btcpay/package_demo.py Bitpont-BTCPay-Review.zip
+```
+
+Extract the ZIP and open **Bitpont-BTCPay-Simulator.html** in a browser. Keep the market links closed to stay offline. They open the real Bitpont site and Bitpont can earn [fees](https://www.bitpont.com/fees/).
+
+1. Leave the Base balance at 18 USDC, choose **Binance-Peg USDC on BNB** and select **Check funding**. Inspect the 7 USDC gap and bridge destination without opening it.
+2. Select **Test a copied checkout summary**, then **Simulate invoice paid**. Both links should become inactive. Select **Reset sample invoice** and try **ETH on Base** for a swap.
+3. Try **Balance unavailable**, then a confirmed zero. Only the confirmed zero should offer funding. A covered balance, expired invoice or missing gas should remove the action.
+
+The browser and terminal walkthroughs use synthetic data. They cannot check a real balance, obtain a quote or pay an invoice. Keep the sample host out of production. The separate Partner Kit does not include this example.
+
+With Node.js 24, try the optional terminal example from the source or the extracted ZIP.
+
+```sh
+node examples/btcpay/try-btcpay.mjs 18 solana-usdc
+node examples/btcpay/try-btcpay.mjs 18 bnb-usdc no-gas
+```
+
 ## Server-side boundary
 
 Map the BTCPay response and the merchant's own account and balance reads to this shape on the server. Derive these fields independently of the browser. The account ID binds the shopper’s funding balances to this checkout. Never use the merchant’s receiving wallet as the shopper’s balance. The synthetic examples expire in 15 seconds. In production, pass through the original invoice and provider deadlines. Never extend them at read time.
@@ -129,6 +152,6 @@ const panel = mountInvoiceFunding(document.querySelector('#funding'), async (sou
 - A zero or missing fee is not treated as earned revenue. This example does not report usage or fees.
 - Use only offline fixtures. No wallet, quote, order, address or customer data is sent to Bitpont by this module.
 
-Run `node --test tests/btcpay-funding.test.mjs tests/btcpay-panel.test.mjs` from the repository root.
+Run `node --test tests/btcpay-*.test.mjs` from the repository or extracted ZIP root with Node.js 24 and Python 3.
 
 This example is prepared for Bitpont, a LiMiT product.
