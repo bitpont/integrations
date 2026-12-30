@@ -168,6 +168,7 @@ export function mountWagmiFunding(root, options) {
     };
     if (token === 'USDC') {
       input.usdc = await sourceBlock.balance(from.asset);
+      input.focusSourceToken = true;
       if (pegged) {
         input.decimals = decimals;
         input.usdc.decimals = decimals;
