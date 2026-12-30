@@ -153,19 +153,32 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
   const input = { validity: { valid: true }, value: '1', defaultValue: '1' };
   const error = { textContent: '' };
   const shell = { classList: { contains: () => false }, querySelectorAll: () => [input] };
+  const copies = [];
+  function anchor(href, attributes = {}) {
+    const listeners = {};
+    return {
+      href,
+      setAttribute(name, value) { attributes[name] = value; },
+      removeAttribute(name) { if (name === 'href') delete this.href; else delete attributes[name]; },
+      closest(selector) {
+        return selector === 'a[data-bitpont-dawn-market]' && 'data-bitpont-dawn-market' in attributes ? this : null;
+      },
+      cloneNode() { return anchor(this.href, { ...attributes }); },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      fire(type, preventDefault) {
+        const event = { type, target: { closest: selector => this.closest(selector) }, preventDefault };
+        if (this === host.market || copies.includes(this)) callbacks[type]?.(event);
+        listeners[type]?.(event);
+      }
+    };
+  }
   const host = {
     isConnected: true, hasChildNodes: () => false,
     contains(link) { return this.market === link; },
     querySelectorAll: () => host.market ? [host.market] : [],
     replaceChildren(node) {
       this.action = node;
-      const listeners = {};
-      this.market = node && {
-        href: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken',
-        addEventListener(type, fn) { listeners[type] = fn; },
-        removeAttribute(name) { delete this[name]; },
-        fire(type, preventDefault) { listeners[type]?.({ preventDefault }); }
-      };
+      this.market = node && anchor('https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken');
     },
   };
   const wrapper = { id: 'shopify-section-template--123__help', querySelector: () => host };
@@ -173,7 +186,12 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
     isConnected: true, closest: () => wrapper, innerHTML: render(),
     content: { cloneNode: () => 'local links' }
   };
-  const events = { addEventListener(type, fn) { callbacks[type] = fn; } };
+  const events = {
+    addEventListener(type, fn) {
+      const prior = callbacks[type];
+      callbacks[type] = event => { prior?.(event); fn(event); };
+    }
+  };
   const saves = new Set();
   runInNewContext(asset, {
     Set, URL, AbortController, setTimeout, clearTimeout, window: events,
@@ -186,6 +204,7 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
       getElementById: () => shell,
       querySelector: selector => selector.includes('cart-drawer') && !blocked ? null : shell,
       querySelectorAll: selector => {
+        if (selector.startsWith('a[')) return copies.filter(link => link.closest(selector));
         if (!selector.startsWith('template')) return [error];
         const marker = legacy ? 'data-bitpont-dawn-v2' : 'data-bitpont-dawn-v3';
         return selector === 'template[' + marker + ']' ? [original] : [];
@@ -213,7 +232,7 @@ async function pageCart({ blocked = false, legacy = false } = {}) {
     saves.clear();
     await tick();
   };
-  return { host, input, saves, error, callbacks, requests, edit, saved, tick };
+  return { host, input, saves, error, callbacks, requests, edit, saved, tick, copies };
 }
 
 test('Dawn restores only the last matching local section after a successful save', async () => {
