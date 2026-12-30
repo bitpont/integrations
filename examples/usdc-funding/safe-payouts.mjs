@@ -211,16 +211,22 @@ export function mountSafePayoutReview(root, sdk) {
     if (!result.url) return;
 
     const note = doc.createElement('p');
-    note.textContent = 'Bitpont may earn fees. Check the destination Safe, gas, fees and minimum received. ' +
+    const recipient = source === 'base-eth'
+      ? 'Swap only if the connected wallet is the destination Safe.'
+      : 'Check the receiving address on Base against the destination Safe.';
+    note.textContent = recipient + ' Check gas, fees and minimum received. Bitpont may earn fees. ' +
       'Confirm the Base credit before approving the payout separately.';
     const link = doc.createElement('a');
     link.textContent = result.label;
-    link.href = result.url;
+    // Keep both networks and the receiving address in view on phones.
+    const market = result.url.replace(/#bridgeTicket$/, '#sourceToken');
+    link.href = market;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     function guard(event) {
       const wall = Date.now();
-      if (controller !== active || !unchanged() || wall < now ||
+      if (controller !== active || link.href !== market || link.target !== '_blank' ||
+          link.rel !== 'noopener noreferrer' || !unchanged() || wall < now ||
           wall >= result.validUntil || performance.now() >= end) {
         event.preventDefault();
         if (controller === active) invalidate();
