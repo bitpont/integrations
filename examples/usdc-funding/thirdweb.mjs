@@ -7,7 +7,15 @@ const native = '0x' + '0'.repeat(40);
 const sdkNative = '0x' + 'e'.repeat(40);
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
 
-function prepare({ wallet, client, getWalletBalance, payer, order, destination, source, allowSourceChain }) {
+// A checkout can change while the payer stays in the same wallet session.
+function unchanged(record, fields) {
+  const values = fields.map(key => record[key]);
+  return () => fields.every((key, index) => record[key] === values[index]);
+}
+
+function prepare(options) {
+  const { wallet, client, getWalletBalance, payer, order, destination, source, allowSourceChain,
+    isCurrent: hostCurrent } = options;
   const terms = parseFundingOrder(order, 'usdc');
   const { chain, token, amount, gasReserve, expiresAt } = source ?? {};
   const from = markets.find(m => m.network === 'eip155:' + chain?.id);
@@ -20,10 +28,14 @@ function prepare({ wallet, client, getWalletBalance, payer, order, destination, 
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
   // The invoice selects the payment network even when the wallet is on the source.
-  const { asset, decimals, network, accountId: sourceAccount, payer: sourcePayer } = source;
+  const { asset, decimals, network, accountId: sourceAccount } = source;
+  if (order.status !== undefined && order.status !== 'open') return;
+  if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
+  if (source.reviewId !== undefined && source.reviewId !== order.reviewId) return;
   if (sourceAccount !== undefined && sourceAccount !== terms.accountId) return;
-  if (sourcePayer !== undefined && (typeof sourcePayer !== 'string' ||
-      sourcePayer.toLowerCase() !== payer.toLowerCase())) return;
+  for (const owner of [order.payer, source.payer]) {
+    if (owner !== undefined && (typeof owner !== 'string' || owner.toLowerCase() !== payer.toLowerCase())) return;
+  }
   const expected = token === 'USDC' ? from.asset : native;
   if (network !== undefined && network !== from.network) return;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
@@ -34,12 +46,21 @@ function prepare({ wallet, client, getWalletBalance, payer, order, destination, 
 
   const deadline = Math.min(order.expiresAt, expiresAt);
   const { accountId, to } = terms;
+  const sameOptions = unchanged(options, ['wallet', 'payer', 'order', 'source', 'destination', 'client',
+    'getWalletBalance', 'allowSourceChain', 'mobileWallet', 'isCurrent']);
+  const shared = ['accountId', 'payer', 'reviewId', 'network', 'asset', 'amount', 'expiresAt'];
+  const sameOrder = unchanged(order, [...shared, 'recipient', 'status']);
+  const sameSource = unchanged(source, [...shared, 'chain', 'token', 'gasReserve', 'decimals']);
   function current() {
-    return order.accountId === accountId && source.accountId === sourceAccount && source.payer === sourcePayer &&
-      destination.id === targetId && chain.id === sourceId &&
-      wallet.getChain()?.id === connectedId &&
-      wallet.getAccount()?.address?.toLowerCase() === payer.toLowerCase();
+    try {
+      return (hostCurrent === undefined || hostCurrent() === true) &&
+        sameOptions() && sameOrder() && sameSource() &&
+        destination.id === targetId && chain.id === sourceId &&
+        wallet.getChain()?.id === connectedId &&
+        wallet.getAccount()?.address?.toLowerCase() === payer.toLowerCase();
+    } catch { return false; }
   }
+
   async function read(signal) {
     const validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
@@ -90,19 +111,39 @@ export function mountThirdwebFunding(root, options) {
 
   const stops = [];
   let disposed = false;
+
+  // Older panels do not call isCurrent on activation. Guard direct and
+  // wallet links before the event reaches the link, without another RPC.
+  const actions = ['click', 'auxclick', 'contextmenu'];
+  const capture = { capture: true };
+  let validUntil = 0;
+  async function read(signal) {
+    const result = await session.read(signal);
+    if (!signal.aborted) validUntil = result.validUntil;
+    return result;
+  }
+  function guard(event) {
+    const link = event.target.closest?.('a');
+    if (!link || link.href === 'https://www.bitpont.com/fees/') return;
+    if (!disposed && Date.now() < validUntil && session.current()) return;
+    event.preventDefault();
+    panel.destroy();
+  }
   function onDestroy() {
     disposed = true;
+    for (const action of actions) root.removeEventListener(action, guard, capture);
     for (const stop of stops.splice(0)) {
       try { stop(); } catch { /* Continue removing the other listeners. */ }
     }
   }
   const order = { ...options.order, expiresAt: session.deadline };
-  const panel = mountUsdcReview(root, order, session.read, {
+  const panel = mountUsdcReview(root, order, read, {
     mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
     isCurrent: session.current,
     onDestroy
   });
   try {
+    for (const action of actions) root.addEventListener(action, guard, capture);
     for (const event of ['accountChanged', 'accountsChanged', 'chainChanged', 'disconnect']) {
       const stop = wallet.subscribe(event, panel.destroy);
       if (typeof stop !== 'function') return panel.destroy();
