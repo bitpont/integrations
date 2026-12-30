@@ -117,11 +117,15 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       };
       const fresh = () => !signal.aborted && remaining() > 0;
       if (!fresh()) return unavailable();
+      // The shopper may spend longer in a new tab than the links are valid.
+      // Keep only local guidance on return, never a claim about a transfer.
+      let reminder;
       const expire = () => {
         if (signal.aborted) return;
         controller.abort();
         choice.value = '';
-        result.replaceChildren();
+        if (reminder) result.replaceChildren(reminder);
+        else result.replaceChildren();
       };
       timer = setTimeout(expire, remaining());
       result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
@@ -148,7 +152,12 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
           if (!fresh()) {
             event.preventDefault();
             expire();
+            return;
           }
+          if (reminder || event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+          reminder = make('p', 'Check your wallet for USDC on ' + market.name +
+            ' before trying again. Verify the order is still open and confirm payment separately with Stripe.');
+          result.append(reminder);
         };
         link.addEventListener('click', guard);
         link.addEventListener('auxclick', guard);
