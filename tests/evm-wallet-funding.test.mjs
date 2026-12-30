@@ -266,3 +266,82 @@ test('cleans up partial subscriptions including a synchronous disconnect', t => 
     assert.equal(listeners.size, 0);
   }
 });
+
+function fundingChoice(t, swap, mobileWallet) {
+  const checkout = sourceCheckout(t);
+  const { options, state } = checkout;
+  options.mobileWallet = mobileWallet;
+  if (swap) {
+    state.chainId = 8453;
+    Object.assign(options.source, {
+      chain: options.destination, token: 'native', amount: '100',
+      asset: '0x' + '0'.repeat(40), decimals: 18
+    });
+  }
+  Object.assign(options.source, { accountId: options.order.accountId, payer });
+  return checkout;
+}
+
+test('rejects a previous payer or checkout session before reading balances or subscribing', t => {
+  for (const swap of [true, false]) {
+    const { mount, options, calls, root, listeners } = fundingChoice(t, swap, 'metamask');
+    const original = options.source;
+    for (const change of [{ accountId: 'earlier' }, { accountId: null }, { payer: recipient }, { payer: 42 }]) {
+      options.source = { ...original, ...change };
+      assert.equal(thirdwebFundingReader(options), undefined);
+      assert.equal(mount(), undefined);
+      assert.deepEqual(root.children, []);
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(calls, []);
+    }
+  }
+});
+
+test('a session replaced during a balance read cannot trigger a source read or funding link', async t => {
+  for (const field of ['order', 'source']) {
+    const { options, calls, mount, check, root } = fundingChoice(t, false, 'trust');
+    const read = options.getWalletBalance;
+    options.getWalletBalance = request => {
+      options[field].accountId = 'replacement';
+      return read(request);
+    };
+    mount();
+    assert.equal(await check(), undefined);
+    assert.deepEqual(root.children[2].children, []);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('mobile funding is opt-in and shares only the reviewed swap or bridge market', async t => {
+  for (const swap of [true, false]) {
+    const market = 'https://www.bitpont.com/' + (swap
+      ? 'swap/base/eth/usdc/#swap-workspace' : 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+    const coin = swap ? '8453' : '10042221';
+    for (const [wallet, url] of [
+      [undefined], ['phantom'], ['https://example.invalid/'],
+      ['metamask', 'https://link.metamask.io/dapp/' + market.slice(8)],
+      ['trust', 'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(market)]
+    ]) {
+      const { mount, check, root, listeners, state } = fundingChoice(t, swap, wallet);
+      mount();
+      state.balance = 25000000n;
+      assert.equal(await check(), undefined);
+      assert.deepEqual(root.children[2].children, []);
+      state.balance = 18000000n;
+      const direct = await check();
+      assert.equal(direct.href, market);
+      const review = root.children[2];
+      assert.equal(review.children.length, url ? 4 : 2);
+      if (!url) continue;
+      const mobile = review.children[3];
+      assert.equal(mobile.href, url);
+      assert.equal(mobile.rel, 'noopener noreferrer');
+      assert.equal(mobile.target, '_blank');
+      listeners.get('accountChanged')();
+      assert.deepEqual(root.children, []);
+      for (const link of [direct, mobile]) {
+        assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+      }
+    }
+  }
+});
