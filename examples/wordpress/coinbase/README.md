@@ -25,6 +25,16 @@ The selector has no name or ID. Its value stays out of checkout form data and Wo
 
 ## Install on a staging store
 
+### Download a tested build for review
+
+For a Bitpont pull request that changes the Classic add-on or packager, sign in to GitHub and open the successful **Check integrations** pull request run for that revision. Under **Artifacts**, download **bitpont-base-help.zip** within seven days. The file is ready for WordPress. Compare its SHA-256 with the value in **Identify Classic checkout changes for merchant review** in the same run.
+
+Confirm merchant approval, a working gateway and a classic shortcode checkout with PHP 8.2 or newer. On an isolated store, choose **Plugins → Add New Plugin → Upload Plugin** and select that ZIP. Activate **Bitpont Base USDC help for classic checkout**. Keep the existing payment settings and use the [offline checks](#offline-check) for sandbox setups. Deactivate the add-on to remove it.
+
+### Build from source instead
+
+Use this path when the staging download has expired, for a fork, or to check the files locally. The package contains only the plugin and license. Set `TZ=UTC` in the build environment for consistent ZIP timestamps. Local time zones can change the archive checksum without changing either file.
+
 1. Confirm that your merchant has approved the links, the gateway works as configured, and the checkout uses the classic shortcode. Use PHP 8.2 or newer.
 2. From this folder in a checkout of the repository, run `php package.php bitpont-base-help.zip` with the PHP zip extension enabled. The command runs the offline checks and verifies that the new archive contains only [the add-on](bitpont-base-help.php) and the [license](../../../LICENSE). It refuses to overwrite an existing ZIP. Choose **Plugins → Add New Plugin → Upload Plugin** in WordPress and select that ZIP. Alternatively, copy those two files into `wp-content/plugins/bitpont-base-help/`. Activate **Bitpont Base USDC help for classic checkout** under Plugins. No API credentials or payment settings are needed by the add-on.
 3. Preview a normal paid cart. With the gateway in sandbox mode, the help stays hidden. Use the offline test below to exercise live-mode rendering without switching a real store to production. Verify your theme, mobile layout and updated checkout fragments before enabling the add-on for customers. Deactivate the add-on to remove the links.
