@@ -298,7 +298,9 @@ test('a clock correction leaves only the remaining elapsed budget for a fresh re
 function payoutView(t, sdk) {
   const doc = Object.assign(new EventTarget(), {
     defaultView: new EventTarget(), hidden: false,
-    createElement: tag => Object.assign(new EventTarget(), { tag })
+    createElement: tag => Object.assign(new EventTarget(), {
+      tag, setAttribute(key, value) { this[key] = value; }
+    })
   });
   const root = Object.assign(new EventTarget(), {
     ownerDocument: doc, children: [], isConnected: true,
@@ -470,5 +472,44 @@ test('a cloned market link cannot reuse a Safe review', async t => {
     root.closest = () => clone;
     assert.equal(inspect(root, type, 0), false);
     assert.equal(root.link, undefined);
+  }
+});
+
+test('retiring a Safe review clears its responsive copies without changing other markets', async t => {
+  const { root, view, doc } = payoutView(t, mock().sdk);
+  const copies = [];
+  doc.querySelectorAll = selector => copies.filter(copy => copy.selector === selector);
+  function copy(link) {
+    const id = link['data-bitpont-safe-review'];
+    return { selector: 'a[data-bitpont-safe-review="' + id + '"]', href: link.href,
+      removeAttribute(key) { delete this[key]; } };
+  }
+  for (const end of ['invalidate', 'recheck', 'destroy']) {
+    await view.check(batch(), opts);
+    const duplicate = copy(root.link);
+    const other = { ...duplicate, selector: 'a[data-bitpont-safe-review="other"]' };
+    copies.push(duplicate, other);
+    const href = root.link.href;
+    if (end === 'recheck') await view.check(batch(), { ...opts, source: 'base-eth' });
+    else view[end]();
+    assert.equal(duplicate.href, undefined);
+    assert.equal(other.href, href);
+    if (end === 'recheck') assert.match(root.link.href, /swap-workspace$/);
+  }
+});
+
+test('a responsive copy outside the Safe root cannot act on the original review', async t => {
+  const { root, view, doc } = payoutView(t, mock().sdk);
+  await view.check(batch(), opts);
+  const link = root.link;
+  const selector = 'a[data-bitpont-safe-review="' + link['data-bitpont-safe-review'] + '"]';
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    const duplicate = { href: link.href, removeAttribute(key) { delete this[key]; } };
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'target', { value: { closest: s => s === selector ? duplicate : null } });
+    assert.equal(doc.dispatchEvent(event), false);
+    assert.equal(duplicate.href, undefined);
+    assert.equal(root.link, link);
+    assert.equal(inspect(link), true);
   }
 });
