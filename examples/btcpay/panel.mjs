@@ -1,0 +1,168 @@
+import { sources } from './funding.mjs';
+
+const networks = {
+  ethereum: 'Ethereum', arbitrum: 'Arbitrum One', optimism: 'OP Mainnet',
+  polygon: 'Polygon PoS', solana: 'Solana'
+};
+const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+const retry = 'Check the current invoice and balances again.';
+
+function gap(units) {
+  if (typeof units !== 'string' || !/^[1-9][0-9]{0,77}$/.test(units) || BigInt(units) >= 2n ** 256n) return;
+  const digits = units.padStart(7, '0');
+  return digits.slice(0, -6) + ('.' + digits.slice(-6)).replace(/\.?0+$/, '');
+}
+
+// Mount in a dedicated container. The host supplies a fresh, session-bound
+// server review and must clear on any account, invoice or balance change.
+export function mountInvoiceFunding(root, review) {
+  const doc = root.ownerDocument;
+  const win = doc.defaultView;
+  const make = (tag, text) => Object.assign(doc.createElement(tag), { textContent: text });
+  const label = make('label', 'Fund from');
+  const picker = make('select', '');
+  label.append(picker);
+  picker.append(Object.assign(make('option', 'Choose a source'), { value: '' }));
+  const options = new Map();
+  for (const source of sources) {
+    const name = source.network === 'base' ? 'ETH on Base' : 'USDC on ' + networks[source.network];
+    const option = Object.assign(make('option', name), { value: source.id });
+    picker.append(option);
+    options.set(option, { source, name });
+  }
+  const check = make('button', 'Check funding');
+  check.type = 'button';
+  const status = make('p', '');
+  status.setAttribute('role', 'status');
+  const action = make('div', '');
+  root.replaceChildren(label, check, status, action);
+
+  let active, destroyed = false;
+  function reset(text = 'Choose a source or check the invoice first.') {
+    const previous = active;
+    active = undefined;
+    win.clearTimeout(previous?.timer);
+    action.replaceChildren();
+    status.textContent = text;
+    check.disabled = false;
+    previous?.controller.abort();
+  }
+  function clear() {
+    picker.selectedIndex = 0;
+    reset();
+  }
+  function selected() {
+    const option = picker.options[picker.selectedIndex];
+    const entry = options.get(option);
+    if (entry && option.value === entry.source.id && option.textContent === entry.name &&
+        (!option.label || option.label === entry.name) && !option.disabled && !option.hidden &&
+        !option.matches?.(':disabled')) return entry.source;
+  }
+
+  async function load() {
+    if (destroyed || doc.hidden || check.disabled || picker.disabled) return;
+    const source = selected();
+    reset('Checking invoice and balances…');
+    if (!source && picker.selectedIndex !== 0) return clear();
+    const request = { controller: new AbortController() };
+    active = request;
+    check.disabled = true;
+    const start = win.Date.now();
+    const mono = win.performance.now();
+    const age = () => Math.max(0, win.Date.now() - start, win.performance.now() - mono);
+    const current = () => active === request && !destroyed && !doc.hidden && root.isConnected &&
+      !picker.disabled && !picker.matches?.(':disabled') && selected() === source &&
+      root.contains(picker) && root.contains(check) && root.contains(status) && root.contains(action);
+    const invalidate = () => { if (active === request) reset(retry); };
+    request.timer = win.setTimeout(invalidate, 15000);
+    try {
+      const { result, checkedAt } = await review(source?.id, request.controller.signal);
+      if (!current() || age() >= 15000) return invalidate();
+      win.clearTimeout(request.timer);
+      check.disabled = false;
+      if (result.state === 'unsupported') return reset('No eligible open invoice. Return to the merchant.');
+      if (result.state === 'balance-unknown') return reset('Base balance unavailable. Check again.');
+      if (result.state === 'check-source') return reset('Check the selected asset, available balance and gas.');
+
+      // Subtract the entire round trip from the server's remaining lifetime.
+      // Neither clock correction nor a delayed timer can extend the review.
+      if (!Number.isSafeInteger(checkedAt) || checkedAt < 0 ||
+          !Number.isSafeInteger(result.validUntil)) return invalidate();
+      const ttl = Math.min(30000, result.validUntil - checkedAt);
+      if (!(age() < ttl)) return invalidate();
+      request.timer = win.setTimeout(invalidate, ttl - age());
+      if (result.state === 'covered') {
+        status.textContent = 'USDC balance covers this invoice. Confirm gas and pay separately.';
+        return;
+      }
+      const amount = gap(result.missingUnits);
+      if (result.state !== 'shortfall' || !amount) return invalidate();
+      const summary = amount + ' USDC needed on Base.';
+      status.textContent = summary + (source ? '' : ' Choose a source and check again.');
+      if (!source) return;
+      if (source.url !== result.url || source.label !== result.label) return invalidate();
+
+      // The form starts at the source token, keeping the receiving field visible.
+      const url = source.url.replace(/#bridgeTicket$/, '#sourceToken');
+      const title = source.label + ' ↗';
+      const link = make('a', title);
+      link.href = url;
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      const recipient = source.network === 'base' ? 'Check the connected wallet on Base.' :
+        'Check your own Base receiving address.';
+      const message = recipient + ' Replace any preset amount. Bitpont can earn fees. ' +
+        'Check gas and the minimum received after costs. Confirm wallet credit. Pay separately.';
+      const note = make('p', message);
+      request.link = link;
+      action.append(link, note);
+
+      // A detached link may still receive a queued activation.
+      function guard(event) {
+        if (!current() || !(age() < ttl) || !action.contains(link) || !action.contains(note) ||
+            status.textContent !== summary || note.textContent !== message || link.textContent !== title ||
+            link.href !== url || link.target !== '_blank' || link.rel !== 'noopener noreferrer' ||
+            link.hasAttribute('download') || link.hasAttribute('ping') ||
+            check.disabled || check.matches?.(':disabled') || link.closest?.('[hidden], [inert]')) {
+          event.preventDefault();
+          invalidate();
+        } else if (event.type === 'click' || event.type === 'auxclick') {
+          reset('Recheck your wallet balance and invoice before paying.');
+        }
+      }
+      for (const type of activations) link.addEventListener(type, guard);
+    } catch {
+      if (active === request) reset('Check unavailable. Try again.');
+    }
+  }
+
+  function rejectReplacement(event) {
+    const link = event.target.closest?.('a');
+    if (link && link !== active?.link) {
+      event.preventDefault();
+      reset(retry);
+    }
+  }
+  const change = () => reset('Check this selection against a fresh invoice.');
+  const visibility = () => { if (doc.hidden) clear(); };
+  const form = picker.form;
+  const events = [
+    [picker, 'change', change], [picker, 'input', change], [check, 'click', load],
+    [win, 'pageshow', clear], [win, 'pagehide', clear],
+    [doc, 'visibilitychange', visibility], [doc, 'freeze', clear],
+    ...activations.map(type => [root, type, rejectReplacement])
+  ];
+  if (form) events.push([form, 'reset', clear], [form, 'submit', clear]);
+  for (const [node, type, fn] of events) node.addEventListener(type, fn, true);
+  clear();
+  return {
+    clear,
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      for (const [node, type, fn] of events) node.removeEventListener(type, fn, true);
+      clear();
+      root.replaceChildren();
+    }
+  };
+}
