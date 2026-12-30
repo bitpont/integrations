@@ -95,3 +95,14 @@ export function reviewBtcpayFunding(invoice, snapshot, sourceId, now = Date.now(
     validUntil: Math.min(validUntil, sourceBalance.expiresAt),
     label: source.label, url: source.url, options };
 }
+
+// Call on the merchant server after reading the current invoice and balances.
+// The browser receives a time budget without supplying a timestamp or account.
+export function reviewBtcpayCheckout(invoice, snapshot, sourceId) {
+  const checkedAt = Date.now();
+  const result = reviewBtcpayFunding(invoice, snapshot, sourceId, checkedAt);
+  if (result.state === 'covered') {
+    result.validUntil = Math.min(invoice.expiresAt, snapshot.destination.expiresAt);
+  }
+  return { checkedAt, result };
+}
