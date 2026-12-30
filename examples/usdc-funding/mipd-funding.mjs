@@ -26,7 +26,8 @@ export function mountMipdFunding(root, options) {
 
 // Use a separate export so an older adapter cannot silently ignore a
 // checkout's invoice checks when a host updates only some example files.
-export function mountMipdReview(root, { store, selected, payer, order, source, baseRpc }, mountReview) {
+export function mountMipdReview(root, options, mountReview, connection = options) {
+  const { store, selected, payer, accountId: connectedId, order, source, baseRpc } = options;
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { kind, amount, gas, reserveWei, expiresAt } = source ?? {};
@@ -42,6 +43,14 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   if (network !== undefined && network !== from.network) return;
   if (decimals !== undefined && decimals !== (bridge ? 6 : 18)) return;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expectedAsset)) return;
+  // The same address can be used across sessions or successive invoices.
+  // Never relabel a previous selection or gas estimate with the current order.
+  if (connectedId !== undefined && connectedId !== request.accountId) return;
+  for (const estimate of [source, gas]) {
+    if (estimate?.accountId !== undefined && estimate.accountId !== request.accountId) return;
+    if (estimate?.reviewId !== undefined && (typeof request.reviewId !== 'string' ||
+        !request.reviewId.trim() || estimate.reviewId !== request.reviewId)) return;
+  }
   const wallet = selected?.provider;
   const destination = bridge ? baseRpc : wallet;
   if (terms?.to !== base ||
@@ -53,6 +62,7 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
       typeof destination?.request !== 'function' || (bridge && destination === wallet)) return;
 
   const owner = payer.toLowerCase();
+  if (source.payer !== undefined && (typeof source.payer !== 'string' || source.payer.toLowerCase() !== owner)) return;
   let deadline = Math.min(request.expiresAt, expiresAt);
   let requiredUnits = reserveWei;
   if (from.native === 'ETH') {
@@ -71,10 +81,22 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   request.expiresAt = deadline;
   const { accountId } = terms;
 
+  // A checkout may be replaced while a merchant or provider read is pending.
+  const identities = [order, source, gas].filter(Boolean).map(record => {
+    const { accountId, reviewId, payer } = record;
+    return () => record.accountId === accountId && record.reviewId === reviewId && record.payer === payer;
+  });
+  function isCurrent() {
+    return options.order === order && connection.selected === selected && connection.store === store &&
+      (!bridge || connection.baseRpc === baseRpc) &&
+      connection.accountId === connectedId && connection.payer === payer &&
+      connection.source === source && source.gas === gas && identities.every(matches => matches());
+  }
+
   async function read(signal) {
     let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
-      if (signal.aborted || Date.now() >= validUntil || !store.getProviders().includes(selected) ||
+      if (signal.aborted || Date.now() >= validUntil || !isCurrent() || !store.getProviders().includes(selected) ||
           selected.provider !== wallet) throw new Error('Refresh the wallet selection');
     }
     async function rpc(provider, method, params = []) {
@@ -128,6 +150,7 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   let unsubscribe, disposed = false;
   const attached = [];
   const panel = mountReview(root, request, read, {
+    isCurrent,
     onDestroy() {
       disposed = true;
       try { unsubscribe?.(); } catch { /* Continue removing provider listeners. */ }
