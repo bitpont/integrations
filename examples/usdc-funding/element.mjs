@@ -77,7 +77,20 @@ class BitpontFunding extends HTMLElement {
       link.href = option.url;
       link.textContent = option.label + ' ↗';
     };
+    select.addEventListener('input', () => update(true));
     select.addEventListener('change', () => update(true));
+
+    // A host can restore a selection without dispatching either event.
+    // Refresh the label and require a new action before opening that market.
+    function verify(event) {
+      const current = options[select.selectedIndex];
+      if (this.isConnected && root.contains(link) && current && link.href === current.url) return;
+      event.preventDefault();
+      if (this.isConnected && root.contains(select)) update(true);
+    }
+    for (const action of ['click', 'auxclick', 'contextmenu']) {
+      link.addEventListener(action, verify.bind(this));
+    }
     update(false);
   }
 }
