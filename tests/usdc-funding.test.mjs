@@ -143,3 +143,83 @@ test('a single atomic unit is preserved above the JavaScript safe integer range'
     assert.equal(result.options[0].to, market);
   }
 });
+
+test('x402 rejects conflicting chain and precision hints on either side of the comparison', () => {
+  for (const market of markets) {
+    const wrongChain = market === ethereum ? 8453 : 1;
+    const ctx = context(market);
+    const unknown = {state: 'balance-unknown', market, options: []};
+    // Wagmi discovers the selected market before it reads any balances.
+    assert.deepEqual(reviewX402(ctx), unknown);
+    for (const fields of [{decimals: 18}, {decimals: '6'}, {decimals: null},
+      {chainId: wrongChain}, {chainId: market.network.split(':')[1]}, {chainId: null}]) {
+      const badOffer = context({...market, ...fields});
+      assert.deepEqual(reviewX402(badOffer), {state: 'unsupported', options: []});
+      for (const value of ['249999', '250000']) {
+        const balance = funds(value, market);
+        assert.deepEqual(reviewX402(badOffer, balance), {state: 'unsupported', options: []});
+        assert.deepEqual(reviewX402(ctx, {...balance, ...fields}, {nativeBridges: true}), unknown);
+      }
+    }
+  }
+});
+
+test('x402 never uses an expired or malformed balance for funding or coverage', t => {
+  const now = 1900000000000;
+  t.mock.timers.enable({apis: ['Date'], now});
+  for (const market of markets) {
+    const ctx = context(market);
+    for (const value of ['0', '250000']) {
+      const balance = funds(value, market);
+      const unknown = {state: 'balance-unknown', market, options: []};
+      for (const expiresAt of [now - 1, now, null, String(now + 1), now + 0.5, Infinity, 2 ** 53]) {
+        assert.deepEqual(reviewX402(ctx, {...balance, expiresAt}, {nativeBridges: true}), unknown);
+      }
+      const failed = {...balance, get expiresAt() { throw new Error('Balance unavailable'); }};
+      assert.deepEqual(reviewX402(ctx, failed), unknown);
+    }
+  }
+});
+
+test('x402 keeps the original balance deadline for a shortfall or coverage and permits a fresh read', t => {
+  const now = 1900000000000;
+  t.mock.timers.enable({apis: ['Date'], now});
+  for (const market of markets) {
+    const metadata = {decimals: 6};
+    if (market !== solana) metadata.chainId = Number(market.network.split(':')[1]);
+    const ctx = context({...market, ...metadata});
+    for (const value of ['249999', '250000']) {
+      const legacy = funds(value, market);
+      const expiresAt = Date.now() + 1;
+      const balance = Object.freeze({...legacy, ...metadata, expiresAt});
+      const settings = {nativeBridges: true};
+      const expected = value === '250000' ? {state: 'covered', market, options: []}
+        : {state: 'shortfall', market, options: fundingOptions(market, settings), missingUnits: '1'};
+      assert.deepEqual(reviewX402(ctx, legacy, settings), expected);
+      assert.deepEqual(reviewX402(ctx, balance, settings), {...expected, expiresAt});
+      t.mock.timers.tick(1);
+      assert.deepEqual(reviewX402(ctx, balance, settings), {state: 'balance-unknown', market, options: []});
+      const refreshed = {...balance, expiresAt: expiresAt + 1};
+      assert.deepEqual(reviewX402(ctx, refreshed, settings), {...expected, expiresAt: refreshed.expiresAt});
+    }
+  }
+});
+
+test('x402 skips route selection on a stale read and checks the deadline before returning links', t => {
+  const now = 1900000000000;
+  t.mock.timers.enable({apis: ['Date'], now});
+  const ctx = context();
+  const unknown = {state: 'balance-unknown', market: base, options: []};
+  let reads = 0;
+  const settings = {get nativeBridges() { reads++; t.mock.timers.tick(1); return true; }};
+  assert.deepEqual(reviewX402(ctx, {...funds('0'), expiresAt: now}, settings), unknown);
+  assert.equal(reads, 0);
+  assert.deepEqual(reviewX402(ctx, {...funds('0'), expiresAt: now + 1}, settings), unknown);
+  assert.equal(reads, 1);
+});
+
+test('x402 skips a selected offer when its chain information cannot be read', () => {
+  const ctx = context();
+  Object.defineProperty(ctx.selectedRequirements, 'chainId', {get() { throw new Error('Unavailable'); }});
+  assert.deepEqual(reviewX402(ctx, funds('0')), {state: 'unsupported', options: []});
+});
