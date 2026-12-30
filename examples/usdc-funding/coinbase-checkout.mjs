@@ -1,8 +1,7 @@
 // Project a fresh Coinbase Business Get Checkout response on the merchant server.
 // Only the projection goes to the browser. No provider URLs or credentials.
 import { markets, parseFundingOrder } from './funding.mjs';
-import { mountUsdcReview } from './source-panel.mjs';
-import { mountMipdReview } from './mipd-funding.mjs';
+import { mountCurrentReview, mountMipdReview } from './mipd-funding.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
 
@@ -55,10 +54,10 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
       parseFundingOrder(order, 'usdc')?.to !== base || order.expiresAt <= Date.now() ||
       typeof order.reviewId !== 'string' || !order.reviewId.trim()) return;
 
-  async function check(signal) {
-    if (options?.isCurrent && !options.isCurrent()) throw Error('Refresh checkout');
+  async function check(signal, isCurrent) {
+    if (!isCurrent()) throw Error('Refresh checkout');
     const current = await readOrder(signal);
-    if (signal.aborted || (options?.isCurrent && !options.isCurrent()) ||
+    if (signal.aborted || !isCurrent() || (current?.status !== undefined && current.status !== 'open') ||
         !Number.isSafeInteger(current?.expiresAt) ||
         Math.min(order.expiresAt, current.expiresAt) <= Date.now() ||
         ['reviewId', 'accountId', 'network', 'asset', 'amount'].some(k => current[k] !== order[k])) {
@@ -67,11 +66,11 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
     return current.expiresAt;
   }
 
-  return mountUsdcReview(root, order, async signal => {
-    const before = await check(signal);
+  return mountCurrentReview(root, initial, async (signal, isCurrent) => {
+    const before = await check(signal, isCurrent);
     const snapshot = await readBalances(signal);
     if (signal.aborted || !Number.isSafeInteger(snapshot?.validUntil)) return;
-    const after = await check(signal);
+    const after = await check(signal, isCurrent);
     return { ...snapshot, validUntil: Math.min(before, snapshot.validUntil, after) };
   }, options);
 }
