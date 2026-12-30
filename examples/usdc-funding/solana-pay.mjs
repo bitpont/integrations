@@ -31,7 +31,15 @@ export function solanaPayOrder(uri, checkout) {
   // Ignore merchant metadata. Reject duplicate funding fields, even encoded ones.
   const query = new URL(uri).searchParams;
   for (const key of query.keys()) if (!fields.has(key)) return;
-  if (!query.getAll('reference').every(publicKey)) return;
+  const references = query.getAll('reference');
+  if (!references.every(publicKey)) return;
+  // Two invoices can have the same payee and amount. Compare the full list
+  // when the app has independent references, including an explicit empty list.
+  if ('references' in checkout) {
+    const expected = checkout.references;
+    if (!Array.isArray(expected) || expected.length !== references.length ||
+        references.some((key, index) => key !== expected[index])) return;
+  }
   const mints = query.getAll('spl-token');
   const amounts = query.getAll('amount');
   if (mints.length !== 1 || mints[0] !== solana.asset || amounts.length !== 1) return;
