@@ -166,11 +166,13 @@ export async function readSafePayouts(sdk, batch, options = {}) {
 export function mountSafePayoutReview(root, sdk) {
   const doc = root.ownerDocument;
   const lifetime = new AbortController();
-  let active, timer;
+  const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  let active, timer, currentLink;
 
   function invalidate() {
     if (lifetime.signal.aborted) return;
     clearTimeout(timer);
+    currentLink = undefined;
     root.replaceChildren();
     active?.abort();
     active = undefined;
@@ -207,15 +209,18 @@ export function mountSafePayoutReview(root, sdk) {
     }
     const digits = result.missingUnits.padStart(7, '0');
     const gap = digits.slice(0, -6) + ('.' + digits.slice(-6)).replace(/\.?0+$/, '');
-    root.textContent = gap + ' USDC needed on Base.';
+    const summary = gap + ' USDC needed on Base.';
+    root.textContent = summary;
+    const amount = root.firstChild;
     if (!result.url) return;
 
     const note = doc.createElement('p');
     const recipient = source === 'base-eth'
       ? 'Swap only if the connected wallet is the destination Safe.'
       : 'Check the receiving address on Base against the destination Safe.';
-    note.textContent = recipient + ' Check gas, fees and minimum received. Bitpont may earn fees. ' +
+    const guidance = recipient + ' Check gas, fees and minimum received. Bitpont may earn fees. ' +
       'Confirm the Base credit before approving the payout separately.';
+    note.textContent = guidance;
     const link = doc.createElement('a');
     link.textContent = result.label;
     // Keep both networks and the receiving address in view on phones.
@@ -223,9 +228,19 @@ export function mountSafePayoutReview(root, sdk) {
     link.href = market;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    function visible(node) {
+      return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+        node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+    }
     function guard(event) {
       const wall = Date.now();
-      if (controller !== active || link.href !== market || link.target !== '_blank' ||
+      const nodes = root.childNodes;
+      if (controller !== active || !root.isConnected || nodes.length !== 3 ||
+          nodes[0] !== amount || nodes[1] !== note || nodes[2] !== link ||
+          amount.textContent !== summary || note.textContent !== guidance ||
+          link.textContent !== result.label || !visible(note) || !visible(link) ||
+          link.hasAttribute?.('ping') || link.hasAttribute?.('download') ||
+          link.href !== market || link.target !== '_blank' ||
           link.rel !== 'noopener noreferrer' || !unchanged() || wall < now ||
           wall >= result.validUntil || performance.now() >= end) {
         event.preventDefault();
@@ -237,11 +252,21 @@ export function mountSafePayoutReview(root, sdk) {
         setTimeout(() => { if (!event.defaultPrevented && controller === active) invalidate(); }, 0);
       }
     }
-    for (const type of ['click', 'auxclick', 'contextmenu']) link.addEventListener(type, guard);
+    currentLink = link;
+    for (const type of activations) link.addEventListener(type, guard);
     root.append(note, link);
   }
 
+  // Cloned anchors retain their URL but lose the review listener.
+  function rejectReplacement(event) {
+    const link = event.target.closest?.('a');
+    if (link && link !== currentLink) {
+      event.preventDefault();
+      invalidate();
+    }
+  }
   const events = { signal: lifetime.signal };
+  for (const type of activations) root.addEventListener(type, rejectReplacement, { ...events, capture: true });
   doc.addEventListener('visibilitychange', invalidate, events);
   doc.addEventListener('freeze', invalidate, events);
   doc.defaultView.addEventListener('pagehide', invalidate, events);
