@@ -73,7 +73,7 @@ test('reads only the target for a covered payment, then verifies a selected swap
   state.balance -= 1n;
   const bridge = await review();
   assert.equal(bridge.missingUnits, '1');
-  assert.equal(bridge.url, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(bridge.url, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   assert.deepEqual(calls.slice(1).map(r => [r.chain.id, r.tokenAddress]),
     [[8453, base.asset], [42161, undefined], [42161, arb.asset]]);
   assert.ok(calls.every(r => r.address === payer && !('recipient' in r) && !('amount' in r)));
@@ -182,7 +182,7 @@ test('an opted-in Arbitrum payer can check a Base shortfall without switching ne
   assert.deepEqual(calls.map(r => [r.chain.id, r.tokenAddress]), [[8453, base.asset]]);
   state.balance = 18000000n;
   const link = await check();
-  assert.equal(link.href, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(link.href, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken');
   assert.match(root.children[0].textContent, /7 USDC/);
   assert.deepEqual(calls.slice(1).map(r => [r.chain.id, r.tokenAddress]),
     [[8453, base.asset], [42161, undefined], [42161, arb.asset]]);
@@ -315,7 +315,7 @@ test('a session replaced during a balance read cannot trigger a source read or f
 test('mobile funding is opt-in and shares only the reviewed swap or bridge market', async t => {
   for (const swap of [true, false]) {
     const market = 'https://www.bitpont.com/' + (swap
-      ? 'swap/base/eth/usdc/#swap-workspace' : 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+      ? 'swap/base/eth/usdc/#swap-workspace' : 'bridge/arbitrum/usdc/base/usdc/#sourceToken');
     const coin = swap ? '8453' : '10042221';
     for (const [wallet, url] of [
       [undefined], ['phantom'], ['https://example.invalid/'],
@@ -562,4 +562,28 @@ test('direct and optional BNB wallet links expire on changed terms, including a 
       assert.deepEqual(root.children, []);
     }
   }
+});
+
+test('selected USDC bridges focus the source token only for a Base payment', async t => {
+  for (const [id, slug, coin] of [
+    [1, 'ethereum', 60], [10, 'optimism', 10000070], [137, 'polygon', 966],
+    [43114, 'avalanche', 10009000], [42161, 'arbitrum', 10042221]
+  ]) {
+    const { options, state, root, mount, check } = fundingChoice(t, false, 'trust');
+    const market = markets.find(m => m.network === 'eip155:' + id);
+    state.chainId = id;
+    Object.assign(options.source, { chain: { id }, asset: market.asset });
+    mount();
+    const url = 'https://www.bitpont.com/bridge/' + slug + '/usdc/base/usdc/#sourceToken';
+    assert.equal((await check()).href, url);
+    assert.equal(root.children[2].children[3].href,
+      'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(url));
+  }
+  const { options, state, mount, check } = fundingChoice(t, false);
+  const eth = markets.find(m => m.network === 'eip155:1');
+  options.destination = { id: 1 };
+  Object.assign(options.order, { network: eth.network, asset: eth.asset });
+  state.tokens = 18000000n;
+  mount();
+  assert.equal((await check()).href, 'https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/#bridgeTicket');
 });
