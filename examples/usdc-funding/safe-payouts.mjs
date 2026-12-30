@@ -5,7 +5,7 @@ const base = markets.find(m => m.network === 'eip155:8453');
 const limit = 1n << 256n;
 // Exact, reviewed source choices for Base payout shortfalls, not live quotes.
 const sourceChoices = new Set([
-  'base-eth', 'ethereum-usdc', 'solana-usdc', 'arbitrum-usdc', 'optimism-usdc', 'avalanche-usdc'
+  'base-eth', 'ethereum-usdc', 'solana-usdc', 'arbitrum-usdc', 'optimism-usdc', 'avalanche-usdc', 'polygon-usdc'
 ]);
 const address = v => typeof v === 'string' && /^0x[0-9a-fA-F]{40}$/.test(v) &&
   !/^0x0{40}$/.test(v) ? v.toLowerCase() : undefined;
