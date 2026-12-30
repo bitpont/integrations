@@ -350,6 +350,52 @@ test('missing review or mismatched connected account leaves no wallet listeners 
   }
 });
 
+test('a new checkout on the same wallet rejects estimates from a previous payer or review', async t => {
+  const identity = { accountId: 'private', reviewId: 'version-1', payer: '0x' + 'AB'.repeat(20) };
+  for (const bridge of [false, true]) {
+    for (const fields of [
+      { accountId: 'previous' }, { accountId: null }, { reviewId: 'version-0' },
+      { payer: '0x' + '1'.repeat(40) }, { payer: null }
+    ]) {
+      const current = setup(t, bridge);
+      current.options.order.reviewId = identity.reviewId;
+      Object.assign(current.options.source, identity, fields);
+      assert.equal(current.mount(), undefined);
+      assert.equal(current.root.children.length, 0);
+      assert.equal(current.listeners.size, 0);
+      assert.deepEqual(current.wallet.calls, []);
+      assert.deepEqual(current.baseRpc.calls, []);
+
+      const checkout = merchant(t, bridge, undefined, { ...identity, ...fields });
+      assert.equal(checkout.panel, undefined);
+      assert.equal(checkout.root.children.length, 0);
+      assert.equal(checkout.listeners.size, 0);
+      assert.deepEqual(checkout.wallet.calls, []);
+    }
+
+    const current = setup(t, bridge);
+    current.options.order.reviewId = identity.reviewId;
+    Object.assign(current.options.source, identity);
+    assert.ok(current.mount());
+    const checkout = merchant(t, bridge, undefined, identity);
+    const expected = bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket'
+      : 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace';
+    assert.equal((await current.check()).href, expected);
+    assert.equal((await checkout.check()).href, expected);
+  }
+});
+
+test('direct wallet review checks the connected session and cannot assume a missing review ID', t => {
+  const { options, mount, listeners, wallet } = setup(t);
+  options.accountId = 'previous';
+  assert.equal(mount(), undefined);
+  options.accountId = options.order.accountId;
+  options.source.reviewId = 'previous';
+  assert.equal(mount(), undefined);
+  assert.equal(listeners.size, 0);
+  assert.deepEqual(wallet.calls, []);
+});
+
 for (const source of [
   { slug: 'arbitrum', chain: '0xa4b1', network: 'eip155:42161', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' },
   { slug: 'optimism', chain: '0xa', network: 'eip155:10', asset: '0x0b2c639c533813f4aa9d7837caf62653d097ff85' },
@@ -443,6 +489,7 @@ for (const source of [
     const { gas } = estimate();
     const wrongGas = [
       { symbol: 'ETH' }, { symbol: 'W' + source.symbol }, { network: 'eip155:1' },
+      { accountId: 'previous' }, { reviewId: 'version-0' },
       { payer: '0x' + '1'.repeat(40) }, { payer: undefined }, { units: '0' }, { units: 20 },
       { units: String(2n ** 256n) }, { expiresAt: Date.now() }, { expiresAt: undefined }
     ];
@@ -530,3 +577,45 @@ for (const checkout of [false, true]) {
     assert.equal((await check()).href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
   });
 }
+
+test('changing checkout identity during a pending balance check stops further requests', async t => {
+  for (const replace of [
+    o => { o.accountId = 'another'; },
+    o => { o.source.accountId = 'another'; },
+    o => { o.order.accountId = 'another'; },
+    o => { o.order = { ...o.order, accountId: 'another' }; },
+    o => { o.selected = { ...o.selected }; },
+    o => { o.store = { ...o.store }; },
+    o => { o.baseRpc = provider('0x2105', word(25000000), '0x33'); }
+  ]) {
+    const { options, wallet, mount, check } = setup(t, true);
+    options.accountId = options.source.accountId = options.order.accountId;
+    const request = wallet.request.bind(wallet);
+    wallet.request = args => {
+      const result = request(args);
+      replace(options);
+      return result;
+    };
+    mount();
+    assert.equal(await check(), undefined);
+    assert.equal(wallet.calls.length, 1);
+  }
+});
+
+test('both merchant refreshes must still belong to the selected wallet session', async t => {
+  for (const stage of [1, 2]) {
+    const { root, options, check, wallet } = setup(t);
+    const initial = { ...options.order, reviewId: 'original' };
+    options.accountId = initial.accountId;
+    options.source.reviewId = initial.reviewId;
+    let reads = 0;
+    const panel = mountCoinbaseWallet(root, initial, async () => {
+      if (++reads === stage) options.source.reviewId = 'replacement';
+      return initial;
+    }, options);
+    t.after(() => panel.destroy());
+    assert.equal(await check(), undefined);
+    assert.equal(reads, stage);
+    if (stage === 1) assert.deepEqual(wallet.calls, []);
+  }
+});
