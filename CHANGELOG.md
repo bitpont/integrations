@@ -1,14 +1,5 @@
 # Bitpont Integrations releases
 
-## 1.3.0
-
-- Review a Safe batch offline against available USDC on Base. Choose a funding source only when there is a shortfall. Check the destination credit before approving the batch separately.
-- Offer optional Base USDC links at classic WooCommerce checkout for USD stores using the CoderPress Coinbase Business gateway 2.0.0. Payment stays with the merchant. Checkout Blocks are unsupported.
-- Check a Solana Pay shortfall using the Wallet Standard example. For a bridge from BNB Smart Chain, verify the 18-decimal Binance-Peg USDC input and the minimum received in 6-decimal native USDC on Solana.
-- Keep a direct link to the selected swap or bridge form if an embedded widget fails to load. Market links omit wallet addresses, amounts and order details. Bitpont may earn fees on eligible routes.
-
-**Upgrade** · Replace the widget and relay together, clear cached scripts and recopy each embed from the bundled Studio to add the fallback link. For WooCommerce, build the plugin separately from the extracted kit and test it on staging. Only the plugin ZIP belongs in WordPress. Neither financial example activates on download.
-
 ## 1.2.0
 
 - Use the widget and relay together for quotes from Bitpont API 1.36.0 and 1.37.0. The widget keeps the market link available when a quote expires.

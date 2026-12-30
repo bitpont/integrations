@@ -295,8 +295,7 @@ with sync_playwright() as pw:
     expect(q('#open')).to_have_count(0)
     assert not errors, errors
     browser.close()
-    version=json.loads((root / 'package.json').read_text())['version']
-    preview=root/f'Bitpont-Widget-Studio-{version}.html'
+    preview=root/'Bitpont-Widget-Studio-1.2.0.html'
     if preview.exists():
         # Isolate the offline file from the mocked network and clock in the Studio test.
         browser = launch_browser()

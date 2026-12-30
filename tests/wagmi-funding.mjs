@@ -111,6 +111,36 @@ test('explicit MetaMask choice opens the same bridge or swap without checkout da
   }
 });
 
+test('Trust Wallet opens the exact market on the source network and expires on disconnect', async t => {
+  for (const [source, coinId, path] of [
+    [input, 10042221, '/bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    [local, 8453, '/swap/base/eth/usdc/#swap-workspace']
+  ]) {
+    const { root, check, config } = await fixture(t, { source, override: { mobileWallet: 'trust' } });
+    assert.equal(root.querySelector('a'), null);
+    const market = 'https://www.bitpont.com' + path;
+    assert.equal(await check(), market);
+    const mobile = root.querySelector('a[href^="https://link.trustwallet.com/"]');
+    assert.equal(mobile?.href, 'https://link.trustwallet.com/open_url?coin_id=' + coinId +
+      '&url=' + encodeURIComponent(market));
+    assert.equal(mobile.rel, 'noopener noreferrer');
+    assert.equal(mobile.target, '_blank');
+    assert.match(root.textContent, /Trust Wallet receives/);
+    await disconnect(config);
+    assert.equal(root.childElementCount, 0);
+    const event = new root.ownerDocument.defaultView.Event('auxclick', { cancelable: true });
+    assert.equal(mobile.dispatchEvent(event), false);
+  }
+});
+
+test('Trust Wallet stays hidden for a covered invoice or an unverified source', async t => {
+  for (const opts of [{ paid: 25000000n }, { funds: 9999999n }, { wrong: 42161 }]) {
+    const { root, check } = await fixture(t, { ...opts, override: { mobileWallet: 'trust' } });
+    assert.equal(await check(), undefined);
+    assert.equal(root.querySelector('a'), null);
+  }
+});
+
 test('missing or unsupported wallet choices keep only the direct market and fee links', async t => {
   for (const mobileWallet of [undefined, 'phantom', 'https://example.invalid/']) {
     const { root, check } = await fixture(t, { override: { mobileWallet } });

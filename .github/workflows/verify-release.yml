@@ -16,7 +16,7 @@ on:
         description: Published release tag (e.g. v1.1.2)
         required: true
         type: string
-        default: v1.3.0
+        default: v1.2.0
 
 permissions:
   contents: read
@@ -41,7 +41,6 @@ jobs:
             v1.1.2) expected=ccf3e433a0f7317ee4fdcdcbe970f22fb260d5abb04476a0267c41e34def5a67 ;;
             v1.1.3) expected=b3b098f2c33d74e79671c5068361f1e0ed4887a0bd2de872b8a49d8fb1c10ba8 ;;
             v1.2.0) expected=3a795a3f39a1380fd71f7c919abd567785c2296132c3970dae8c11ea8504383f ;;
-            v1.3.0) expected=92d769688d83ef93b8e79c0dce5b25a9f693cd0a3099f8bb629560af92b4df72 ;;
             *) echo "::error::No reviewed Partner Kit digest for this tag"; exit 1 ;;
           esac
 
