@@ -43,10 +43,10 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Wallet funding and x402 | [Offer a USDC swap or bridge before payment](examples/usdc-funding/README.md) |
 | thirdweb wallets and EIP-681 | [Check a USDC payment request and selected source balances](examples/usdc-funding/THIRDWEB.md) |
 | Solana Pay | [Check a mainnet USDC shortfall before payment](examples/usdc-funding/README.md#fund-a-solana-pay-transfer) |
-| WordPress | [Help visitors get USDC on Base](examples/wordpress/README.md) |
+| WordPress | [Help visitors get USDC on Solana or Base](examples/wordpress/README.md) |
 | WooCommerce classic checkout | [Optional Base USDC links for the CoderPress Coinbase Business gateway](examples/wordpress/coinbase/README.md) |
 | Shopify Payments | [Add optional Base USDC help to a Shopify cart](examples/shopify/README.md) |
-| Telegram and Discord | [Add commands to an existing bot](bot/README.md) |
+| Telegram and Discord | [Add a USDC destination menu to Telegram or swap and bridge choices to Discord](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
 | Excel and Power BI | [Check Ethereum USDC reserve liquidity and status in Power Query](examples/power-query/README.md) |

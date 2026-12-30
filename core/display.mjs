@@ -3,10 +3,11 @@ const evmFee='0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677';
 const bridgeFee='0x780f073c511c72fd49ead763f75e89a68b3075d9';
 const solBridge='CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A';
 const solSwap='Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H';
-// Treasury associated token accounts for wrapped SOL and USDC on Solana mainnet.
+// Treasury associated token accounts for wrapped SOL, USDC and USDT on Solana mainnet.
 export function jupiterCollector(mint){
   if(mint==='So11111111111111111111111111111111111111112')return 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
   if(mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')return '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
+  if(mint==='Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB')return '8q8gzXCvY6des5nJitf44W7hNuWeWSrB7eGo9H293e2X';
 }
 const labels=new Map([['velora','Velora'],['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
