@@ -169,9 +169,15 @@ export function reviewGasSource(order, snapshot) {
   if (!coversFundingInput(from, source, accountId, source.gas?.requiredWei)) return blocked;
 
   const shortfall = { state: 'shortfall', missingWei: result.missingUnits, validUntil: expiresAt };
-  if (source.asset === option.from.asset) return { ...shortfall, label: option.label, url: option.url };
-  return { ...shortfall, label: 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name,
-    url: 'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket' };
+  // The source token and receiving field fit together on the two reviewed
+  // Arbitrum to Base gas forms. Other markets keep their original entry.
+  const focus = source.focusSourceToken === true &&
+    from.network === 'eip155:42161' && to.network === 'eip155:8453';
+  const native = source.asset === option.from.asset;
+  const label = native ? option.label : 'Bridge USDC from ' + from.name + ' to ETH on ' + to.name;
+  const url = native ? option.url :
+    'https://www.bitpont.com/bridge/' + from.name.toLowerCase() + '/usdc/' + to.name.toLowerCase() + '/eth/#bridgeTicket';
+  return { ...shortfall, label, url: focus ? url.replace(/#bridgeTicket$/, '#sourceToken') : url };
 }
 
 // A source check needs its asset balance and enough native gas for the chosen
