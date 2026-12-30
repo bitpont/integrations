@@ -48,6 +48,7 @@ const usdcReview = {
   output: 'USDC',
   messages: {
     ...messages,
+    timeout: 'The balance check timed out. Check again or continue without funding.',
     covered: 'The USDC balance covers this amount. Check gas and review a fresh payment request before approving.'
   },
   check: 'Check funding balances'
@@ -280,12 +281,23 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     if (delay <= 0 || !active()) return reset('expired');
     if (!parseFundingOrder(terms, config.mode)) return reset('unsupported');
     const current = pending = new AbortController();
-    timer = setTimeout(() => reset('expired'), Math.min(delay, 2147483647));
+    // A wallet RPC may never settle. Let the shopper retry after the
+    // balance read window without extending the invoice or retrying for them.
+    const limit = config.mode === 'usdc' ? 15000 : 2147483647;
+    function stopRead() {
+      if (current !== pending) return;
+      const retry = delay > limit && config.mode === 'usdc' &&
+        active() && remaining(terms.expiresAt) > 0;
+      reset(retry ? 'timeout' : 'expired');
+    }
+    timer = setTimeout(stopRead, Math.min(delay, limit));
     try {
       const snapshot = await read(current.signal);
       if (current !== pending) return;
       clearTimeout(timer);
-      if (!active() || remaining(terms.expiresAt) <= 0) return reset('expired');
+      const left = remaining(terms.expiresAt);
+      if (!active() || left <= 0) return reset('expired');
+      if (delay - left >= limit) return stopRead();
       const result = config.inspect(terms, snapshot);
       show(result, result.validUntil, snapshot?.source);
     } catch {
