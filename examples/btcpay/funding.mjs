@@ -38,6 +38,7 @@ function atomic(value) {
 }
 
 function integer(value) { return Number.isSafeInteger(value) ? value : undefined; }
+function fresh(value, now) { return integer(value) !== undefined && value > now; }
 
 // The merchant server supplies only trusted, normalized invoice terms.
 export function projectBtcpayUsdcInvoice(invoice, now = Date.now()) {
@@ -66,6 +67,7 @@ export function reviewBtcpayFunding(invoice, snapshot, sourceId, now = Date.now(
       !sameAsset(destinationBalance.asset, destination.asset) || !validUnits(destinationBalance.units)) {
     return { state: 'balance-unknown' };
   }
+  if (!fresh(destinationBalance.expiresAt, now)) return { state: 'balance-unknown' };
   if (BigInt(destinationBalance.units) >= order.amount) return { state: 'covered' };
 
   const missingUnits = String(order.amount - BigInt(destinationBalance.units));
@@ -77,9 +79,11 @@ export function reviewBtcpayFunding(invoice, snapshot, sourceId, now = Date.now(
   const sourceBalance = snapshot?.source;
   if (!source || !sourceBalance || sourceBalance.accountId !== order.accountId ||
       sourceBalance.network !== source.network || !sameAsset(sourceBalance.asset, source.asset) ||
-      !validUnits(sourceBalance.units) || sourceBalance.gasReady !== true) {
+      !validUnits(sourceBalance.units) || sourceBalance.gasReady !== true ||
+      !fresh(sourceBalance.expiresAt, now)) {
     return { state: 'check-source', missingUnits, validUntil: order.expiresAt, options: [] };
   }
-  return { state: 'shortfall', missingUnits, validUntil: order.expiresAt,
+  return { state: 'shortfall', missingUnits,
+    validUntil: Math.min(order.expiresAt, destinationBalance.expiresAt, sourceBalance.expiresAt),
     label: source.label, url: source.url, options };
 }

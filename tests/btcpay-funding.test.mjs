@@ -7,10 +7,10 @@ const invoice = Object.freeze({ status: 'open', currency: 'USDC', network: 'base
   asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', amount: '25.00',
   accountId: 'merchant-account-123', expiresAt: now + 30000 });
 const destinationBalance = { accountId: invoice.accountId, network: destination.network,
-  asset: destination.asset, units: '18000000' };
+  asset: destination.asset, units: '18000000', expiresAt: now + 10000 };
 const arbitrumSource = { accountId: invoice.accountId, network: 'arbitrum',
   asset: sources.find(source => source.id === 'arbitrum-usdc').asset,
-  units: '10000000', gasReady: true };
+  units: '10000000', gasReady: true, expiresAt: now + 20000 };
 
 test('projects a trusted invoice and preserves exact amount', () => {
   const order = projectBtcpayUsdcInvoice(invoice, now);
@@ -23,6 +23,7 @@ test('reports the net shortfall and selected Arbitrum market without invoice dat
   const result = reviewBtcpayFunding(invoice, { destination: destinationBalance, source: arbitrumSource }, 'arbitrum-usdc', now);
   assert.equal(result.state, 'shortfall');
   assert.equal(result.missingUnits, '7000000');
+  assert.equal(result.validUntil, now + 10000);
   assert.equal(result.url, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
   assert.equal(result.url.includes(invoice.accountId), false);
   assert.equal(result.url.includes(invoice.amount), false);
@@ -42,4 +43,6 @@ test('rejects stale, mismatched and unready balances', () => {
   assert.equal(mismatch.state, 'balance-unknown');
   const unready = reviewBtcpayFunding(invoice, { destination: destinationBalance, source: { ...arbitrumSource, gasReady: false } }, 'arbitrum-usdc', now);
   assert.equal(unready.state, 'check-source');
+  const stale = reviewBtcpayFunding(invoice, { destination: { ...destinationBalance, expiresAt: now }, source: arbitrumSource }, 'arbitrum-usdc', now);
+  assert.equal(stale.state, 'balance-unknown');
 });

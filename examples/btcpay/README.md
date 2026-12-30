@@ -19,12 +19,12 @@ The balance snapshot must be bound to the same account and use exact token ident
 
 ```js
 {
-  destination: { accountId: 'merchant-account-123', network: 'base', asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913', units: '18000000' },
-  source: { accountId: 'merchant-account-123', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true }
+  destination: { accountId: 'merchant-account-123', network: 'base', asset: '0x833589fcd6eDb6E08f4c7C32D4f71b54bdA02913', units: '18000000', expiresAt: 1798628400000 },
+  source: { accountId: 'merchant-account-123', network: 'arbitrum', asset: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', units: '10000000', gasReady: true, expiresAt: 1798628400000 }
 }
 ```
 
-`amount` and `units` are decimal strings. The destination uses six USDC decimals. `gasReady` must come from an independent current check for the chosen source. A missing, stale or mismatched balance produces no link.
+`amount` and `units` are decimal strings. The destination uses six USDC decimals. `expiresAt` is the provider's short freshness deadline in Unix milliseconds. `gasReady` must come from an independent current check for the chosen source. A missing, stale or mismatched balance produces no link.
 
 ## Render an optional Bitpont route
 
