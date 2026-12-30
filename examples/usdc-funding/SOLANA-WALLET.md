@@ -8,6 +8,10 @@ Use this optional example before payment with a connected [Wallet Standard](http
 
 Use the modules in this folder with `@solana/kit` 8.6.0 and `@solana-program/token` 0.19.0. Supply your trusted mainnet Kit RPC, the already authorized wallet and a `selected()` callback that returns the current account object from `wallet.accounts`. The app must independently verify the merchant, invoice, recipient account, payment status and transfer terms. Never start a funding review for a pending or completed transfer.
 
+Build `checkout` from the verified unpaid invoice. Supply the verified `recipient`, Solana mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC mint `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds.
+
+Two invoices can share the same recipient and amount. Set `checkout.references` to the ordered Base58 strings from the trusted invoice, for example `[invoice.paymentReference]`. Use `[]` if no references are allowed. Omitting the field checks only the encoding of scanned references. Never take the expected list from the QR code. Clear the previous panel before every scan. If the references differ, ask the customer to check the invoice before trying again.
+
 ```js
 import { solanaPayOrder } from './solana-pay.mjs';
 import { solanaWalletReader } from './solana-wallet.mjs';
