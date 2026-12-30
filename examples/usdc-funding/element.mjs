@@ -88,7 +88,7 @@ class BitpontFunding extends HTMLElement {
       event.preventDefault();
       if (this.isConnected && root.contains(select)) update(true);
     }
-    for (const action of ['click', 'auxclick', 'contextmenu']) {
+    for (const action of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
       link.addEventListener(action, verify.bind(this));
     }
     update(false);

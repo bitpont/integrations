@@ -162,6 +162,10 @@ export function offerFunding(root, previousPanel, verifiedUri, checkout, readSna
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
 
+If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
+
+On a mismatch, discard the previous panel and ask the customer to check the invoice before trying again. A reference match alone cannot verify the merchant or payment status. Confirm that the invoice is still unpaid before offering funding.
+
 Use the [source balance format](#verify-one-source-for-a-usdc-shortfall) for `readSnapshot`. Reserve SOL for the final payment and any account creation. For a bridge, check source gas separately. Ask the customer to confirm the receiving wallet, minimum of at least 7 USDC in this example and [current costs](https://www.bitpont.com/fees/). The customer funds their **own** wallet.
 
 Keep the returned panel for this checkout. Pass it as `previousPanel` whenever the request, wallet or source changes. Call `panel?.destroy()` when the checkout closes. On return, recheck balances, request status and expiry. The customer reviews and approves the original payment separately. Never retry a pending payment automatically.

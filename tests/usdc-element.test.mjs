@@ -101,7 +101,7 @@ test('ETH on Ethereum remains distinct from ETH on Base and USDC on Ethereum', (
 });
 
 test('input updates the route before change and a silent selection needs a fresh action', () => {
-  for (const type of ['click', 'auxclick', 'contextmenu']) {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
     const panel = new Panel();
     receive(panel, 'Base');
     const { select, action } = panel.shadowRoot;
