@@ -279,6 +279,8 @@ if (gas.state === 'shortfall') console.log(gas.missingUnits, gas.options);
 
 Supply an opaque local account identifier. Use decimal strings for atomic units and Unix milliseconds for expiry. For the six supported EVM networks the native bridge identifier is the zero address. For Solana use `11111111111111111111111111111111` and lamports. Wrapped tokens, tickers and USDC addresses do not identify native balances. A missing, expired or mismatched balance returns `balance-unknown`. Invalid or expired estimates return `unsupported`. A sufficient balance returns `covered`. All three results have no links.
 
+If an estimate or balance carries `decimals`, use the number `18` for native EVM gas or `9` for SOL. If a reader also returns `chainId`, it must match that row’s EVM network as a number. Omit it on Solana. Keep the required network and exact native asset identifier even when these optional fields are present.
+
 On a confirmed shortfall, offer only incoming bridges from another network. A local swap can itself require gas. Check source gas, minimum output, any destination claim requirements and [fees](https://www.bitpont.com/fees/) before proceeding. A directory entry cannot guarantee a quote or delivery without destination gas. Costs may exceed the shortfall. No payer, balance or order data goes into the links.
 
 Discard the options at `gas.expiresAt` or earlier on an account, network or order change, cancellation or return from a route. Recheck both balances, the gas estimate and payment terms before a separate wallet approval. Never resubmit the original payment automatically. Run `node --test tests/gas-funding.test.mjs` to check the native asset identities and 42 paths against the bundled catalogue.
@@ -338,6 +340,8 @@ Opening the market, changing tabs or returning to the window clears the result. 
 Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Playwright and Chromium installed, run `python3 tests/gas_source_browser.py` for the browser checks. Set `CHROMIUM_PATH` to use an existing executable.
 
 ## Verify one source for a USDC shortfall
+
+Check each chain independently for both USDC and gas funding. For example, when bridging Arbitrum USDC to Base, any supplied `chainId` on the order or destination balances must be `8453`. On the selected input, its USDC balance and its gas balance it must be `42161`. A conflicting order is unsupported. Refresh inconsistent destination reads before reporting coverage. If a required source read disagrees, hide the link and check the source again.
 
 Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
 
