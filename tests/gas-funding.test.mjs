@@ -5,7 +5,8 @@ import { markets, reviewGas } from '../examples/usdc-funding/funding.mjs';
 
 const [base, solana, ethereum] = markets;
 const aptos = markets.find(m => m.network === 'aptos');
-const native = market => market === solana ? '1'.repeat(32) : '0x' + '0'.repeat(40);
+const native = market => market === solana ? '1'.repeat(32)
+  : market === aptos ? '0xa' : '0x' + '0'.repeat(40);
 function snapshot(market, units = '0') {
   return {network: market.network, asset: native(market), units,
     accountId: 'private-payer', expiresAt: Date.now() + 60000};
