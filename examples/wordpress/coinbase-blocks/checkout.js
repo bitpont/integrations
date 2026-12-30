@@ -23,6 +23,17 @@
     const payment = select(paymentStore);
     const checkout = select(checkoutStore);
     const cart = select(cartStore);
+    const snapshot = cart?.getCartData?.();
+    const errors = cart?.getCartErrors?.();
+    // On history restore, Blocks invalidates the resolver but can retain a
+    // positive total and a false stale flag. Even failed reads can finish.
+    if (cart?.hasFinishedResolution?.('getCartData', []) !== true ||
+        cart.hasResolutionFailed?.('getCartData', []) !== false ||
+        !Array.isArray(errors) || errors.length ||
+        !Array.isArray(snapshot?.errors) || snapshot.errors.length) return false;
+
+    // Available payment methods can lag the latest cart response.
+    if (!Array.isArray(snapshot.paymentMethods) || !snapshot.paymentMethods.includes(gateway)) return false;
     const totals = cart?.getCartTotals?.();
     return payment?.getActivePaymentMethod?.() === gateway &&
       payment.getAvailablePaymentMethods?.()?.[gateway]?.name === gateway &&
@@ -33,23 +44,24 @@
       cart.isShippingRatesStale?.() === false && cart.isShippingRateBeingSelected?.() === false &&
       cart.hasPendingItemsOperations?.() === false &&
       cart.isApplyingCoupon?.() === false && cart.isRemovingCoupon?.() === false &&
-      cart.getCartData?.()?.needsPayment === true && totals?.currency_code === 'USD' &&
+      snapshot.needsPayment === true && totals?.currency_code === 'USD' &&
       typeof totals.total_price === 'string' && /^[1-9][0-9]*$/.test(totals.total_price);
   }
 
-  function link(label, path) {
-    return h('a', { href: 'https://www.bitpont.com' + path, target: '_blank', rel: 'noopener noreferrer' }, label);
+  function link(label, path, style) {
+    return h('a', { href: 'https://www.bitpont.com' + path, target: '_blank', rel: 'noopener noreferrer', style }, label);
   }
 
   function FundingHelp({ context }) {
     const show = data.useSelect(eligible, []);
     if (context !== 'woocommerce/checkout' || !show) return null;
     return h('details', { className: 'bitpont-base-help' },
-      h('summary', null, 'Need USDC on Base?'),
+      h('summary', { style: { minHeight: 44, paddingBlock: 12, boxSizing: 'border-box', cursor: 'pointer' } }, 'Need USDC on Base?'),
       h('p', null, 'If you plan to pay from your own Base wallet, choose what you have. Skip this step if you already have enough USDC.'),
       h('p', null, 'Bitpont may earn a fee. Check ', link('fees', '/fees/'),
         ', gas, timing, your receiving wallet and the minimum you’ll receive. Links open in a new tab.'),
-      h('ul', null, markets.map(([label, path]) => h('li', { key: path }, link(label, path)))),
+      h('ul', null, markets.map(([label, path]) => h('li', { key: path },
+        link(label, path, { display: 'inline-flex', alignItems: 'center', minHeight: 44 })))),
       h('p', null, 'Funding your wallet does not pay this order. Confirm receipt on Base, then return here to review and pay separately.')
     );
   }

@@ -12,6 +12,7 @@ This independent Bitpont example targets the [CoderPress gateway 2.0.0](https://
 2. Activate the plugin alongside WooCommerce and the gateway. Use a USD checkout page containing the Checkout Block. Exclude checkout from page caches and disable external link prefetching there.
 3. Confirm sandbox, classic checkout, endpoints, free carts, pending payment sessions and subscription or renewal carts show no links. Keep sandbox enabled for test payments. Never enable live payments solely to test this panel.
 4. On an already configured eligible checkout, inspect the panel without placing an order. Switch payment methods and change shipping. Help should disappear on another method, recalculation or payment processing. Confirm no request to Bitpont occurs before opening a link. Deactivate this plugin to remove it.
+5. On a phone, expand **Need USDC on Base?** and check that each route is easy to tap. Navigate away and use Back. During a cart refresh or after a failed read, the previous funding choices should disappear. They return only when the cart is valid, payment is still needed and both the cart and payment method list offer the selected gateway.
 
 The page request checks the gateway, session and cart. The browser rechecks method availability, checkout state and USD totals through WooCommerce stores. The links are fixed public pages opened without a referrer. The plugin sends no order, amount, wallet or customer data to Bitpont. It never requests quotes, signs, confirms payment or modifies order status. A market page cannot guarantee liquidity, cost or timing.
 
@@ -19,7 +20,9 @@ Run `node --test tests/woocommerce-blocks.test.mjs` from the kit root for offlin
 
 ## Check an upgrade or build from source
 
-Version 1.0.1 uses the first 12 hex digits of the SHA-256 digest of `checkout.js` as its WordPress script version. After an upgrade, verify the browser requests the new version. Clear any cache that ignores query parameters. If the file is absent, unreadable or empty, the plugin skips the panel.
+Version 1.0.2 waits for WooCommerce to finish refreshing a restored cart, checks for cart errors and enlarges the touch targets. If the cart selectors are unavailable, checkout continues without the panel.
+
+The WordPress script version is the first 12 hex digits of the SHA-256 digest of `checkout.js`. After an upgrade, verify the browser requests the new version. Clear any cache that ignores query parameters. If the file is absent, unreadable or empty, the plugin skips the panel.
 
 From a clean checkout of this repository, rebuild the ZIP and compare it with the download. The builder uses Python 3’s standard library and refuses to replace an existing file.
 
