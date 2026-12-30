@@ -197,3 +197,70 @@ test('cancellation and newer checks release stalled invoice reads', async () => 
     assert.equal(session.state, stopAt === 1 ? 'cancelled' : 'covered');
   }
 });
+
+function priced() {
+  const { network, asset, amount, payTo } = request().selectedRequirements;
+  return { ...invoice(), terms: { network, asset, amount, payTo, revision: 'v1', expiresAt: Date.now() + 30000 } };
+}
+
+test('the same open invoice can be repriced or replaced in place during a read', async () => {
+  for (const patch of [{ amount: '18000000' }, { payTo: '0x' + '2'.repeat(40) }, { revision: 'v2' },
+    { network: 'eip155:1' }, { asset: 'USDC' }, { expiresAt: Date.now() + 60000 }, null]) {
+    const record = priced();
+    const result = await invoiceCheckout(() => record).check(read('18000000'), () => {
+      if (patch) Object.assign(record.terms, patch);
+      else delete record.terms;
+      return request();
+    });
+    assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
+  }
+});
+
+test('incorrect or expired invoice terms stop the check before requesting a balance', async () => {
+  for (const patch of [{ expiresAt: Date.now() }, { expiresAt: Infinity }, { payTo: '0x' + '0'.repeat(40) },
+    { asset: 'USDC' }, { network: 'eip155:1' }, { amount: '0' }, { amount: 25 }, { revision: ' ' }, null]) {
+    const record = priced();
+    record.terms = patch && { ...record.terms, ...patch };
+    let reads = 0;
+    const result = await invoiceCheckout(() => record).check(() => { reads++; return read('0')(); }, request);
+    assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
+    assert.equal(reads, 0);
+  }
+});
+
+test('a refreshed offer must match the independent merchant amount and recipient', async () => {
+  const record = priced();
+  const session = invoiceCheckout(() => record);
+  const review = await session.check(read('18000000'), request);
+  assert.equal(review.expiresAt, record.terms.expiresAt);
+  assert.equal(review.missingUnits, '7000000');
+  assert.ok(!JSON.stringify(review).includes(record.terms.payTo));
+  record.terms.amount = '18000000';
+  const unavailable = { state: 'invoice-unknown', options: [] };
+  assert.deepEqual(await session.check(read('18000000'), request), unavailable);
+  const discounted = () => sampleRequest('18000000');
+  assert.equal((await session.check(read('18000000'), discounted)).state, 'covered');
+  record.terms.payTo = '0x' + 'a'.repeat(40);
+  assert.deepEqual(await session.check(read('0'), discounted), unavailable);
+  const offer = discounted();
+  offer.selectedRequirements.payTo = '0x' + 'A'.repeat(40);
+  assert.equal((await session.check(read('0'), () => offer)).missingUnits, '18000000');
+});
+
+test('terms expiring during a balance read cannot be used even if the invoice still says open', async t => {
+  const record = priced();
+  const result = await invoiceCheckout(() => record).check(() => {
+    t.mock.method(Date, 'now', () => record.terms.expiresAt);
+    return read('0')();
+  }, request);
+  assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
+});
+
+test('the USDC token contract itself cannot be the merchant recipient', async () => {
+  const record = priced();
+  const offer = request();
+  record.terms.payTo = base.asset;
+  offer.selectedRequirements.payTo = base.asset;
+  const result = await invoiceCheckout(() => record).check(read('0'), () => offer);
+  assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
+});

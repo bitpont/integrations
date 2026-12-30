@@ -1,8 +1,7 @@
 // Project a fresh Coinbase Business Get Checkout response on the merchant server.
 // Only the projection goes to the browser. No provider URLs or credentials.
 import { markets, parseFundingOrder } from './funding.mjs';
-import { mountUsdcReview } from './source-panel.mjs';
-import { mountMipdReview } from './mipd-funding.mjs';
+import { mountCurrentReview, mountMipdReview } from './mipd-funding.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
 
@@ -21,6 +20,8 @@ export function coinbaseFundingOrder(checkout, invoice, session) {
   const now = Date.now();
   const terms = parseFundingOrder(invoice, 'usdc');
   if (!terms || terms.to !== base || invoice.status !== 'open' ||
+      (invoice.decimals !== undefined && invoice.decimals !== 6) ||
+      (checkout?.decimals !== undefined && checkout.decimals !== 6) ||
       typeof invoice.reviewId !== 'string' || !invoice.reviewId.trim() ||
       session?.environment !== 'production' || session.paymentMethod !== 'base-usdc' ||
       session.accountId !== terms.accountId || session.reviewId !== invoice.reviewId ||
@@ -52,12 +53,16 @@ export function coinbaseFundingOrder(checkout, invoice, session) {
 export function mountCoinbaseReview(root, initial, readOrder, readBalances, options) {
   const order = { ...initial };
   if (typeof readOrder !== 'function' || typeof readBalances !== 'function' ||
+      (order.decimals !== undefined && order.decimals !== 6) ||
       parseFundingOrder(order, 'usdc')?.to !== base || order.expiresAt <= Date.now() ||
       typeof order.reviewId !== 'string' || !order.reviewId.trim()) return;
 
-  async function check(signal) {
+  async function check(signal, isCurrent) {
+    if (!isCurrent()) throw Error('Refresh checkout');
     const current = await readOrder(signal);
-    if (signal.aborted || !Number.isSafeInteger(current?.expiresAt) ||
+    if (signal.aborted || !isCurrent() || (current?.status !== undefined && current.status !== 'open') ||
+        (current?.decimals !== undefined && current.decimals !== 6) ||
+        !Number.isSafeInteger(current?.expiresAt) ||
         Math.min(order.expiresAt, current.expiresAt) <= Date.now() ||
         ['reviewId', 'accountId', 'network', 'asset', 'amount'].some(k => current[k] !== order[k])) {
       throw Error('Refresh checkout');
@@ -65,11 +70,11 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
     return current.expiresAt;
   }
 
-  return mountUsdcReview(root, order, async signal => {
-    const before = await check(signal);
+  return mountCurrentReview(root, initial, async (signal, isCurrent) => {
+    const before = await check(signal, isCurrent);
     const snapshot = await readBalances(signal);
     if (signal.aborted || !Number.isSafeInteger(snapshot?.validUntil)) return;
-    const after = await check(signal);
+    const after = await check(signal, isCurrent);
     return { ...snapshot, validUntil: Math.min(before, snapshot.validUntil, after) };
   }, options);
 }
@@ -78,5 +83,5 @@ export function mountCoinbaseReview(root, initial, readOrder, readBalances, opti
 export function mountCoinbaseWallet(root, initial, readOrder, wallet) {
   if (!wallet?.accountId || wallet.accountId !== initial?.accountId) return;
   return mountMipdReview(root, { ...wallet, order: initial }, (container, order, read, options) =>
-    mountCoinbaseReview(container, order, readOrder, read, options));
+    mountCoinbaseReview(container, order, readOrder, read, options), wallet);
 }

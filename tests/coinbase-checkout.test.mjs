@@ -52,7 +52,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
   const statuses = ['PROCESSING', 'EXPIRED', 'DEACTIVATED', 'COMPLETED', 'FAILED', 'REFUNDED',
     'PARTIALLY_REFUNDED', 'NEW', 'active', undefined];
   for (const patch of [
-    ...statuses.map(status => ({ status })), { id: 'b'.repeat(24) }, { currency: 'USD' }, { network: 'solana' },
+    ...statuses.map(status => ({ status })), { id: 'b'.repeat(24) }, { decimals: 18 }, { currency: 'USD' }, { network: 'solana' },
     { tokenAddress: ethereum.asset }, { tokenAddress: null }, { address: '0x' + 'b'.repeat(40) },
     { fiatAmount: '25.01' }, { fiatCurrency: 'EUR' }, { transactionHash: 'pending' },
     { settlement: {} }, { settlement: { currency: 'USDC', totalAmount: '25.01' } },
@@ -63,7 +63,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
   for (const address of [native, base.asset, '0x123']) {
     assert.equal(coinbaseFundingOrder({ ...checkout, address }, { ...invoice, recipient: address }, session), undefined);
   }
-  for (const patch of [{ accountId: 'another' }, { reviewId: 'another' }, { status: 'pending' },
+  for (const patch of [{ decimals: 18 }, { accountId: 'another' }, { reviewId: 'another' }, { status: 'pending' },
     { network: ethereum.network, asset: ethereum.asset }, { amount: '0' }, { expiresAt: Date.now() }]) {
     assert.equal(coinbaseFundingOrder(checkout, { ...invoice, ...patch }, session), undefined);
   }
@@ -75,7 +75,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
 });
 
 // Use the real panel and button handlers with a minimal offline document.
-function ui(t, readOrder, readBalances) {
+function ui(t, readOrder, readBalances, initial) {
   const doc = new EventTarget();
   doc.defaultView = new EventTarget();
   doc.createElement = () => Object.assign(new EventTarget(), {
@@ -86,12 +86,12 @@ function ui(t, readOrder, readBalances) {
   });
   const root = doc.createElement();
   const { checkout, invoice, session } = fixture();
-  const order = coinbaseFundingOrder(checkout, invoice, session);
+  const order = initial ?? coinbaseFundingOrder(checkout, invoice, session);
   const panel = mountCoinbaseReview(root, order, signal => readOrder(order, signal), readBalances);
   t.after(() => panel.destroy());
   const [status, button, output] = root.children;
   button.dispatchEvent(new Event('click'));
-  return { panel, status, output };
+  return { root, panel, status, output };
 }
 
 function balances(market = base) {
@@ -153,13 +153,64 @@ test('hide the market on a changed or failed checkout read, including while read
   assert.equal(stopped.output.children.length, 0);
   for (const change of [() => undefined, () => { throw Error('unavailable'); },
     { reviewId: 'replacement' }, { accountId: 'other' }, { network: ethereum.network },
-    { amount: '26000000' }, { asset: ethereum.asset }, { expiresAt: Date.now() }]) {
+    { decimals: 18 }, { amount: '26000000' }, { asset: ethereum.asset }, { expiresAt: Date.now() }]) {
     let first = true;
     const { output } = ui(t, order => {
       if (first) { first = false; return order; }
       return typeof change === 'function' ? change() : { ...order, ...change };
     }, () => balances());
     await setImmediate();
+    assert.equal(output.children.length, 0);
+  }
+});
+
+test('merchant refreshes cannot revive an approved checkout or a changed local amount', async t => {
+  for (const mutation of [{ status: 'approved' }, { amount: '18010000' }]) {
+    let count = 0;
+    const { output } = ui(t, order => {
+      const previous = { ...order };
+      if (++count === 2) Object.assign(order, mutation);
+      return previous;
+    }, () => balances());
+    await setImmediate();
+    assert.equal(output.children.length, 0);
+  }
+});
+
+test('an order marked pending by the merchant cannot offer a market', async t => {
+  let reads = 0;
+  const { output } = ui(t, order => ({ ...order, status: 'pending' }), () => {
+    reads++;
+    return balances();
+  });
+  await setImmediate();
+  assert.equal(reads, 0);
+  assert.equal(output.children.length, 0);
+});
+
+test('a late timer cannot leave a context menu for a stale balance, order or reserve', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const field of ['order', 'balance', 'merchant', 'source', 'gas', 'usdc']) {
+    const { checkout, invoice, session } = fixture();
+    const initial = coinbaseFundingOrder(checkout, invoice, session);
+    const earlier = now + 2000;
+    const snapshot = balances(ethereum);
+    if (field === 'order') initial.expiresAt = earlier;
+    if (field === 'balance') snapshot.validUntil = earlier;
+    if (field === 'source') snapshot.source.expiresAt = earlier;
+    if (field === 'gas') snapshot.source.gas.expiresAt = earlier;
+    if (field === 'usdc') snapshot.source.usdc.expiresAt = earlier;
+    const { root, output } = ui(t, order => field === 'merchant' ? { ...order, expiresAt: earlier } : order,
+      () => snapshot, initial);
+    await setImmediate();
+    const [link] = output.children;
+    assert.ok(link);
+    root.closest = selector => selector === 'a' ? link : null;
+    const open = () => root.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+    assert.equal(open(), true);
+    now = earlier;
+    assert.equal(open(), false, field);
     assert.equal(output.children.length, 0);
   }
 });
