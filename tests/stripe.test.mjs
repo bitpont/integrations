@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
+import { mountStripeFunding, stripeFundingWindow } from '../examples/usdc-funding/stripe.mjs';
+
+const revision = 'merchant-revision';
+function fixture() {
+  const invoice = { revision, status: 'open', intentId: 'pi_1234', currency: 'usd',
+    amountCents: 1599, expiresAt: Date.now() + 20000 };
+  const intent = { object: 'payment_intent', id: invoice.intentId, currency: 'usd', amount: 1599,
+    status: 'requires_payment_method', livemode: true, payment_method_types: ['card', 'crypto'],
+    payment_method: null, latest_charge: null, next_action: null, last_payment_error: null,
+    processing: null, canceled_at: null, amount_received: 0, amount_capturable: 0,
+    client_secret: 'private', customer: 'cus_private' };
+  const stripe = { paymentIntents: { async retrieve(id) {
+    assert.equal(id, 'pi_1234');
+    return intent;
+  } } };
+  return { stripe, invoice, intent };
+}
+
+test('return only a short window for the authorized merchant revision', async () => {
+  const { stripe, invoice } = fixture();
+  const review = () => stripeFundingWindow(stripe, () => invoice);
+  assert.deepEqual(await review(), { revision, expiresAt: invoice.expiresAt });
+  invoice.expiresAt = Date.now() + 90000;
+  assert.ok((await review()).expiresAt <= Date.now() + 30000);
+  for (const patch of [{ status: 'paid' }, { amountCents: 0 }, { amountCents: 1000001 },
+    { currency: 'eur' }, { expiresAt: Date.now() }, { revision: ' ' }, { intentId: 'cs_123' }]) {
+    assert.equal(await stripeFundingWindow({}, () => ({ ...invoice, ...patch })), null);
+  }
+  for (const patch of [{ revision: 'new' }, { status: 'closed' }, { intentId: 'pi_new' }, { amountCents: 1 }]) {
+    let calls = 0;
+    assert.equal(await stripeFundingWindow(stripe, () => calls++ ? { ...invoice, ...patch } : invoice), null);
+  }
+});
+
+test('reject test mode, mismatched totals, disabled crypto and every in-progress or paid state', async () => {
+  for (const patch of [{ livemode: false }, { id: 'pi_9876' }, { amount: 1598 }, { currency: 'eur' },
+    { payment_method_types: ['card'] }, { payment_method_types: 'crypto' }, { payment_method: 'pm_1' },
+    { latest_charge: 'ch_1' }, { last_payment_error: {} }, { next_action: {} }, { processing: {} },
+    { amount_received: 1 }, { amount_capturable: 1 }, { canceled_at: 4 },
+    ...['requires_confirmation', 'requires_action', 'processing', 'requires_capture', 'succeeded',
+      'canceled', undefined].map(status => ({ status }))]) {
+    const { stripe, invoice, intent } = fixture();
+    Object.assign(intent, patch);
+    assert.equal(await stripeFundingWindow(stripe, () => invoice), null, JSON.stringify(patch));
+  }
+});
+
+function ui(t, read) {
+  const doc = { defaultView: new EventTarget(), createElement: tag => Object.assign(new EventTarget(), {
+    tag, ownerDocument: doc, children: [], setAttribute() {},
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; }
+  }) };
+  const root = doc.createElement('div');
+  const element = new EventEmitter();
+  const close = mountStripeFunding(root, element, revision, read);
+  t.after(close);
+  function all(tag, node = root) {
+    return node.tag === tag ? [node] : node.children.flatMap(n => all(tag, n));
+  }
+  return {
+    all, close, element, page: doc.defaultView,
+    method(type, patch) {
+      element.emit('change', { elementType: 'payment', value: { type }, complete: true, ...patch });
+    },
+    async choose(name) {
+      const [select] = all('select');
+      select.value = name;
+      select.dispatchEvent(new Event('change'));
+      await setImmediate();
+    }
+  };
+}
+
+test('only an explicit network choice after a crypto change requests public market links', async t => {
+  const { stripe, invoice } = fixture();
+  let reads = 0;
+  const panel = ui(t, () => { reads++; return stripeFundingWindow(stripe, () => invoice); });
+  panel.method('card');
+  panel.method('crypto', { complete: false });
+  assert.equal(panel.all('select').length, 0);
+  panel.method('crypto');
+  await panel.choose('unknown');
+  assert.equal(reads, 0);
+  for (const [market, swap, bridge] of [
+    ['Base', 'base/eth', 'solana/usdc/base'], ['Solana', 'sol', 'base/usdc/solana']
+  ]) {
+    await panel.choose(market);
+    const links = panel.all('a');
+    assert.deepEqual(links.map(a => a.href), [
+      'https://www.bitpont.com/swap/' + swap + '/usdc/#swap-workspace',
+      'https://www.bitpont.com/bridge/' + bridge + '/usdc/#bridgeTicket'
+    ]);
+    assert.ok(links.every(a => a.target === '_blank' && a.rel === 'noopener noreferrer'));
+  }
+  assert.equal(reads, 2);
+  panel.method('card');
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('ignore late responses on network changes, checkout submission and page exit', async t => {
+  const requests = [];
+  const panel = ui(t, signal => new Promise(resolve => requests.push({ signal, resolve })));
+  panel.method('crypto');
+  await panel.choose('Base');
+  await panel.choose('Solana');
+  assert.ok(requests[0].signal.aborted);
+  const window = { revision, expiresAt: Date.now() + 10000 };
+  requests[0].resolve(window);
+  await setImmediate();
+  assert.equal(panel.all('a').length, 0);
+  panel.page.dispatchEvent(new Event('pagehide'));
+  panel.close();
+  assert.ok(requests[1].signal.aborted);
+  requests[1].resolve(window);
+  await setImmediate();
+  assert.equal(panel.element.listenerCount('change'), 0);
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('fail closed on unavailability, mismatched revision, expiry and delayed timers', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const snapshots = [null, { revision: 'other', expiresAt: now + 500 }, { revision, expiresAt: now },
+    { revision, expiresAt: now + 60000 }, { revision, expiresAt: now + 500 }];
+  const panel = ui(t, async () => {
+    const snapshot = snapshots.shift();
+    if (!snapshot) throw new Error('offline');
+    return snapshot;
+  });
+  panel.method('crypto');
+  while (snapshots.length > 1) {
+    await panel.choose('Base');
+    assert.equal(panel.all('a').length, 0);
+  }
+  await panel.choose('Base');
+  const [link] = panel.all('a');
+  t.mock.timers.setTime(now + 600);
+  assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
+  assert.equal(panel.all('a').length, 0);
+});
+
+test('remove expired links automatically and suppress them immediately before payment', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const panel = ui(t, () => ({ revision, expiresAt: Date.now() + 2000 }));
+  panel.method('crypto');
+  await panel.choose('Solana');
+  assert.equal(panel.all('a').length, 2);
+  t.mock.timers.tick(2000);
+  assert.equal(panel.all('a').length, 0);
+  await panel.choose('Base');
+  const [link] = panel.all('a');
+  panel.close();
+  panel.method('crypto');
+  assert.equal(panel.all('select').length, 0);
+  assert.equal(link.dispatchEvent(new Event('auxclick', { cancelable: true })), false);
+});
+
+test('cancel a stalled merchant review and never display its eventual response', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let pending;
+  const panel = ui(t, signal => new Promise(resolve => { pending = { signal, resolve }; }));
+  panel.method('crypto');
+  await panel.choose('Base');
+  t.mock.timers.tick(30000);
+  assert.ok(pending.signal.aborted);
+  pending.resolve({ revision, expiresAt: Date.now() + 1000 });
+  await setImmediate();
+  assert.equal(panel.all('a').length, 0);
+});
