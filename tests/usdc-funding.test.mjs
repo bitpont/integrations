@@ -4,6 +4,7 @@ import { marketId, resolveMarket, tokensFor } from '../core/catalogue.mjs';
 import { fundingOptions, markets, reviewX402 } from '../examples/usdc-funding/funding.mjs';
 
 const [base, solana, ethereum] = markets;
+const aptos = markets.find(m => m.network === 'aptos:1');
 const context = (changes = {}) => {
   const selectedRequirements = {
     network: base.network, asset: base.asset, scheme: 'exact', amount: '250000',
@@ -20,7 +21,7 @@ test('all seven swaps and 42 bridges agree with exact reviewed catalogue assets'
   const urls = new Set();
   for (const to of markets) {
     const options = fundingOptions(to);
-    assert.equal(options.length, 7);
+    assert.equal(options.length, to === aptos ? 1 : 7);
     assert.equal(options[0].kind, 'swap');
     for (const option of options) {
       const {kind, from} = option;
@@ -44,8 +45,10 @@ test('all seven swaps and 42 bridges agree with exact reviewed catalogue assets'
       urls.add(option.url);
     }
   }
-  assert.equal(urls.size, 49);
+  assert.equal(urls.size, 50);
   assert.equal(solana.network, 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp');
+  assert.equal(aptos.asset, '0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b');
+  assert.equal(fundingOptions(aptos)[0].url, 'https://www.bitpont.com/swap/aptos/apt/usdc/#swap-workspace');
 });
 
 test('native bridges require opt-in and match exact reviewed source and destination assets', async () => {
@@ -54,8 +57,12 @@ test('native bridges require opt-in and match exact reviewed source and destinat
     const defaults = fundingOptions(to);
     const options = fundingOptions(to, {nativeBridges: true});
     assert.deepEqual(options.slice(0, 7), defaults);
-    assert.equal(options.length, 13);
+    assert.equal(options.length, to === aptos ? 1 : 13);
     assert.equal(defaults[0].inputSymbol, to.native);
+    if (to === aptos) {
+      assert.equal(options[0].url, 'https://www.bitpont.com/swap/aptos/apt/usdc/#swap-workspace');
+      continue;
+    }
     assert.ok(defaults.slice(1).every(o => o.inputSymbol === 'USDC'));
     for (const option of options.slice(7)) {
       const {from, inputSymbol, label, url} = option;
@@ -91,6 +98,10 @@ test('native bridge options respect the selected offer and the balance gate', ()
     assert.deepEqual(reviewX402(ctx, balance, settings).options, []);
   }
   assert.deepEqual(fundingOptions({...base, asset: 'USDC'}, settings), []);
+  const aptosCtx = context({network: aptos.network, asset: aptos.asset, amount: '1000000'});
+  const aptosResult = reviewX402(aptosCtx, funds('0', aptos));
+  assert.equal(aptosResult.options.length, 1);
+  assert.equal(aptosResult.options[0].url, 'https://www.bitpont.com/swap/aptos/apt/usdc/#swap-workspace');
   assert.deepEqual(reviewX402(context({asset: ethereum.asset}), funds('0'), settings).options, []);
 });
 
@@ -109,7 +120,8 @@ test('the client selection wins over the first offer and no merchant data reache
 test('unsupported tokens, testnets and malformed offers never produce a link', () => {
   for (const token of [null, {}, {network: base.network, asset: 'USDC'},
     {...base, network: 'eip155:84532'}, {...base, asset: ethereum.asset},
-    {...base, network: '../base'}, {...solana, asset: solana.asset.toLowerCase()}]) {
+    {...base, network: '../base'}, {...solana, asset: solana.asset.toLowerCase()},
+    {...aptos, asset: '0xA'}]) {
     assert.deepEqual(fundingOptions(token), []);
   }
   const ctx = context();
