@@ -31,13 +31,15 @@ When a shopper changes sources, discard the previous estimate and obtain a fresh
 
 ### Bridge native USDC to Base
 
+The selected wallet opens each bridge at the source token to keep the Base receiving address in view on phones. Smaller screens may require scrolling to compare routes. Check both networks and token identities before entering the amount.
+
 Use the source the payer selects. Keep the independent Base balance check even if the wallet is on another network. See [Circle’s native USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses). A USDC.e balance cannot fund these routes.
 
 | Wallet network | Chain ID | Source kind | Market |
 | --- | --- | --- | --- |
-| Ethereum | 1 | `ethereum-usdc` | [Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket) |
-| Arbitrum One | 42161 | `arbitrum-usdc` | [Arbitrum to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket) |
-| OP Mainnet | 10 | `optimism-usdc` | [Optimism to Base](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket) |
+| Ethereum | 1 | `ethereum-usdc` | [Ethereum to Base](https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken) |
+| Arbitrum One | 42161 | `arbitrum-usdc` | [Arbitrum to Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken) |
+| OP Mainnet | 10 | `optimism-usdc` | [Optimism to Base](https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken) |
 | [Avalanche C-Chain](https://build.avax.network/docs/primary-network) | 43114 | `avalanche-usdc` | [Avalanche to Base](https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken) |
 | [Polygon PoS](https://docs.polygon.technology/pos/reference/rpc-endpoints) | 137 | `polygon-usdc` | [Polygon to Base](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken) |
 
@@ -72,7 +74,7 @@ const source = {
 
 For Polygon PoS, build a **new** estimate with `polygon-usdc`, `eip155:137`, `0x3c499c542cef5e3811e1192ce70d8cc03d5c3359` and `POL`. Use a positive integer string in 18-decimal native units for `gas.units`. Include the bridge's additional native charge, gas and approvals. Wrapped balances cannot pay gas. Check ETH on Base separately.
 
-Use the actual input and gas deadlines in Unix milliseconds. The first deadline across those estimates and the order ends the review. Recalculate both estimates when the payer, network or input changes. Skip the offer if a cost is unknown. The link opens at the source token so the customer can check both networks and enter a receiving address on a phone.
+Use the actual input and gas deadlines in Unix milliseconds. The first deadline across those estimates and the order ends the review. Recalculate both estimates when the payer, network or input changes. Skip the offer if a cost is unknown.
 
 ### Bridge Binance-Peg USDC from BNB Smart Chain
 
