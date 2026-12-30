@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 import { markets, reviewUsdcSource } from '../examples/usdc-funding/funding.mjs';
 import { erc20PaymentOrder } from '../examples/usdc-funding/erc20-request.mjs';
-import { thirdwebFundingReader } from '../examples/usdc-funding/thirdweb.mjs';
+import { thirdwebFundingReader, mountThirdwebFunding } from '../examples/usdc-funding/thirdweb.mjs';
 
 const base = markets.find(m => m.name === 'Base');
 const arb = markets.find(m => m.name === 'Arbitrum');
@@ -130,4 +131,138 @@ test('rejects unsupported or incomplete source settings before any reads', () =>
   }
   assert.equal(thirdwebFundingReader({ ...options, destination: { id: 1 } }), undefined);
   assert.equal(calls.length, 0);
+});
+
+function sourceCheckout(t) {
+  const fixture = setup();
+  const { state, options } = fixture;
+  state.chainId = 42161;
+  options.allowSourceChain = true;
+  Object.assign(options.source, { asset: arb.asset, decimals: 6, amount: '8000000' });
+  const listeners = new Map();
+  options.wallet.subscribe = (event, fn) => {
+    listeners.set(event, fn);
+    return () => listeners.delete(event);
+  };
+
+  class Element extends EventTarget {
+    children = [];
+    setAttribute() {}
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    contains(node) { return this.children.includes(node); }
+  }
+  const root = new Element();
+  root.ownerDocument = Object.assign(new EventTarget(), {
+    defaultView: new EventTarget(), createElement: () => new Element()
+  });
+  const mount = () => {
+    const panel = mountThirdwebFunding(root, options);
+    t.after(() => {
+      panel?.destroy();
+      assert.equal(listeners.size, 0);
+    });
+    return panel;
+  };
+  async function check() {
+    root.children[1].dispatchEvent(new Event('click'));
+    await setImmediate();
+    return root.children[2]?.children[0];
+  }
+  return { ...fixture, root, listeners, mount, check };
+}
+
+test('an opted-in Arbitrum payer can check a Base shortfall without switching networks', async t => {
+  const { root, state, calls, mount, check, listeners } = sourceCheckout(t);
+  mount();
+  assert.equal(calls.length, 0);
+  assert.equal(listeners.size, 4);
+  state.balance = 25000000n;
+  assert.equal(await check(), undefined);
+  assert.deepEqual(calls.map(r => [r.chain.id, r.tokenAddress]), [[8453, base.asset]]);
+  state.balance = 18000000n;
+  const link = await check();
+  assert.equal(link.href, 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.children[0].textContent, /7 USDC/);
+  assert.deepEqual(calls.slice(1).map(r => [r.chain.id, r.tokenAddress]),
+    [[8453, base.asset], [42161, undefined], [42161, arb.asset]]);
+  state.tokens = 7999999n;
+  assert.equal(await check(), undefined);
+  state.tokens++;
+  state.gas = 99n;
+  assert.equal(await check(), undefined);
+  root.children[3].dispatchEvent(new Event('click'));
+  assert.equal(listeners.size, 0);
+  assert.deepEqual(root.children, []);
+});
+
+test('requires explicit consent, the selected network and exact native USDC metadata', t => {
+  const { mount, options, calls, state } = sourceCheckout(t);
+  for (const allow of [undefined, false, 1, 'true']) {
+    assert.equal(thirdwebFundingReader({ ...options, allowSourceChain: allow }), undefined);
+  }
+  const reader = change => thirdwebFundingReader({ ...options, source: { ...options.source, ...change } });
+  for (const change of [{ asset: undefined }, { decimals: undefined },
+    { token: 'native', asset: '0x' + '0'.repeat(40), decimals: 18 }]) {
+    assert.equal(reader(change), undefined);
+  }
+  for (const chainId of [8453, 42161]) {
+    state.chainId = chainId;
+    for (const change of [{ asset: base.asset }, { network: base.network }, { decimals: 18 },
+      { asset: '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8' }]) {
+      assert.equal(reader(change), undefined);
+    }
+  }
+  state.chainId = 1;
+  assert.equal(mount(), undefined);
+  state.chainId = 42161;
+  state.address = recipient;
+  assert.equal(mount(), undefined);
+  state.address = payer;
+  options.source.expiresAt = Date.now();
+  assert.equal(mount(), undefined);
+  assert.deepEqual(calls, []);
+});
+
+test('pins the initial wallet chain even when both networks are allowed', async t => {
+  const { options, state, calls } = sourceCheckout(t);
+  const get = options.getWalletBalance;
+  options.getWalletBalance = async request => {
+    state.chainId = 8453;
+    return get(request);
+  };
+  await assert.rejects(thirdwebFundingReader(options)(), /Refresh/);
+  assert.equal(calls.length, 1);
+});
+
+test('discards late results and removes the entire review on every wallet event', async t => {
+  for (const event of ['accountChanged', 'accountsChanged', 'chainChanged', 'disconnect']) {
+    const { mount, check, calls, listeners, root } = sourceCheckout(t);
+    const panel = mount();
+    const pending = check();
+    listeners.get(event)();
+    assert.equal(await pending, undefined);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(root.children, []);
+    assert.equal(listeners.size, 0);
+    panel.destroy();
+  }
+});
+
+test('cleans up partial subscriptions including a synchronous disconnect', t => {
+  for (const failure of ['throw', 'disconnect', 'changed']) {
+    const { options, mount, listeners, root, state } = sourceCheckout(t);
+    const subscribe = options.wallet.subscribe;
+    options.wallet.subscribe = (event, fn) => {
+      if (event === 'chainChanged') {
+        if (failure === 'throw') throw new Error('Subscription failed');
+        if (failure === 'disconnect') fn();
+        if (failure === 'changed') state.address = recipient;
+      }
+      return subscribe(event, fn);
+    };
+    assert.equal(mount(), undefined);
+    assert.deepEqual(root.children, []);
+    assert.equal(listeners.size, 0);
+  }
 });
