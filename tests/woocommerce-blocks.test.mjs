@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { fundingOptions, markets } from '../examples/usdc-funding/funding.mjs';
 
@@ -117,4 +120,34 @@ test('older sites without the Blocks API stay untouched', () => {
   for (const window of [{}, { wc: {} }, { wp: { plugins: { registerPlugin: assert.fail } } }]) {
     runInNewContext(script, { window });
   }
+});
+
+test('the WordPress upload contains only the reviewed plugin, script and license', t => {
+  const directory = new URL('../examples/wordpress/coinbase-blocks/', import.meta.url);
+  const build = mkdtempSync(join(tmpdir(), 'bitpont-blocks-'));
+  t.after(() => rmSync(build, { recursive: true, force: true }));
+  const output = join(build, 'rebuilt.zip');
+  const run = (...args) => execFileSync('python3', ['-I', '-S', '-B', ...args],
+    { cwd: directory, stdio: 'pipe' });
+
+  run('package.py', output);
+  const published = readFileSync(new URL('bitpont-base-blocks.zip', directory));
+  assert.deepEqual(readFileSync(output), published);
+  assert.throws(() => run('package.py', output), /already exists/);
+  assert.deepEqual(readFileSync(output), published);
+
+  run('-c', `
+from pathlib import Path
+import zipfile
+expected = {
+    'bitpont-base-blocks/bitpont-base-blocks.php': Path('bitpont-base-blocks.php'),
+    'bitpont-base-blocks/checkout.js': Path('checkout.js'),
+    'bitpont-base-blocks/LICENSE': Path('../../../LICENSE'),
+}
+with zipfile.ZipFile('bitpont-base-blocks.zip') as archive:
+    assert sorted(archive.namelist()) == sorted(expected)
+    for name, source in expected.items():
+        assert archive.read(name) == source.read_bytes(), name
+        assert archive.getinfo(name).external_attr >> 16 == 0o100644
+`);
 });
