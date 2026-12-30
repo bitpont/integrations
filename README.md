@@ -340,12 +340,17 @@ The [Bitpont public integration license](LICENSE) covers the widget SDK, example
 
 ## Check the build
 
+From a fresh source checkout, use Node.js 24, npm and Python 3.9 or later. Install the locked build tools once, then run both suites from the repository root.
+
 ```sh
+npm ci --ignore-scripts
 npm test
 python3 -B -m unittest trading.test_trading
 ```
 
-Run these commands after building. The tests use fixtures and loopback HTTP. The optional [browser checks](tests/browser.py) use Python Playwright and Chromium. The build writes four browser assets under `dist/`, a checksum manifest and a versioned Partner Kit ZIP.
+On subsequent runs, start with `npm test`. It builds the four browser assets under `dist/` before checking the local swap and bridge previews. The build also writes `PUBLIC.sha256` and a versioned Partner Kit ZIP. The tests use fixtures and loopback HTTP. The optional [browser checks](tests/browser.py) use Python Playwright and Chromium.
+
+**Testing a downloaded Partner Kit?** The assets are already built. Use the [offline verification commands](PARTNERS.md#offline-verification) in the extracted kit’s README. They run directly with Node.js and Python, without an npm install.
 
 ## Verify a release
 
