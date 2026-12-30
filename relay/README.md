@@ -52,7 +52,7 @@ The request must be a flat JSON object, up to 2,048 bytes. Send the exact market
 | --- | --- | --- |
 | `s~network~inputAddress~outputAddress` | Optional on EVM, required on Aptos, omitted on other networks | `{id, quantity, slippageBps, view}` |
 | `b~sourceNetwork~inputAddress~destinationNetwork~outputAddress` | Omit for all bridges | `{id, quantity, slippageBps, view}` |
-| One of the 18 original IDs in `core/routes.mjs` | Required on EVM swaps, omitted otherwise | `{id, quantity, slippageBps, quote}` |
+| One of the shortcut IDs in `core/routes.mjs` | Required on EVM swaps, omitted otherwise | `{id, quantity, slippageBps, quote}` |
 
 Use the case-sensitive network slugs and asset identifiers supplied by the catalogue. A listed market can lack a current quote. For a disconnected EVM estimate use the catalogue ID and leave out `wallet`. An EVM comparison with a wallet uses the intended 20-byte public address. Keep the existing 1–300 basis point limit on legacy requests.
 
