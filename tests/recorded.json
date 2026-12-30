@@ -448,5 +448,156 @@
       ]
     },
     "stamp": "2026-12-18 14:52 UTC"
+  },
+  "swap-usdt-usdc": {
+    "quantity": "250",
+    "view": {
+      "expiresAt": 1798618099994,
+      "quantity": "250",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "248.779884",
+          "minimum": "247.535985",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.999116 USDC"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:08 UTC"
+  },
+  "swap-usdc-usdt": {
+    "quantity": "250",
+    "view": {
+      "expiresAt": 1798618099737,
+      "quantity": "250",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "249.219812",
+          "minimum": "247.973713",
+          "symbol": "USDT",
+          "rate": "0.40%",
+          "fee": "1.000882 USDT"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:08 UTC"
+  },
+  "swap-usdt-sol": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1798618161695,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "1.657185555",
+          "minimum": "1.648899628",
+          "symbol": "SOL",
+          "rate": "0.40%",
+          "fee": "0.006655363 SOL"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:09 UTC"
+  },
+  "swap-sol-usdt": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1798618100238,
+      "quantity": "1",
+      "rows": [
+        {
+          "name": "Jupiter",
+          "output": "59.847819",
+          "minimum": "59.54858",
+          "symbol": "USDT",
+          "rate": "0.40%",
+          "fee": "0.240352 USDT"
+        }
+      ],
+      "notes": [
+        "Indicative only. Refresh on Bitpont.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:08 UTC"
+  },
+  "bridge-evm-56-usdc-solana-usdc": {
+    "quantity": "1250",
+    "view": {
+      "expiresAt": 1798618100440,
+      "quantity": "1250",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "1243.678525",
+          "minimum": "1243.678525",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "5 USDC"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:07 UTC"
+  },
+  "bridge-evm-56-usdt-solana-usdc": {
+    "quantity": "1000",
+    "view": {
+      "expiresAt": 1798618103343,
+      "quantity": "1000",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "993.203192",
+          "minimum": "993.203192",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "4 USDT"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:07 UTC"
+  },
+  "bridge-evm-56-usdt-arbitrum-usdc": {
+    "quantity": "500",
+    "view": {
+      "expiresAt": 1798618105516,
+      "quantity": "500",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "496.719142",
+          "minimum": "496.719142",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "2 USDT"
+        }
+      ],
+      "notes": [
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "2026-12-30 08:07 UTC"
   }
 }
