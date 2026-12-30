@@ -27,7 +27,7 @@ Leave help off for Drawer, bulk ordering, customized carts and other theme versi
    node examples/shopify/prepare-dawn.mjs
    ```
 
-2. In an unpublished copy of the theme, add `bitpont-dawn/assets/bitpont-dawn.js` as `assets/bitpont-dawn.js`. Use `bitpont-dawn/sections/bitpont-usdc.liquid` as `sections/bitpont-usdc.liquid`. Update both files together. This version uses the v3 template marker. Pairing either file with an earlier version leaves help hidden until both are updated. Leave Dawn’s own cart files alone.
+2. In an unpublished copy of the theme, add `bitpont-dawn/assets/bitpont-dawn.js` as `assets/bitpont-dawn.js`. Use `bitpont-dawn/sections/bitpont-usdc.liquid` as `sections/bitpont-usdc.liquid`. Update both files together. The template still uses the v3 marker. A cached v3 script can display the panel without the latest protections. Refresh the preview with caching disabled and verify that the loaded asset contains `data-bitpont-dawn-market`. Older template markers leave help hidden. Leave Dawn’s own cart files alone.
 3. Add **Base USDC help** once below the cart items and enable it only after confirming the payment method. Reload the full preview. In an eligible USD cart, open the panel, change quantity and confirm the links disappear immediately. After a successful save, eligible help should return collapsed. Remove the last item and check that help stays absent. Try a rejected edit and a correction. Verify normal checkout controls in a test shop without paying.
 4. With **Popup notification**, add a product. Check that the popup offers its usual cart and checkout actions without Bitpont links. Choose **View cart** and verify the four markets on an eligible full cart. If the full cart includes a product form, submit it and confirm the links disappear while the addition is pending. Test both a successful add and a rejected add using test products.
 5. To disable, turn off **Show optional Bitpont links** or remove the section. Remove the asset only after removing references to it.
@@ -38,7 +38,9 @@ The [optional script](bitpont-dawn.js) displays only the original local links. I
 
 On the full cart, starting checkout hides the links and cancels any pending help refresh. Dawn still handles the submission, including waiting for a quantity save. If you stay on the cart after a failed or canceled checkout, let saves finish and reload before using the panel again.
 
-Before opening a market, the script rechecks the local cart quantities, pending saves, errors and original link destination. A silent change can therefore clear the panel when you tap, middle-click or open a link menu. Check the latest quantities and total before continuing.
+Before opening a market, the script rechecks the local cart quantities, pending saves, errors and original link destination. A silent change can therefore clear the panel when you tap, middle-click, drag or open a link menu. Check the latest quantities and total before continuing.
+
+Keep the original panel in one place. A sticky summary that copies a link loses its cart checks. The current script blocks activation of marked copies and strips their destinations when the cart changes. A copy inserted later is blocked when used.
 
 Missing scripts, errors, overlapping saves or a missing or changed response can leave the panel empty. Reload the cart when saves finish, especially after returning with Back or when a previously ineligible cart becomes eligible. The script does not check other tabs, third-party cart edits or a shopper’s balance. It never submits the form, modifies the payment button or changes Dawn’s save request. Test again after theme updates.
 
