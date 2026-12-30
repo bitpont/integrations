@@ -23,7 +23,9 @@ export const sources = Object.freeze([
   Object.freeze({ id: 'polygon-usdc', network: 'polygon', asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', symbol: 'USDC',
     label: 'Bridge USDC from Polygon to Base', url: 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket' }),
   Object.freeze({ id: 'solana-usdc', network: 'solana', asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC',
-    label: 'Bridge USDC from Solana to Base', url: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket' })
+    label: 'Bridge USDC from Solana to Base', url: 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket' }),
+  Object.freeze({ id: 'avalanche-usdc', network: 'avalanche', asset: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e', symbol: 'USDC',
+    label: 'Bridge USDC from Avalanche C-Chain to Base', url: 'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#bridgeTicket' })
 ]);
 
 function sameAsset(a, b) {
