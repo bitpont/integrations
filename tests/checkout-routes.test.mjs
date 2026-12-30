@@ -25,6 +25,13 @@ async function page(navigation = 'navigate', mobile = false) {
     add(option) { if (!this.options.length) this.value = option.value; this.options.push(option); },
     replaceChildren() { this.value = ''; this.options = []; }
   };
+  for (const field of Object.keys(values)) {
+    const start = html.indexOf('<select id="' + field + '">');
+    const choices = html.slice(start, html.indexOf('</select>', start));
+    for (const [, value, label] of choices.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)) {
+      get(field).options.push({ value, label, textContent: label });
+    }
+  }
   Object.assign(get('open'), { target: '_blank', rel: 'noopener noreferrer' });
   get('options').contains = node => [get('notice'), get('route'), get('open')].includes(node);
   const window = new EventTarget();
@@ -390,4 +397,15 @@ test('a hidden balance during a pending check requires a fresh review after reco
   await get('check').onclick();
   assert.equal(activate('dragstart', 0), false);
   assert.equal(get('open').href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+});
+
+test('unchanged values cannot mask new order captions or hidden text inside the review', async () => {
+  for (const id of ['invoice', 'funds', 'gas', 'notice', 'amount', 'message', 'source', 'open']) {
+    const { get, activate } = await page();
+    const node = get(id);
+    if (node.options.length) node.options[node.selectedIndex].label = 'Changed order';
+    else node.childElementCount = 1;
+    assert.equal(activate('click', 0), true);
+    assert.equal(get('open').href, undefined);
+  }
 });
