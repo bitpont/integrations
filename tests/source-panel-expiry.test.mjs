@@ -38,12 +38,12 @@ function panel(t, gas = false, isCurrent, read) {
   const mount = gas ? mountGasReview : mountUsdcReview;
   const view = mount(root, order, read ?? (() => snapshot), { mobileWallet: 'trust', isCurrent });
   t.after(() => view.destroy());
-  const [status, button, output] = root.children;
+  const [status, button, output, cancel] = root.children;
   function check() {
     button.dispatchEvent(new Event('click'));
     return setImmediate();
   }
-  return { clock, check, status, output, snapshot };
+  return { clock, check, status, output, snapshot, cancel };
 }
 
 for (const gas of [false, true]) {
@@ -338,3 +338,44 @@ test('the USDC retry window does not shorten a gas check', async t => {
   await pending;
   assert.match(output.children[0].href, /\/eth\/#bridgeTicket$/);
 });
+
+for (const gas of [false, true]) {
+  test((gas ? 'Gas' : 'USDC') + ' keeps keyboard Cancel in reach as a pending check expands', async t => {
+    const { check, cancel, output } = panel(t, gas);
+    const doc = cancel.ownerDocument;
+    const moves = [];
+    let focused = true, inView = true, top = 350;
+    cancel.matches = selector => selector === ':focus-visible' && focused;
+    cancel.getBoundingClientRect = () => ({ left: 10, top, width: 300, height: 46 });
+    doc.elementFromPoint = (x, y) => inView && x === 160 && y === top + 23 ? cancel : null;
+    cancel.scrollIntoView = options => {
+      assert.ok(output.children.length > 0);
+      moves.push(options);
+    };
+    function tabDuringRead() {
+      const result = check();
+      cancel.dispatchEvent(new Event('focus'));
+      return result;
+    }
+
+    await tabDuringRead();
+    assert.deepEqual(moves, [{ block: 'nearest', inline: 'nearest', behavior: 'instant' }]);
+    // Respect scrolling, occlusion, a change of focus and cancellation.
+    const scrolled = tabDuringRead();
+    top -= 48;
+    await scrolled;
+    const covered = tabDuringRead();
+    inView = false;
+    await covered;
+    inView = true;
+    const left = tabDuringRead();
+    focused = false;
+    await left;
+    focused = true;
+    const cancelled = tabDuringRead();
+    cancel.dispatchEvent(new Event('click'));
+    await cancelled;
+    assert.equal(moves.length, 1);
+    assert.equal(output.children.length, 0);
+  });
+}
