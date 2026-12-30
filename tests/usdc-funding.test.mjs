@@ -4,7 +4,7 @@ import { marketId, resolveMarket, tokensFor } from '../core/catalogue.mjs';
 import { fundingOptions, markets, reviewX402 } from '../examples/usdc-funding/funding.mjs';
 
 const [base, solana, ethereum] = markets;
-const aptos = markets.find(m => m.network === 'aptos:1');
+const aptos = markets.find(m => m.network === 'aptos');
 const context = (changes = {}) => {
   const selectedRequirements = {
     network: base.network, asset: base.asset, scheme: 'exact', amount: '250000',
@@ -47,6 +47,7 @@ test('all seven swaps and 42 bridges agree with exact reviewed catalogue assets'
   }
   assert.equal(urls.size, 50);
   assert.equal(solana.network, 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp');
+  assert.equal(aptos.network, 'aptos');
   assert.equal(aptos.asset, '0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b');
   assert.equal(fundingOptions(aptos)[0].url, 'https://www.bitpont.com/swap/aptos/apt/usdc/#swap-workspace');
 });
