@@ -6,7 +6,7 @@ This [theme section](bitpont-usdc.liquid) adds a collapsed help panel to the car
 
 ## Try it on an unpublished theme
 
-For [Dawn 16.2.0 with the Page cart](#dawn-1620-with-the-page-cart), use the paired files below. The plain section is for full-page cart refreshes or themes that already replace it on every edit.
+For [Dawn 16.2.0 with Page or Popup notification](#dawn-1620-with-page-or-popup-notification), use the paired files below. The plain section is for full-page cart refreshes or themes that already replace it on every edit.
 
 1. Confirm USDC is enabled in Shopify Payments and Base is available for the markets you serve. Leave the section disabled if availability is uncertain.
 2. In a copy of an Online Store 2.0 theme with a JSON cart template, copy the file to `sections/bitpont-usdc.liquid`. In the theme editor, open **Cart**, add **Base USDC help** once below the cart items and turn on **Show optional Bitpont links**.
@@ -15,9 +15,11 @@ For [Dawn 16.2.0 with the Page cart](#dawn-1620-with-the-page-cart), use the pai
 
 Use the full cart page. The example skips free carts, non-USD presentment, selling plans, gift cards and carts over 50 units to stay within the [Liquid loop limit](https://shopify.dev/docs/api/liquid/tags/for). It also hides for incomplete quantities, unknown gift card status and [line errors reported by Liquid](https://shopify.dev/docs/api/liquid/objects/line_item#error_message). If your theme edits the cart with Ajax, refresh this section with the cart or reload after edits. Leave it disabled for drawers or themes that keep a stale section.
 
-## Dawn 16.2.0 with the Page cart
+## Dawn 16.2.0 with Page or Popup notification
 
-[Dawn’s quantity handler](https://github.com/Shopify/dawn/blob/5b0862a30e0f4dd4663d685815b02192263d2efe/assets/cart.js#L210-L333) replaces four parts of the page. A separate cart section can keep showing the previous links after the last item is removed or an edit fails. For this version use the following files **instead of the plain section**. This option is for stores already using **Cart type → Page**. Leave it off for a drawer, popup notification, customized cart or untested theme version.
+[Dawn’s quantity handler](https://github.com/Shopify/dawn/blob/5b0862a30e0f4dd4663d685815b02192263d2efe/assets/cart.js#L210-L333) replaces four parts of the page. A separate cart section can keep showing the previous links after the last item is removed or an edit fails. For this version use the following files **instead of the plain section**. In **Theme settings → Cart → Type**, keep **Page** or the [default Popup notification](https://github.com/Shopify/dawn/blob/5b0862a30e0f4dd4663d685815b02192263d2efe/config/settings_schema.json#L1407-L1423). In both modes help appears only on the full cart page. Customers can use **View cart** from the popup. Its checkout button still goes straight to checkout.
+
+Leave help off for Drawer, bulk ordering, customized carts and other theme versions.
 
 1. With Node.js 24, run the [preparation script](prepare-dawn.mjs) from the repository root. It creates a new local folder and stops if that folder already exists. No Shopify credentials or package installation are needed.
 
@@ -25,11 +27,14 @@ Use the full cart page. The example skips free carts, non-USD presentment, selli
    node examples/shopify/prepare-dawn.mjs
    ```
 
-2. In an unpublished copy of the theme, add `bitpont-dawn/assets/bitpont-dawn.js` as `assets/bitpont-dawn.js`. Use `bitpont-dawn/sections/bitpont-usdc.liquid` as `sections/bitpont-usdc.liquid`. Keep the pair together when updating. Leave Dawn’s own cart files alone.
+2. In an unpublished copy of the theme, add `bitpont-dawn/assets/bitpont-dawn.js` as `assets/bitpont-dawn.js`. Use `bitpont-dawn/sections/bitpont-usdc.liquid` as `sections/bitpont-usdc.liquid`. Update both files together. A section and script from different revisions can leave help hidden. Leave Dawn’s own cart files alone.
 3. Add **Base USDC help** once below the cart items and enable it only after confirming the payment method. Reload the full preview. In an eligible USD cart, open the panel, change quantity and confirm the links disappear immediately. After a successful save, eligible help should return collapsed. Remove the last item and check that help stays absent. Try a rejected edit and a correction. Verify normal checkout controls in a test shop without paying.
-4. To disable, turn off **Show optional Bitpont links** or remove the section. Remove the asset only after removing references to it.
+4. With **Popup notification**, add a product. Check that the popup offers its usual cart and checkout actions without Bitpont links. Choose **View cart** and verify the four markets on an eligible full cart. If the full cart includes a product form, submit it and confirm the links disappear while the addition is pending. Test both a successful add and a rejected add using test products.
+5. To disable, turn off **Show optional Bitpont links** or remove the section. Remove the asset only after removing references to it.
 
 The [optional script](bitpont-dawn.js) displays only the original local links. It listens for quantity edits, removals and [Shopify cart events](https://shopify.dev/docs/api/storefront-events-and-actions/events). After a successful quantity save with items remaining, it can read the help section through the [Section Rendering API](https://shopify.dev/docs/api/ajax/section-rendering#request-a-single-section). The request stays on the store’s localized cart path with only the section ID. It sends no order or wallet fields to Bitpont. The shopper must choose a market to visit Bitpont.
+
+[Product additions](https://github.com/Shopify/dawn/blob/5b0862a30e0f4dd4663d685815b02192263d2efe/assets/product-form.js#L20-L105) use a different save path from quantity edits. Submitting a product form on the cart hides help until a fresh page load, even if the add fails or a quantity response arrives later. Dawn can [update the item list](https://github.com/Shopify/dawn/blob/5b0862a30e0f4dd4663d685815b02192263d2efe/assets/cart.js#L201-L209) while the footer still shows the previous total. Choose **View cart** or reload after the add, then check both quantities and the estimated total before choosing a market. Cart updates from other Dawn components also require a fresh page.
 
 Missing scripts, errors, overlapping saves or a missing or changed response can leave the panel empty. Reload the cart when saves finish, especially after returning with Back or when a previously ineligible cart becomes eligible. The script does not check other tabs, third-party cart edits or a shopper’s balance. It never submits the form, modifies the payment button or changes Dawn’s save request. Test again after theme updates.
 
@@ -55,4 +60,4 @@ npm ci --prefix tests/shopify --ignore-scripts --no-audit --no-fund
 node --test tests/shopify/cart.test.mjs
 ```
 
-LiquidJS renders the cart logic. The tests parse the [section schema](https://shopify.dev/docs/storefronts/themes/architecture/sections/section-schema) separately and check all four fixed market links. Dawn tests generate a temporary copy, check page-cart eligibility and simulate delayed, mismatched and canceled section responses. Verify the layout and payment method in your own Shopify preview before use.
+LiquidJS renders the cart logic. The tests parse the [section schema](https://shopify.dev/docs/storefronts/themes/architecture/sections/section-schema) separately and check all four fixed market links. Dawn tests generate a temporary copy, check both cart settings and simulate product additions, independent checkout submissions and delayed, mismatched or canceled section responses. Verify the layout and payment method in your own Shopify preview before use.
