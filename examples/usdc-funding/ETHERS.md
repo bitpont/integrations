@@ -12,14 +12,21 @@ import { mountEthersGas } from './ethers-gas.mjs';
 
 export function reviewBaseGas(root, { uri, invoice, wallet, payer, estimate, arbitrumRpc, choice }) {
   const order = erc20PaymentOrder(uri, invoice);
-  if (!order || order.network !== 'eip155:8453') return;
+  if (!order || order.network !== 'eip155:8453' || !choice ||
+      (choice.chainId !== undefined && choice.chainId !== 42161) ||
+      (choice.token !== undefined && choice.token !== 'USDC')) return;
   return mountEthersGas(root, {
     order, wallet, payer,
     gas: estimate,
     source: {
       provider: arbitrumRpc,
       chainId: 42161,
+      network: choice.network,
+      accountId: choice.accountId,
       token: 'USDC',
+      asset: choice.asset,
+      decimals: choice.decimals,
+      focusSourceToken: choice.focusSourceToken === true,
       amount: choice.usdcUnits,
       reserveWei: choice.reserveWei,
       expiresAt: choice.expiresAt
@@ -30,10 +37,18 @@ export function reviewBaseGas(root, { uri, invoice, wallet, payer, estimate, arb
 ```
 
 - Use a [validated EIP-681 request](THIRDWEB.md) or an equivalent verified order. Bind its local `accountId` to the verified payer address. Pass the selected [EIP-1193 provider](https://eips.ethereum.org/EIPS/eip-1193) as `wallet`, and the host's trusted ethers JSON-RPC provider for the source chain as `arbitrumRpc`.
-- Supply an independent payment estimate with `paidBy: 'payer'`, the order's `network`, `accountId` and `amount`, and the estimated `requiredWei` and `expiresAt`. Refresh it if the recipient or transaction changes. Both expiries use Unix milliseconds.
+- Supply an independent payment estimate with `paidBy: 'payer'`, the order's `network`, `accountId` and `amount`, and the estimated `requiredWei` and `expiresAt`. Refresh it if the recipient or transaction changes. Use Unix milliseconds for every expiry.
+- Pass the original source selection through unchanged. For Arbitrum USDC, expect `network` of `eip155:42161`, the verified local `accountId`, `asset` of `0xaf88d065e77c8cc2239327c5edb3a432268e5831` and numeric `decimals` of `6`. Reject USDC.e. For native ETH the asset is the zero address and the precision is 18. Older callers may omit these four fields. Any supplied mismatch stops the review before either provider is queried.
 - Use positive integer strings in atomic units. For an ETH input set `token: 'ETH'` and supply wei. USDC uses six decimals. Reserve source gas and all additional native charges in `reserveWei`. The customer chooses the input independently of the gas shortfall.
-- The panel reads balances when the customer asks. Each RPC sees the payer address. The source is checked only if the USDC is available and the payment gas is short. Both balances on each network use the same block height. The example rejects blocks at least 30 seconds old or more than five seconds ahead of the local clock. The older block can shorten the 15-second review window. The supported ETH networks are Ethereum, Arbitrum, Base and Optimism.
+- For a small gas shortfall, compare all costs with the ETH needed. An additional source charge can exceed the gap. Keep the existing payment and cancellation controls available.
+- The panel reads balances when the customer asks. Each RPC sees the payer address. The source is checked only if the USDC is available and the payment gas is short. Both balances on each network use the same block height. The example rejects blocks at least 30 seconds old or more than five seconds ahead of the local clock. The older block can shorten the 15-second review window. The earliest order, gas estimate or source expiry also stops a pending check. The supported ETH networks are Ethereum, Arbitrum, Base and Optimism.
 - Call `panel?.destroy()` on unmount or when any order, source, estimate or provider changes. Remount only after a new review. The panel removes itself on account and network changes or disconnection. The host retains ownership of its source provider.
+
+## Open the receiving field on mobile
+
+Set `choice.focusSourceToken` to `true` in the example, or pass `source.focusSourceToken: true` to the adapter. The [Arbitrum USDC](https://www.bitpont.com/bridge/arbitrum/usdc/base/eth/#sourceToken) and [Arbitrum ETH](https://www.bitpont.com/bridge/arbitrum/eth/base/eth/#sourceToken) bridges to ETH on Base then open at the source token. This brings the receiving address into view on small screens. Scroll down if needed to compare routes. The default and all other gas markets still open at `#bridgeTicket`.
+
+The form receives no amount, payer, recipient or order details. Verify that the recipient is the payer’s own address on Base. Check that the current minimum ETH delivery covers the missing gas. Funding and payment require separate approvals.
 
 ## Offer an optional wallet browser
 
