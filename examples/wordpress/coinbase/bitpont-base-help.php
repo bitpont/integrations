@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bitpont Base USDC help for classic checkout
  * Description: Optional funding links inside CoderPress Coinbase Business Gateway 2.0.0 on USD stores. No payment processing.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce, commerce-coinbase-for-woocommerce
  */
@@ -40,11 +40,11 @@ jQuery(function ($) {
     // Keep the source out of form data and WooCommerce's saved payment fields.
     // A choice reveals one fixed link. It never navigates or submits the form.
     function prepare(panel) {
-        if (panel.dataset.picker !== 'source-v2') return false;
+        if (panel.dataset.picker !== 'source-v3') return false;
         if (clearChoice.has(panel)) return true;
         const list = panel.querySelector('ul.bitpont-sources');
         const items = Array.from(list?.children || []);
-        if (items.length !== 6 || items.some(item => !item.dataset.source)) return false;
+        if (items.length !== 8 || items.some(item => !item.dataset.source)) return false;
 
         const label = document.createElement('label');
         const select = document.createElement('select');
@@ -141,7 +141,7 @@ jQuery(function ($) {
             const noticeOnly = data?.result === 'failure' && data.has_errors === false &&
                 typeof data.messages === 'string' && data.messages.trim() !== '';
             ready = (data?.result === 'success' || noticeOnly) && !data.has_errors && !data.reload &&
-                typeof payment === 'string' && payment.includes('class="bitpont-base-help" data-picker="source-v2" hidden') &&
+                typeof payment === 'string' && payment.includes('class="bitpont-base-help" data-picker="source-v3" hidden') &&
                 payment.includes('class="bitpont-sources"');
             render();
         });
@@ -184,7 +184,7 @@ function help_text( $description, $id ) {
         return $description;
     }
     return ( '' === (string) $description ? '' : $description . "\n\n" ) .
-        '<details class="bitpont-base-help" data-picker="source-v2" hidden><summary>Need USDC on Base?</summary>' .
+        '<details class="bitpont-base-help" data-picker="source-v3" hidden><summary>Need USDC on Base?</summary>' .
         '<p>Fund only your own wallet. Bitpont may earn a fee.</p>' .
         '<ul class="bitpont-sources" aria-live="polite">' .
         '<li hidden data-source="ETH on Base"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">Swap ETH on Base for USDC</a></li>' .
@@ -192,7 +192,9 @@ function help_text( $description, $id ) {
         '<li hidden data-source="USDC on Arbitrum One"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken">Bridge USDC from Arbitrum</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
         '<li hidden data-source="USDC on OP Mainnet"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken">Bridge USDC from Optimism</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
         '<li hidden data-source="USDC on Solana"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken">Bridge USDC from Solana</a></li>' .
-        '<li hidden data-source="BNB Binance-Peg USDC"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken">Bridge Binance-Peg USDC from BNB Smart Chain</a></li></ul>' .
+        '<li hidden data-source="BNB Binance-Peg USDC"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken">Bridge Binance-Peg USDC from BNB Smart Chain</a></li>' .
+        '<li hidden data-source="USDC on Polygon PoS"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken">Bridge USDC from Polygon PoS</a>Use native USDC. USDC.e is unsupported. Keep POL for gas and any extra bridge charge.</li>' .
+        '<li hidden data-source="USDC on Avalanche"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken">Bridge USDC from Avalanche C-Chain</a>Use native USDC. USDC.e is unsupported. Keep AVAX for gas and any extra bridge charge.</li></ul>' .
         '<p>Bitpont opens in a new tab. Check <a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/fees/">fees</a>, gas, recipient, minimum received and timing on a fresh quote.</p>' .
         '<p>Funding does not pay this order. Confirm receipt on Base, then return to pay separately.</p></details>';
 }
