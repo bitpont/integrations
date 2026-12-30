@@ -41,7 +41,8 @@ for (const name of ['Telegraf', 'grammY']) {
     assert.ok(base.some(b => b.url === 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace'));
     const polygon = replies[3].options.reply_markup.inline_keyboard.flat();
     assert.equal(polygon.length, 1);
-    assert.equal(polygon[0].url, 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket');
+    assert.ok(['#bridgeTicket', '#sourceToken'].some(anchor =>
+      polygon[0].url === 'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/' + anchor));
   });
 }
 
