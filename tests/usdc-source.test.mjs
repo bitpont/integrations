@@ -45,6 +45,17 @@ test('offers one reviewed market for each verified source across the seven walle
       assert.equal(result.validUntil, data.snapshot.validUntil);
       const market = await resolveMarket(marketId(input, output));
       assert.equal(result.url, market.url + (kind === 'swap' ? '#swap-workspace' : '#bridgeTicket'));
+      data.snapshot.source.focusSourceToken = 'true';
+      assert.equal(check(data).url, result.url);
+      data.snapshot.source.focusSourceToken = true;
+      const focusToken = [
+        'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/',
+        'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/',
+        'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/',
+        'https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/',
+        'https://www.bitpont.com/bridge/polygon/usdc/base/usdc/'
+      ].includes(market.url);
+      assert.equal(check(data).url, focusToken ? market.url + '#sourceToken' : result.url);
       assert.ok(!JSON.stringify(result).includes(accountId));
       assert.equal(new URL(result.url).search, '');
       seen.add(result.url);

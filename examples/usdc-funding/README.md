@@ -20,11 +20,38 @@ For a balance-aware interface on seven mainnets, use the [funding panel](#add-th
 
 Using Wagmi Core and viem? [Check the connected payer and selected source at a fixed block per network](WAGMI.md).
 
-For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or an Ethereum USDC bridge.
+For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or a native USDC bridge from Ethereum, Arbitrum One, OP Mainnet, Avalanche C-Chain or Polygon PoS. For the last two, [check the payer's AVAX or POL reserve](MIPD.md#avalanche-c-chain-and-polygon-pos).
 
-For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts.
+For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts. [Try the wallet checkout offline](#try-the-wallet-checkout-offline) with a Base ETH swap or one of six bridges, including [Binance-Peg USDC from BNB Smart Chain](MIPD.md#bridge-binance-peg-usdc-from-bnb-smart-chain).
 
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
+
+## Try the wallet checkout offline
+
+A shopper has 18.01 USDC on Base for a 25.01 USDC order. Start with **Binance-Peg USDC on BNB** and choose **Check funding balances**. The example checks an 8-token input and a separate BNB reserve before showing an optional [bridge to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken) for the 7 USDC gap. Choose **ETH on Base** to review a [swap](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) instead. Try a covered order, an account change during the read or **Payment pending**. Each should remove the offer.
+
+From the repository root, use Node.js 24 and Python 3 to build the [standalone example](package_wallet.py) with the repository’s pinned esbuild dependency.
+
+```sh
+npm ci --ignore-scripts
+python3 -I -B examples/usdc-funding/package_wallet.py Bitpont-Wallet-Checkout-Example.zip
+```
+
+Choose a new ZIP name for each build. Extract it and open **Bitpont-Wallet-Checkout/checkout.html** directly in a modern browser. No server, extension, wallet, API key or package installation is needed to run it. The balances and invoice are simulated. Market and fee links open external pages. Keep them closed when testing offline.
+
+Use the [wallet picker guide](MIPD.md) or [Coinbase Business guide](COINBASE.md) to integrate your own checkout. Keep the [simulated provider](wallet-checkout.mjs) out of production. Confirm the receiving wallet, live minimum after fees, expiry and actual credit separately from payment approval. The ZIP includes the license, source modules, a checksum list and tests. Run these from the extracted folder with Node.js 24.
+
+```sh
+node --test tests/coinbase-checkout.test.mjs tests/mipd-funding.test.mjs
+```
+
+When you check a shortfall, the example brings the minimum, funding link, fee warning and **Cancel** into view together when they fit. On shorter screens, scroll down from the minimum. **Cancel** clears the offer and returns focus to **Refresh terms**. Press Enter to start a fresh review.
+
+To test touch and keyboard behavior against the packaged HTML, run the optional browser test from the repository root with Node.js Playwright and Chromium installed. Set `CHROMIUM_PATH` to use an existing browser executable. The test uses an offline browser context and never opens a market.
+
+```sh
+BITPONT_WALLET_BROWSER=1 node --test tests/wallet-package.test.mjs
+```
 
 ## Check a Safe payout batch on Base
 

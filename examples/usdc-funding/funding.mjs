@@ -22,7 +22,7 @@ function identify(token) {
 }
 
 // Source only. Binance-Peg USDC is not a native USDC payment asset.
-const binancePeg = Object.freeze({
+export const binancePeg = Object.freeze({
   network: 'eip155:56', native: 'BNB', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'
 });
 
@@ -239,8 +239,11 @@ export function reviewUsdcSource(order, snapshot) {
     o => o.from === from && o.inputSymbol === inputSymbol
   );
   if (!option || !coversFundingInput(from, source, accountId, source.gas?.requiredUnits)) return blocked;
-  return {
-    state: 'shortfall', validUntil, missingUnits: String(amount - available),
-    label: option.label, url: option.url
-  };
+  // The selected wallet opts in only for reviewed USDC forms where this
+  // anchor keeps the Base recipient in view. Leave all other callers alone.
+  const focusToken = source.focusSourceToken === true &&
+    to.network === 'eip155:8453' && inputSymbol === 'USDC' &&
+    ['eip155:1', 'eip155:42161', 'eip155:10', 'eip155:43114', 'eip155:137'].includes(from.network);
+  const url = focusToken ? option.url.replace(/#bridgeTicket$/, '#sourceToken') : option.url;
+  return { state: 'shortfall', validUntil, missingUnits: String(amount - available), label: option.label, url };
 }
