@@ -20,6 +20,8 @@ function mount() {
     getCartData: () => ({ needsPayment: true, email: 'private@example.org' }),
     getCartTotals: () => ({ currency_code: 'USD', total_price: '1542' }),
     isCartDataStale: () => false, isCustomerDataUpdating: () => false,
+    isShippingRatesStale: () => false, isShippingRateBeingSelected: () => false,
+    hasPendingItemsOperations: () => false, isApplyingCoupon: () => false, isRemovingCoupon: () => false,
   };
   const wp = {
     data: { useSelect: fn => fn(store => store) },
@@ -87,6 +89,28 @@ test('removes help on method, checkout and cart changes and restores it when eli
     store[field] = original;
     assert.ok(render(checkout));
   }
+});
+
+test('waits for shipping, items and coupons even when checkout reports idle', () => {
+  const { render, cartStore: cart } = mount();
+  for (const field of ['isShippingRatesStale', 'isShippingRateBeingSelected',
+    'hasPendingItemsOperations', 'isApplyingCoupon', 'isRemovingCoupon']) {
+    cart[field] = () => true;
+    assert.equal(render(checkout), null, field);
+    delete cart[field];
+    assert.equal(render(checkout), null, field + ' missing');
+    cart[field] = () => false;
+    assert.ok(render(checkout));
+  }
+
+  cart.isApplyingCoupon = () => true;
+  cart.isShippingRatesStale = () => true;
+  assert.equal(render(checkout), null);
+  cart.isApplyingCoupon = () => false;
+  assert.equal(render(checkout), null);
+  cart.getCartData = () => ({ needsPayment: false });
+  cart.isShippingRatesStale = () => false;
+  assert.equal(render(checkout), null);
 });
 
 test('older sites without the Blocks API stay untouched', () => {
