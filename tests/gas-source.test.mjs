@@ -42,6 +42,11 @@ test('24 cross-chain ETH gas links match the local bridge catalogue and contain 
       assert.equal(result.missingWei, '12000000000000');
       assert.equal(result.validUntil, fixtureData.snapshot.validUntil);
       assert.ok(!JSON.stringify(result).includes(accountId));
+      fixtureData.snapshot.source.focusSourceToken = 'true';
+      assert.equal(check(fixtureData).url, result.url);
+      fixtureData.snapshot.source.focusSourceToken = true;
+      const focus = from.network === 'eip155:42161' && to.network === 'eip155:8453';
+      assert.equal(check(fixtureData).url, focus ? result.url.replace('#bridgeTicket', '#sourceToken') : result.url);
       seen.add(result.url);
     }
   }
