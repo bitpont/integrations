@@ -119,7 +119,7 @@ foreach ( $cases as $case ) {
         preg_match_all( '#<li hidden data-source="([^"]+)">#', $result, $sources );
         check( $sources[1] === [
             'ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
-            'USDC on OP Mainnet', 'USDC on Solana', 'Binance-Peg USDC on BNB',
+            'USDC on OP Mainnet', 'USDC on Solana', 'BNB Binance-Peg USDC',
         ], 'source order' );
         check( str_contains( $result, 'class="bitpont-sources"' ) && str_contains( $result, 'USDC.e' )
             && str_contains( $result, 'extra bridge charge' ), 'native USDC and fees' );
