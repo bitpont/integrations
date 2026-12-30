@@ -122,7 +122,21 @@
   const panel = get('options');
   const notice = get('notice');
   const warning = notice.textContent;
-  const fields = [invoice, funds, gas, route];
+  const samples = [invoice, funds, gas];
+  const fields = [...samples, route];
+  const captions = new Map();
+  for (const field of samples) {
+    for (const option of field.options) {
+      captions.set(option, { value: option.value, label: option.label });
+    }
+  }
+  function sameSample(field) {
+    const option = field.options[field.selectedIndex];
+    const expected = captions.get(option);
+    return expected && expected.value === field.value && expected.label === option.label &&
+      expected.label === option.textContent && !option.childElementCount && !option.hidden &&
+      !option.disabled && !option.matches?.(':disabled');
+  }
   const lifetime = 60000;
   let active, preferred, timer;
   function show(title, explanation) {
@@ -166,18 +180,19 @@
     // Bind the review to the original controls, even if a theme keeps their IDs.
     if (!fields.every(field => get(field.id) === field && !field.multiple &&
         !field.disabled && !field.matches?.(':disabled') && visible(field))) return false;
-    return document.querySelectorAll('.grid select').length === fields.length &&
+    return samples.every(sameSample) && document.querySelectorAll('.grid select').length === fields.length &&
+      !notice.childElementCount && !link.childElementCount &&
       get('options') === panel && panel.contains(route) && panel.contains(notice) &&
       panel.contains(link) && get('open') === link && get('notice') === notice &&
       notice.textContent === warning && visible(notice) &&
-      active.details.every(([node, text]) => get(node.id) === node && node.textContent === text && visible(node));
+      active.details.every(([node, text]) => get(node.id) === node && !node.childElementCount && node.textContent === text && visible(node));
   }
   function visibleSource() {
     if (!intact() || invoice.value !== active.invoice || funds.value !== active.funds ||
         gas.value !== active.gas) return;
     const choice = route.options[route.selectedIndex];
     const option = active.choices.get(choice);
-    if (!option || choice.disabled || choice.hidden || choice.matches?.(':disabled') ||
+    if (!option || choice.childElementCount || choice.disabled || choice.hidden || choice.matches?.(':disabled') ||
         choice.label !== option.caption || choice.textContent !== option.caption ||
         choice.value !== option.url || route.value !== option.url) return;
     return option;
