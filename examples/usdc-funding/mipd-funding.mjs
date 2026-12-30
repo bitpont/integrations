@@ -4,9 +4,10 @@ import { markets, parseFundingOrder } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
-// Limit the picker to reviewed networks with ETH gas and the same payer as Base.
+// Limit the picker to reviewed networks with the same payer as Base.
 const sourceChains = new Map([
-  ['base-eth', 8453], ['ethereum-usdc', 1], ['arbitrum-usdc', 42161], ['optimism-usdc', 10]
+  ['base-eth', 8453], ['ethereum-usdc', 1], ['arbitrum-usdc', 42161], ['optimism-usdc', 10],
+  ['avalanche-usdc', 43114], ['polygon-usdc', 137]
 ]);
 const native = '0x' + '0'.repeat(40);
 const events = ['accountsChanged', 'chainChanged', 'disconnect'];
@@ -28,7 +29,7 @@ export function mountMipdFunding(root, options) {
 export function mountMipdReview(root, { store, selected, payer, order, source, baseRpc }, mountReview) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
-  const { kind, amount, reserveWei, expiresAt } = source ?? {};
+  const { kind, amount, gas, reserveWei, expiresAt } = source ?? {};
   const chain = sourceChains.get(kind);
   if (chain === undefined) return;
   const from = markets.find(m => m.network === 'eip155:' + chain);
@@ -45,16 +46,29 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
   const destination = bridge ? baseRpc : wallet;
   if (terms?.to !== base ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
-      !positive(amount) || !positive(reserveWei) || !Number.isSafeInteger(expiresAt) ||
+      !positive(amount) || !Number.isSafeInteger(expiresAt) ||
       typeof store?.getProviders !== 'function' || typeof store.subscribe !== 'function' ||
       !store.getProviders().includes(selected) || typeof wallet?.request !== 'function' ||
       typeof wallet.on !== 'function' || typeof wallet.removeListener !== 'function' ||
       typeof destination?.request !== 'function' || (bridge && destination === wallet)) return;
 
-  const deadline = Math.min(request.expiresAt, expiresAt);
-  if (deadline <= Date.now()) return;
-  request.expiresAt = deadline;
   const owner = payer.toLowerCase();
+  let deadline = Math.min(request.expiresAt, expiresAt);
+  let requiredUnits = reserveWei;
+  if (from.native === 'ETH') {
+    if (gas !== undefined) return;
+  } else {
+    // An ETH estimate cannot price an AVAX or POL reserve. Require a new
+    // estimate for this payer and network, plus complete native USDC metadata.
+    if (reserveWei !== undefined || network === undefined || asset === undefined || decimals === undefined ||
+        gas?.network !== from.network || gas.symbol !== from.native ||
+        typeof gas.payer !== 'string' || gas.payer.toLowerCase() !== owner ||
+        !Number.isSafeInteger(gas.expiresAt)) return;
+    requiredUnits = gas.units;
+    deadline = Math.min(deadline, gas.expiresAt);
+  }
+  if (!positive(requiredUnits) || deadline <= Date.now()) return;
+  request.expiresAt = deadline;
   const { accountId } = terms;
 
   async function read(signal) {
@@ -99,10 +113,11 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     const snapshot = { usdc: await usdc(destination, base, height) };
     if (BigInt(snapshot.usdc.units) < terms.amount) {
       const tag = bridge ? await block(wallet) : height;
-      const wei = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
+      const balance = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
       snapshot.source = {
         network: from.network, asset: expectedAsset, amount,
-        gas: { accountId, network: from.network, asset: native, units: String(wei), requiredUnits: reserveWei }
+        focusSourceToken: from.native !== 'ETH',
+        gas: { accountId, network: from.network, asset: native, units: String(balance), requiredUnits }
       };
       if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
     }
