@@ -239,3 +239,37 @@ test('checkout validation must succeed before and after the balance read', async
   await review.check();
   assert.match(review.status.textContent, /expired/);
 });
+
+for (const gas of [false, true]) {
+  for (const index of [0, 3]) {
+    const label = (gas ? 'gas' : 'USDC') + (index ? ' wallet' : ' browser');
+    test(label + ' rechecks the order and estimate on drag without consuming a fresh review', async t => {
+      let current = true;
+      const { check, clock, output } = panel(t, gas, () => current);
+      const drag = () => output.children[index].dispatchEvent(new Event('dragstart', { cancelable: true }));
+      await check();
+      assert.equal(drag(), true);
+      current = false;
+      assert.equal(drag(), false);
+      assert.equal(output.children.length, 0);
+      current = true;
+      await check();
+      clock.elapsed = 5001;
+      assert.equal(drag(), false);
+      assert.equal(output.children.length, 0);
+    });
+
+    test(label + ' rejects altered markets, input captions and hidden fee notices', async t => {
+      const { check, status, output } = panel(t, gas);
+      for (const change of ['href', 'textContent', 'target', 'rel', 'status', 'fees']) {
+        await check();
+        const link = output.children[index];
+        if (change === 'status') status.textContent = 'Other network';
+        else if (change === 'fees') output.children[1].hidden = true;
+        else link[change] = 'changed';
+        assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false, change);
+        assert.equal(output.children.length, 0);
+      }
+    });
+  }
+}
