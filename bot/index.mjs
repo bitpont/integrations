@@ -104,6 +104,7 @@ function catalogue(kind) {
 
 // The private menu can offer link-only markets without changing Discord's
 // 25 shortcuts or enabling new quote requests. Only constants enter URLs.
+// Enter at the source token so the recipient and Compare routes fit on mobile.
 const extraBaseBridges = [
   ['Avalanche', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
   ['Polygon', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
@@ -118,11 +119,11 @@ function baseUsdcMenu(options, source) {
       key:from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
       text:(kind === 'swap' ? 'Swap ' + from.symbol + ' on ' : 'Bridge ' + from.symbol + ' from ') + from.name,
       asset:from.address,
-      url:url + (kind === 'swap' ? '#swap-workspace' : '#bridgeTicket')
+      url:url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken')
     })),
     ...extraBaseBridges.map(([name, asset]) => ({
       key:name.toLowerCase(), text:'Bridge USDC from ' + name, asset,
-      url:'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/base/usdc/#bridgeTicket'
+      url:'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/base/usdc/#sourceToken'
     }))
   ];
   const selected = source === undefined ? choices : choices.filter(c => c.key === source.toLowerCase());
