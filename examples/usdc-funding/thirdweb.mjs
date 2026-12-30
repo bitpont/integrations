@@ -1,12 +1,13 @@
 // Read-only glue for thirdweb/wallets getWalletBalance and mountUsdcReview.
 // The host supplies its configured client, trusted chains and verified payer.
 import { markets, parseFundingOrder } from './funding.mjs';
+import { mountUsdcReview } from './source-panel.mjs';
 
 const native = '0x' + '0'.repeat(40);
 const sdkNative = '0x' + 'e'.repeat(40);
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < (1n << 256n);
 
-export function thirdwebFundingReader({ wallet, client, getWalletBalance, payer, order, destination, source }) {
+function prepare({ wallet, client, getWalletBalance, payer, order, destination, source, allowSourceChain }) {
   const terms = parseFundingOrder(order, 'usdc');
   const { chain, token, amount, gasReserve, expiresAt } = source ?? {};
   const from = markets.find(m => m.network === 'eip155:' + chain?.id);
@@ -18,14 +19,27 @@ export function thirdwebFundingReader({ wallet, client, getWalletBalance, payer,
       !positive(amount) || !positive(gasReserve) ||
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
+  // The invoice selects the payment network even when the wallet is on the source.
+  const { asset, decimals, network } = source;
+  const expected = token === 'USDC' ? from.asset : native;
+  if (network !== undefined && network !== from.network) return;
+  if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
+  if (decimals !== undefined && decimals !== (token === 'USDC' ? 6 : 18)) return;
+  const connectedId = wallet?.getChain?.()?.id;
+  if (connectedId !== targetId && (allowSourceChain !== true || connectedId !== sourceId ||
+      token !== 'USDC' || asset === undefined || decimals === undefined)) return;
+
   const deadline = Math.min(order.expiresAt, expiresAt);
+  function current() {
+    return destination.id === targetId && chain.id === sourceId &&
+      wallet.getChain()?.id === connectedId &&
+      wallet.getAccount()?.address?.toLowerCase() === payer.toLowerCase();
+  }
   const { accountId, to } = terms;
-  return async function read(signal) {
+  async function read(signal) {
     const validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
-      if (signal?.aborted || Date.now() >= validUntil || destination.id !== targetId ||
-          chain.id !== sourceId || wallet.getChain()?.id !== targetId ||
-          wallet.getAccount()?.address?.toLowerCase() !== payer.toLowerCase()) {
+      if (signal?.aborted || Date.now() >= validUntil || !current()) {
         throw new Error('Refresh the wallet and checkout');
       }
     }
@@ -49,11 +63,51 @@ export function thirdwebFundingReader({ wallet, client, getWalletBalance, payer,
     if (BigInt(usdc.units) >= terms.amount) return { validUntil, usdc };
     const gas = await balance(chain, from, native);
     const input = {
-      network: from.network, amount, asset: token === 'native' ? native : from.asset,
+      network: from.network, amount, asset: expected,
       gas: { ...gas, requiredUnits: gasReserve }
     };
     if (token === 'USDC') input.usdc = await balance(chain, from, from.asset);
     check();
     return { validUntil, usdc, source: input };
-  };
+  }
+  return { read, deadline, current };
+}
+
+export function thirdwebFundingReader(options) {
+  return prepare(options)?.read;
+}
+
+// Use a dedicated slot. The host destroys it before replacing the order or wallet.
+export function mountThirdwebFunding(root, options) {
+  const { wallet } = options;
+  const session = prepare(options);
+  if (!session || session.deadline <= Date.now() || !session.current() ||
+      typeof wallet.subscribe !== 'function') return;
+
+  const stops = [];
+  let disposed = false;
+  function onDestroy() {
+    disposed = true;
+    for (const stop of stops.splice(0)) {
+      try { stop(); } catch { /* Continue removing the other listeners. */ }
+    }
+  }
+  const order = { ...options.order, expiresAt: session.deadline };
+  const panel = mountUsdcReview(root, order, session.read, { onDestroy });
+  try {
+    for (const event of ['accountChanged', 'accountsChanged', 'chainChanged', 'disconnect']) {
+      const stop = wallet.subscribe(event, panel.destroy);
+      if (typeof stop !== 'function') return panel.destroy();
+      // A wallet may emit synchronously while registering the listener.
+      if (disposed) {
+        stop();
+        return;
+      }
+      stops.push(stop);
+    }
+    if (session.current() && session.deadline > Date.now()) return panel;
+  } catch {
+    // An incomplete subscription cannot guard a visible review.
+  }
+  panel.destroy();
 }
