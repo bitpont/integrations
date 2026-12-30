@@ -10,14 +10,14 @@ The request helper accepts a narrow [EIP-681](https://eips.ethereum.org/EIPS/eip
 
 ## Review from the source network
 
-By default the wallet must be on the payment network. If the payer explicitly chooses Arbitrum USDC, the app can set `allowSourceChain: true` to let them stay on Arbitrum. The invoice still selects Base. This option requires the exact source contract and six decimals. A different connected network, USDC.e, a missing contract or a stale estimate prevents the review. The adapter never asks the wallet to switch chains.
+By default the wallet must be on the payment network. If the payer explicitly chooses Arbitrum USDC, the app can set `allowSourceChain: true` to let them stay on Arbitrum. The invoice still selects Base. For Arbitrum this requires the exact source contract and six decimals. For [BNB Smart Chain](#bridge-from-bnb-smart-chain) use the separate 18-decimal input below. A different connected network, USDC.e, a missing contract or a stale estimate prevents the review. The adapter never asks the wallet to switch chains.
 
 In an app using thirdweb v5, copy `thirdweb.mjs`, `erc20-request.mjs`, `source-panel.mjs` and `funding.mjs` together from the same reviewed repository revision. Retain the [license notice](../../LICENSE). The Partner Kit 1.2.0 ZIP omits the thirdweb adapter.
 
 Use a dedicated empty slot in an optional checkout component. Keep the payment controls independent so a missing module or an older cached reader cannot interrupt normal checkout.
 
 ```js
-import { base, arbitrum } from 'thirdweb/chains';
+import { base, arbitrum, bsc } from 'thirdweb/chains';
 import { getWalletBalance } from 'thirdweb/wallets';
 import { erc20PaymentOrder } from './erc20-request.mjs';
 import * as thirdweb from './thirdweb.mjs';
@@ -27,15 +27,16 @@ export function offerFunding(root, client, wallet, payer, invoice, uri, choice) 
   if (!order || order.network !== 'eip155:8453' ||
       typeof thirdweb.mountThirdwebFunding !== 'function') return;
   const swap = choice?.id === 'base-eth';
-  if (!swap && choice?.id !== 'arbitrum-usdc') return;
-  const chain = swap ? base : arbitrum;
+  const pegged = choice?.id === 'bnb-usdc';
+  if (!swap && !pegged && choice?.id !== 'arbitrum-usdc') return;
+  const chain = swap ? base : pegged ? bsc : arbitrum;
   if (choice.network !== 'eip155:' + chain.id ||
       !choice.asset || choice.decimals === undefined) return;
 
   // The URI helper and the source mapping both make copies. Keep checking
   // the original merchant invoice and the payer's selection as well.
   const payment = { ...order, asset: invoice.asset, recipient: invoice.recipient,
-    payer: invoice.payer, reviewId: invoice.reviewId, status: invoice.status };
+    payer: invoice.payer, decimals: invoice.decimals, reviewId: invoice.reviewId, status: invoice.status };
   const fields = ['id', 'network', 'asset', 'decimals', 'units', 'gasUnits', 'expiresAt',
     'accountId', 'payer', 'reviewId', 'reviewOnSource', 'mobileWallet'];
   const selected = fields.map(key => choice[key]);
@@ -61,9 +62,10 @@ Pass the original metadata from the payer's current selection and cost estimate.
 | Choice | Network | Input asset | Decimals |
 | --- | --- | --- | --- |
 | `arbitrum-usdc` | `eip155:42161` | [Native USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) at `0xaf88d065e77c8cc2239327c5edb3a432268e5831` | 6 |
+| `bnb-usdc` | `eip155:56` | [Binance-Peg USDC](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) at `0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d` | 18 |
 | `base-eth` | `eip155:8453` | Native ETH, represented by `0x0000000000000000000000000000000000000000` | 18 |
 
-Use positive integer strings for `units` in the input's smallest unit and `gasUnits` in wei. Reserve enough ETH for source gas, approval costs and any additional native fees. Set `reviewOnSource` only after confirming the payer controls both addresses. Use Unix milliseconds for the estimate and invoice deadlines.
+Use positive integer strings for `units` in the input's smallest unit and `gasUnits` in wei. Reserve BNB on BNB Smart Chain or ETH on Base and Arbitrum for source gas, approval costs and any additional native fees. Set `reviewOnSource` only after confirming the payer controls both addresses. Use Unix milliseconds for the estimate and invoice deadlines.
 
 Use distinct, trusted RPC endpoints for the two chains. Verify each provider's network and freshness independently. The SDK's balance response reports the requested chain and has no block timestamp. Withhold the option if a balance may be stale or committed elsewhere.
 
@@ -84,11 +86,19 @@ The adapter checks the current order and source before and after balance request
 
 Call the returned cleanup function if present before changing an invoice, estimate, payment method or wallet, on payment start and on unmount. Cancel, account changes, network changes and disconnects remove the panel and wallet subscriptions. Create a new panel only after revalidation. For a checkout that already has a verified [funding order](README.md#verify-one-source-for-a-usdc-shortfall), pass it directly to the panel and skip the URI helper. Custom interfaces using `thirdwebFundingReader` must manage their own subscriptions and clear stale results.
 
+## Bridge from BNB Smart Chain
+
+When the payer chooses Binance-Peg USDC, use [thirdweb’s bsc chain](https://portal.thirdweb.com/references/typescript/v5/bsc) and the `bnb-usdc` row above. Keep the order in six-decimal native USDC on Base. Require the exact 18-decimal input contract even if the wallet is already on Base. A BNB balance covers gas only.
+
+For the 25 USDC invoice above, a payer holding 18 USDC on Base needs another 7 USDC. If they choose 8 Binance-Peg USDC, pass `'8000000000000000000'` as `choice.units` along with the actual BNB reserve and its deadline. Set `choice.reviewOnSource` to `true` only if they opt to check from BNB Smart Chain. A covered invoice skips both BNB Smart Chain reads.
+
+The SDK must return the expected chain ID, token address, decimals and an integer balance in `value`. Treat formatted display strings as text only. Verify provider freshness separately. On the [Bitpont bridge](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken), confirm the selected input, the payer’s own Base wallet and a minimum of at least 7 USDC after fees for this example. Wait for the Base credit and check ETH for payment gas before asking for separate approval.
+
 ## Offer an optional wallet browser
 
 Keep the direct market link. If the customer explicitly selects an app, set `choice.mobileWallet` to `'metamask'` or `'trust'` before mounting. Leave it unset otherwise. Changing this choice requires a new review. Do not select an app based on the connected network or the browser.
 
-The [MetaMask browser link](https://docs.metamask.io/metamask-connect/evm/guides/metamask-exclusive/use-deeplinks/) shares the market path. The [Trust Wallet link](https://github.com/trustwallet/tw-agent-skills/blob/main/skills/sdk/references/trust-developer.md) shares the source coin ID and market URL. Neither receives the invoice, local session, payer, recipient or amount in the link. Verify the app's account and network again. If the app does not open the expected market, return to checkout and use the direct link after rechecking balances. Test app launches on the target device before enabling them.
+The [MetaMask browser link](https://docs.metamask.io/metamask-connect/evm/guides/metamask-exclusive/use-deeplinks/) shares the market path. The [Trust Wallet link](https://github.com/trustwallet/tw-agent-skills/blob/main/skills/sdk/references/trust-developer.md) shares the source coin ID and market URL. BNB Smart Chain uses the [Wallet Core](https://github.com/trustwallet/wallet-core/blob/master/registry.json) `smartchain` identifier `20000714`. Neither receives the invoice, local session, payer, recipient or amount in the link. Verify the app's account and network again. If the app does not open the expected market, return to checkout and use the direct link after rechecking balances. Test app launches on the target device before enabling them.
 
 ## What the customer sees
 
