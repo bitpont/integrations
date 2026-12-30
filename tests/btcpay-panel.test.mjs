@@ -32,6 +32,9 @@ function fixture(review = id => reply(id)) {
       Object.assign(this, { ownerDocument: doc, tagName: tag.toUpperCase(), isConnected: true,
         children: [], selectedIndex: 0, disabled: false });
     }
+    querySelectorAll(tag) {
+      return this.children.flatMap(el => el.tagName === tag.toUpperCase() ? [el] : el.querySelectorAll(tag));
+    }
     get options() { return this.children; }
     append(...items) { this.children.push(...items); }
     replaceChildren(...items) { this.children = items; }
@@ -260,4 +263,59 @@ test('inspecting a source or a cancelled click keeps the review, but still check
     assert.equal(f.link().dispatchEvent(middle), true);
     assert.equal(f.link(), undefined);
   }
+});
+
+test('a replaced or hidden picker cannot request or restore a funding link', async () => {
+  for (const change of [
+    f => { f.picker.hidden = true; },
+    f => { f.picker.checkVisibility = () => false; },
+    f => { f.picker.closest = () => f.root.children[0]; },
+    f => { f.picker.multiple = true; },
+    f => { f.root.querySelectorAll = () => [f.picker, f.doc.createElement('select')]; },
+    f => { f.picker.form = f.doc.createElement('form'); }
+  ]) {
+    let calls = 0, finish;
+    const f = fixture(id => new Promise(resolve => {
+      calls++;
+      finish = () => resolve(reply(id));
+    }));
+    await f.load(7);
+    change(f);
+    finish();
+    await Promise.resolve();
+    assert.equal(f.link(), undefined);
+    assert.equal(f.check.disabled, false);
+    await f.load(7);
+    assert.equal(calls, 1);
+    assert.equal(f.timers.size, 0);
+  }
+});
+
+test('a silent theme change cannot open a market without the reviewed choice, gap and warning', async () => {
+  for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+    for (const change of [
+      f => { f.picker.hidden = true; },
+      f => { f.status.hidden = true; },
+      f => { f.action.children[1].checkVisibility = () => false; },
+      f => { f.root.querySelectorAll = () => [f.picker, f.doc.createElement('select')]; }
+    ]) {
+      const f = fixture();
+      await f.load(7);
+      const old = f.link();
+      change(f);
+      assert.equal(f.emit(old, type), false);
+      assert.equal(f.link(), undefined);
+    }
+  }
+});
+
+test('input from a replacement control retires the review until the native picker is restored', async () => {
+  const f = fixture();
+  await f.load(7);
+  const old = f.link();
+  f.emit(f.root, 'input');
+  assert.equal(f.link(), undefined);
+  assert.equal(f.emit(old, 'click'), false);
+  await f.load(1);
+  assert.equal(f.link().href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
 });
