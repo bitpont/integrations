@@ -111,6 +111,39 @@ with sync_playwright() as pw:
             expect(link).to_have_count(0)
             page.clock.fast_forward(5100)
             expect(status).to_contain_text('expired')
+    # A checkout theme can copy the panel without its event listeners.
+    # Intercept even an unexpected success so these probes never navigate.
+    for change in ('copy', 'label', 'hidden fees', 'download'):
+        check.click()
+        page.evaluate('finish(calls.length - 1)')
+        expect(link).to_be_visible()
+        blocked = link.evaluate("""(market, change) => {
+            const review = market.parentElement;
+            if (change === 'copy') {
+                const copy = review.cloneNode(true);
+                review.before(copy);
+                market = copy.querySelector('a');
+            }
+            if (change === 'label') market.setAttribute('aria-label', 'Other network');
+            if (change === 'hidden fees') review.querySelector('p').hidden = true;
+            if (change === 'download') market.download = 'other';
+            let cancelled;
+            document.addEventListener('click', event => {
+                cancelled = event.defaultPrevented;
+                event.preventDefault();
+            }, { once: true });
+            market.click();
+            return cancelled;
+        }""", change)
+        assert blocked, change
+        expect(page.locator('main a[href]')).to_have_count(0)
+    # A disabled copy must not prevent a new, valid review.
+    check.click()
+    page.evaluate('finish(calls.length - 1)')
+    expect(link).to_have_attribute('href', market)
+    assert link.evaluate("""a => a.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true}))""")
+    expect(link).to_be_visible()
     check.click()
     page.get_by_role('button', name='Cancel').click()
     assert page.evaluate('calls.at(-1).signal.aborted')
