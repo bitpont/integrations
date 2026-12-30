@@ -29,16 +29,31 @@ Return only the projection or `null` to the authorized payer with `Cache-Control
 
 ## With a selected browser wallet
 
-Keep [mipd-funding.mjs](mipd-funding.mjs), [funding.mjs](funding.mjs) and [source-panel.mjs](source-panel.mjs) next to the adapter. Use the [selected wallet setup](MIPD.md) when the customer has already connected a wallet and chosen the funding source. Obtain the payer address and opaque account ID together from the connected session, independently of the invoice. The address must be the same on both networks for a bridge.
+Keep [mipd-funding.mjs](mipd-funding.mjs), [funding.mjs](funding.mjs) and [source-panel.mjs](source-panel.mjs) next to the adapter. Copy all four modules from the same revision and refresh cached scripts together. The adapter now imports `mountCurrentReview` from the wallet module. Use the [selected wallet setup](MIPD.md) when the customer has already connected a wallet and chosen the funding source. Obtain the payer address and opaque account ID together from the connected session, independently of the invoice. The address must be the same on both networks for a bridge.
 
 ```js
 import { mountCoinbaseWallet } from './coinbase-checkout.mjs';
 
+// Capture the original selection before the first merchant read.
+const { invoice, source } = checkout;
+const { reviewId, amount, expiresAt } = invoice;
+const input = { ...source };
+const gas = { ...source.gas };
+const matches = (record, saved) => Object.keys(saved).every(key => record[key] === saved[key]);
 const initial = await readOrder();
+const isCurrent = () => checkout.invoice === invoice && checkout.source === source &&
+  checkout.selected === selected && checkout.payer === payer && checkout.accountId === accountId &&
+  checkout.paymentMethod === 'base-usdc' && invoice.status === 'open' &&
+  invoice.expiresAt === expiresAt && expiresAt > Date.now() &&
+  invoice.reviewId === reviewId && invoice.accountId === accountId && invoice.amount === amount &&
+  initial?.reviewId === reviewId && initial.accountId === accountId && initial.amount === amount &&
+  matches(source, input) && matches(source.gas, gas);
 const review = mountCoinbaseWallet(container, initial, readOrder, {
-  store, selected, payer, accountId, source, baseRpc
+  store, selected, payer, accountId, source, baseRpc, isCurrent
 });
 ```
+
+Use a stable local `checkout` object that always points to the host's current invoice and selection. Keep the payer's `accountId` independent of the invoice. The optional synchronous `isCurrent` callback must return exactly `true` for the same checkout. Replace the source object for each new estimate and rotate the review ID whenever a term changes.
 
 Here `readOrder(signal)` fetches only the current projection from the merchant. Provide the original picker entry and a fresh source estimate with a gas reserve. For a bridge, use the [matching source kind](MIPD.md#bridge-native-usdc-to-base) and a trusted, read-only Base provider. Include any additional bridge charge in the source reserve. Use ETH on Ethereum, Arbitrum One and OP Mainnet. On Avalanche C-Chain and Polygon PoS, [pass the payer's AVAX or POL estimate](MIPD.md#avalanche-c-chain-and-polygon-pos) together with the exact native USDC contract. Never reuse an ETH estimate. Explain which wallet and RPC services will receive the address before the shopper selects **Check funding balances**.
 
@@ -52,7 +67,7 @@ const initial = await readOrder();
 const review = mountCoinbaseReview(container, initial, readOrder, readBalances);
 ```
 
-Implement both callbacks with the supplied abort signal. For `readBalances`, use the existing [account-bound USDC and gas snapshot](README.md#verify-one-source-for-a-usdc-shortfall) for the payer's chosen input. Keep wallet reads in the client.
+If this panel also uses copies of local terms, pass `{ isCurrent }` as a fifth argument to check the host's current selection as above. Implement both callbacks with the supplied abort signal. For `readBalances`, use the existing [account-bound USDC and gas snapshot](README.md#verify-one-source-for-a-usdc-shortfall) for the payer's chosen input. Keep wallet reads in the client.
 
 ## Refresh and test
 
