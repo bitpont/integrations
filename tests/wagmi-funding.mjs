@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createConfig, connect, custom, disconnect, mock } from '@wagmi/core';
+import { createConfig, connect, custom, disconnect, getConnection, mock, switchChain } from '@wagmi/core';
 import { base, arbitrum } from 'viem/chains';
 import { JSDOM } from 'jsdom';
 import { erc20PaymentOrder } from './erc20-request.mjs';
@@ -52,7 +52,7 @@ async function fixture(t, options = {}) {
       [arbitrum.id]: rpc(arbitrum, arbAsset, '0x22', options.funds ?? 10000000n)
     }
   });
-  await connect(config, { connector: config.connectors[0], chainId: base.id });
+  await connect(config, { connector: config.connectors[0], chainId: options.connected ?? base.id });
   const expiresAt = Date.now() + 60000;
   const invoice = { network: 'eip155:8453', asset, recipient, amount: '25000000', accountId: 'private', expiresAt };
   const uri = 'ethereum:' + asset + '@8453/transfer?address=' + recipient + '&uint256=25000000';
@@ -202,6 +202,7 @@ test('withholds the market for insufficient bridge input or source gas', async t
 test('rejects stale terms, unsupported sources and another payer before any RPC', async t => {
   for (const options of [
     { override: { payer: recipient } }, { source: { chainId: 1 } }, { source: { chainId: 8453 } },
+    { source: { asset } }, { source: { decimals: 18 } }, { source: { ...local, asset: arbAsset } },
     { source: { token: 'USDC.e' } }, { source: { amount: '0' } }, { source: { expiresAt: Date.now() - 1 } }
   ]) {
     const { panel, calls } = await fixture(t, options);
@@ -288,6 +289,71 @@ test('disconnect during a pending balance check suppresses late results and sour
   await sleep(0);
   assert.equal(root.childElementCount, 0);
   assert.ok(calls.every(([id]) => id === 8453));
+});
+
+const onArbitrum = {
+  connected: arbitrum.id, source: { asset: arbAsset, decimals: 6 },
+  override: { allowSourceChain: true }
+};
+
+test('a payer on Arbitrum can check a Base shortfall without changing networks', async t => {
+  const { calls, root, check, config } = await fixture(t, {
+    ...onArbitrum, override: { ...onArbitrum.override, mobileWallet: 'metamask' }
+  });
+  assert.deepEqual(calls, []);
+  assert.equal(await check(), 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  assert.match(root.textContent, /7 USDC needed/);
+  assert.deepEqual(calls, [
+    [8453, 'eth_chainId'], [8453, 'eth_getBlockByNumber'], [8453, 'eth_call'], [8453, 'eth_chainId'],
+    [42161, 'eth_chainId'], [42161, 'eth_getBlockByNumber'], [42161, 'eth_getBalance'], [42161, 'eth_call'],
+    [42161, 'eth_chainId']
+  ]);
+  assert.equal(getConnection(config).chainId, arbitrum.id);
+  const mobile = walletLink(root);
+  assert.equal(mobile.href, 'https://link.metamask.io/dapp/www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket');
+  await switchChain(config, { chainId: base.id });
+  assert.equal(root.childElementCount, 0);
+  assert.equal(mobile.dispatchEvent(new root.ownerDocument.defaultView.Event('click', { cancelable: true })), false);
+});
+
+test('a source connection requires explicit consent, the same payer and native USDC terms', async t => {
+  for (const change of [
+    { override: {} }, { override: { allowSourceChain: 'true' } },
+    { override: { ...onArbitrum.override, payer: recipient } },
+    { source: {} }, { source: { asset: arbAsset } }, { source: { asset, decimals: 6 } },
+    { source: { asset: arbAsset, decimals: 18 } },
+    { source: { asset: arbAsset, decimals: 6, token: 'native' } }, { source: local }
+  ]) {
+    const { panel, calls } = await fixture(t, { ...onArbitrum, ...change });
+    assert.equal(panel, undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('a covered Base order skips the connected Arbitrum balance and RPC failures withhold the bridge', async t => {
+  for (const change of [
+    { paid: 25000000n }, { wrong: base.id }, { wrong: arbitrum.id },
+    { gas: 0n }, { funds: 9999999n }, { blockAge: { [arbitrum.id]: 31000 } }
+  ]) {
+    const { check, calls } = await fixture(t, { ...onArbitrum, ...change });
+    assert.equal(await check(), undefined);
+    if (change.paid || change.wrong === base.id) assert.ok(calls.every(([id]) => id === base.id));
+  }
+});
+
+test('switching from source to destination during a pending read drops the result', async t => {
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const { config, root, click, calls } = await fixture(t, {
+    ...onArbitrum, onCall() { started.resolve(); return pending.promise; }
+  });
+  click();
+  await started.promise;
+  await switchChain(config, { chainId: base.id });
+  pending.resolve();
+  await sleep(0);
+  assert.equal(root.childElementCount, 0);
+  assert.ok(calls.every(([id]) => id === base.id));
 });
 
 function challenge() {
