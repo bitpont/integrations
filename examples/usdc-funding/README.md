@@ -100,6 +100,7 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
    Select **Discounted to 18 USDC** with the same balance. Recheck to confirm the shortfall disappears. With **No ETH on Base**, only gas routes should remain. Restore the original order and gas balance before continuing.
 2. Select **Payment pending**, **Already paid** or **Status unavailable**. The market choices disappear even if the customer also lacks ETH. Switching back to **Open for payment** requires another check.
 3. Select a missing balance or another network and recheck. Both cases hide all funding links.
+   Try **18 USDC expired** and **25 USDC expired**. Both show **Unable to verify**, even with no ETH for gas. Select **18 USDC valid for 3 seconds**, check again and wait for **Check again**. Repeat with the discount to see the coverage message expire too.
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
 6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
@@ -115,6 +116,12 @@ Keep the sample controls, selected token label, shortfall and fee notice visible
 Move the original review for a mobile layout. If a sticky summary copies the market, the simulator clears marked copies in the document on a source change, recheck or cancellation. A copy inserted later is blocked when used. After discounting the order to 18 USDC, verify that neither layout offers funding with the original balances.
 
 When a customer leaves checkout, hide the links and cancel pending reads. On return, let them request another check. Confirm actual destination credit before resuming the separate payment. Run `node --test tests/checkout-routes.test.mjs` to exercise the page with synthetic controls.
+
+### Keep the balance current while the merchant refreshes the invoice
+
+For `checkout()` and `invoiceCheckout(readInvoice)`, have the trusted payer balance reader return a fresh object with `network`, `asset` and `units`. Pass the provider's original `expiresAt` in Unix milliseconds when available. For example, an 18 USDC balance valid for three seconds can support a review for at most three seconds, even if the merchant allows a full minute. Never extend the balance deadline on a cache hit.
+
+Optional numeric `chainId` and `decimals` must match Base (8453) and native USDC (6). If any of these balance fields changes during the check or the balance expires, discard the result and read again. Use the earlier returned `expiresAt` to clear both funding actions and covered messages. When the provider gives no deadline, the host still needs to enforce freshness. Cancel the session on a payer change and start a new one.
 
 The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. Keep those fields out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
 
