@@ -60,6 +60,7 @@ function ui(t, read, form, isCurrent) {
     replaceChildren(...items) { this.children = items; }
   });
   const root = doc.createElement('div');
+  root.querySelectorAll = tag => all(tag);
   const element = new EventEmitter();
   const close = mountStripeFunding(root, element, revision, read, isCurrent);
   t.after(close);
@@ -578,4 +579,78 @@ test('an order that is no longer current cannot start a merchant read', async t 
   await panel.choose('Base');
   assert.equal(reads, 0);
   assert.equal(panel.all('select').length, 0);
+});
+
+test('withhold delayed replies after a theme hides, duplicates or relabels the picker', async t => {
+  for (const edit of ['hidden', 'duplicate', 'multiple', 'label', 'disabled option']) {
+    const gate = Promise.withResolvers();
+    let signal;
+    const panel = ui(t, s => { signal = s; return gate.promise; });
+    panel.method('crypto');
+    await panel.choose('Base');
+    const [picker] = panel.all('select');
+    const base = panel.all('option')[1];
+    if (edit === 'hidden') picker.hidden = true;
+    if (edit === 'duplicate') panel.all('label')[0].append(panel.doc.createElement('select'));
+    if (edit === 'multiple') picker.multiple = true;
+    if (edit === 'label') base.label = 'Solana';
+    if (edit === 'disabled option') base.disabled = true;
+    gate.resolve({ revision, validForMs: 20000 });
+    await setImmediate();
+    assert.equal(panel.all('a').length, 0, edit);
+    assert.ok(signal.aborted, edit);
+  }
+});
+
+test('reject altered disclosures and markets on every kind of activation', async t => {
+  for (const type of ['click', 'auxclick', 'dragstart', 'contextmenu']) {
+    for (const edit of ['hidden', 'wrapped', 'fee', 'recipient', 'href', 'text', 'target', 'rel', 'ping', 'download']) {
+      const panel = ui(t, () => ({ revision, validForMs: 20000 }));
+      panel.method('crypto');
+      await panel.choose('Solana');
+      const [notice] = panel.all('p');
+      const bridge = panel.all('a')[1];
+      if (edit === 'hidden') notice.hidden = true;
+      if (edit === 'wrapped') notice.childElementCount = 1;
+      if (edit === 'fee') notice.textContent = notice.textContent.replace('Bitpont may earn a fee.', '');
+      if (edit === 'recipient') notice.textContent = notice.textContent.replace('your receiving wallet', '');
+      if (edit === 'href') bridge.href = panel.all('a')[0].href;
+      if (edit === 'text') bridge.textContent = 'Swap';
+      if (edit === 'target') bridge.target = '_self';
+      if (edit === 'rel') bridge.rel = '';
+      if (edit === 'ping' || edit === 'download') bridge.hasAttribute = name => name === edit;
+      const event = Object.assign(new Event(type, { cancelable: true }), { button: type === 'auxclick' ? 1 : 0 });
+      assert.equal(bridge.dispatchEvent(event), false, type + ' ' + edit);
+      assert.equal(panel.all('a').length, 0);
+    }
+  }
+});
+
+test('fresh drags create no reminder and queued drags cannot reuse earlier markets', async t => {
+  const panel = ui(t, () => ({ revision, validForMs: 20000 }));
+  panel.method('crypto');
+  await panel.choose('Base');
+  const bridge = panel.all('a')[1];
+  const drag = () => bridge.dispatchEvent(new Event('dragstart', { cancelable: true }));
+  assert.ok(drag());
+  assert.ok(!panel.all('p').some(p => p.textContent.includes('Check your wallet')));
+  await panel.choose('Solana');
+  assert.equal(drag(), false);
+  assert.equal(panel.all('a').length, 2);
+});
+
+test('a fresh mount on the same container retires the old review and keeps its own links', async t => {
+  const panel = ui(t, () => ({ revision, validForMs: 20000 }));
+  panel.method('crypto');
+  await panel.choose('Base');
+  const [old] = panel.all('a');
+  const second = new EventEmitter();
+  const close = mountStripeFunding(panel.all('div')[0], second, revision, () => ({ revision, validForMs: 20000 }));
+  t.after(close);
+  assert.equal(panel.element.listenerCount('change'), 0);
+  second.emit('change', { elementType: 'payment', value: { type: 'crypto' }, complete: true });
+  await panel.choose('Solana');
+  panel.close();
+  assert.equal(old.dispatchEvent(new Event('click', { cancelable: true })), false);
+  assert.equal(panel.all('a').length, 2);
 });
