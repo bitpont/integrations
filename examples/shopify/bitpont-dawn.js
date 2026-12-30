@@ -47,6 +47,21 @@
   function show() {
     // Only the local, server-rendered template can supply link markup.
     host.replaceChildren(source.content.cloneNode(true));
+
+    // Dawn hides the native disclosure marker. Keep summary as the only control.
+    const details = host.firstElementChild;
+    const summary = details?.querySelector('summary');
+    if (!summary) return;
+    Object.assign(summary.style, {
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      gap: '0.5em', fontWeight: '600'
+    });
+    const indicator = document.createElement('span');
+    indicator.setAttribute('aria-hidden', 'true');
+    const sync = () => { indicator.textContent = details.open ? '−' : '+'; };
+    sync();
+    summary.append(indicator);
+    details.addEventListener('toggle', sync);
   }
 
   async function refresh(ticket) {
