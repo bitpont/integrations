@@ -72,6 +72,11 @@ function compare(summary, available, source) {
   const missing = total > available ? total - available : 0n;
   const result = { state: missing ? 'shortfall' : 'covered', count,
     totalUnits: String(total), missingUnits: String(missing) };
+  // Keep the pegged input out of the native USDC payment networks.
+  if (missing && source === 'bnb-usdc') {
+    return { ...result, label: 'Bridge Binance-Peg USDC from BNB Smart Chain to Base',
+      url: 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket' };
+  }
   if (missing && sourceChoices.has(source)) {
     const choice = fundingOptions(base).find(o =>
       (o.from.name + '-' + o.inputSymbol).toLowerCase() === source);
@@ -228,7 +233,12 @@ export function mountSafePayoutReview(root, sdk) {
     const recipient = source === 'base-eth'
       ? 'Swap only if the connected wallet is the destination Safe.'
       : 'Check the receiving address on Base against the destination Safe.';
-    const guidance = recipient + ' Check gas, fees and minimum received. Bitpont may earn fees. ' +
+    const checks = source === 'bnb-usdc'
+      ? ' Confirm delivery to this Safe contract. Check your Binance-Peg USDC balance on chain 56 ' +
+        '(18 decimals). This differs from native Circle USDC. Keep BNB for approvals and gas. ' +
+        'Check that the minimum received after costs in a fresh quote covers the gap.'
+      : ' Check gas, fees and minimum received.';
+    const guidance = recipient + checks + ' Bitpont may earn fees. ' +
       'Confirm the Base credit before approving the payout separately.';
     note.textContent = guidance;
     const link = doc.createElement('a');
