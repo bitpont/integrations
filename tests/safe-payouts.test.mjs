@@ -21,7 +21,11 @@ test('total the whole batch and return only the selected market, without financi
   for (const [source, path] of [
     ['ethereum-usdc', 'bridge/ethereum/usdc/base/usdc/#bridgeTicket'],
     ['solana-usdc', 'bridge/solana/usdc/base/usdc/#bridgeTicket'],
-    ['base-eth', 'swap/base/eth/usdc/#swap-workspace']
+    ['base-eth', 'swap/base/eth/usdc/#swap-workspace'],
+    ['arbitrum-usdc', 'bridge/arbitrum/usdc/base/usdc/#bridgeTicket'],
+    ['optimism-usdc', 'bridge/optimism/usdc/base/usdc/#bridgeTicket'],
+    ['polygon-usdc', 'bridge/polygon/usdc/base/usdc/#bridgeTicket'],
+    ['avalanche-usdc', 'bridge/avalanche/usdc/base/usdc/#bridgeTicket']
   ]) {
     const result = reviewPayouts(batch(), { ...opts, source });
     assert.equal(result.url, 'https://www.bitpont.com/' + path);
@@ -31,7 +35,7 @@ test('total the whole batch and return only the selected market, without financi
     assert.equal(result.state, 'shortfall');
     assert.ok(!JSON.stringify(result).includes(safeAddress));
   }
-  for (const source of [undefined, 'https://example.net', 'base-usdc']) {
+  for (const source of [undefined, 'https://example.net', 'base-usdc', 'polygon-usdc.e', 'polygon-pol', 'polygon-usdc ', 'avalanche-avax', 'optimism-eth', 'Arbitrum-USDC']) {
     assert.equal(reviewPayouts(batch(), { ...opts, source }).url, undefined);
   }
 });
@@ -162,4 +166,93 @@ test('numeric SDK block fields use a canonical RPC block tag', async () => {
   head.timestamp = Math.floor(Date.now() / 1000);
   assert.equal((await readSafePayouts(sdk, batch(), opts)).state, 'shortfall');
   assert.equal(calls[1][1], '0x123');
+});
+
+test('removing a payout while the balance is pending requires a fresh review', async () => {
+  const { sdk } = mock();
+  const b = batch();
+  const started = Promise.withResolvers();
+  const balance = Promise.withResolvers();
+  sdk.eth.call = () => { started.resolve(); return balance.promise; };
+  const pending = readSafePayouts(sdk, b, opts);
+  await started.promise;
+  b.transactions.pop();
+  balance.resolve('0x' + word(20000000));
+  assert.deepEqual(await pending, { state: 'unavailable' });
+  const fresh = await readSafePayouts(sdk, b, opts);
+  assert.equal(fresh.state, 'covered');
+  assert.equal(fresh.url, undefined);
+});
+
+test('reject edits at the final network check even if the payout total is unchanged', async () => {
+  for (const edit of [
+    b => b.transactions[0].contractInputsValues.to = '0x' + '4'.repeat(40),
+    b => b.transactions[1].data = b.transactions[1].data.replace('3'.repeat(40), '4'.repeat(40)),
+    b => {
+      b.transactions[0].contractInputsValues.value = '12000000';
+      b.transactions[1].data = b.transactions[1].data.slice(0, 74) + word(13000000);
+    },
+    b => b.transactions.reverse(),
+    b => b.chainId = '1',
+    b => b.meta.createdFromSafeAddress = usdc
+  ]) {
+    const { sdk, chain } = mock();
+    const b = batch();
+    let checks = 0;
+    sdk.safe.getChainInfo = async () => {
+      if (++checks === 2) edit(b);
+      return chain;
+    };
+    assert.deepEqual(await readSafePayouts(sdk, b, opts), { state: 'unavailable' }, String(edit));
+  }
+});
+
+test('discard stale coverage and funding choices when review inputs change', async () => {
+  for (const edit of [
+    o => o.reservedUnits = '7000000',
+    o => o.safeAddress = '0x' + '4'.repeat(40),
+    o => o.source = 'base-eth',
+    o => delete o.source,
+    o => o.signal = new AbortController().signal
+  ]) {
+    for (const balance of [20000000, 27000000]) {
+      const { sdk } = mock();
+      const options = { ...opts };
+      sdk.eth.call = async () => { edit(options); return '0x' + word(balance); };
+      assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' }, String(edit));
+    }
+  }
+});
+
+test('moving the clock backwards cannot extend a pending review', async t => {
+  const { sdk } = mock();
+  const now = Date.now();
+  const clock = t.mock.method(Date, 'now', () => now);
+  sdk.eth.call = async () => {
+    clock.mock.mockImplementation(() => now - 1000);
+    return '0x' + word(20000000);
+  };
+  assert.deepEqual(await readSafePayouts(sdk, batch(), opts), { state: 'unavailable' });
+});
+
+test('new treasury funding choices require an independent fresh Base USDC shortfall', async () => {
+  for (const [source, chain] of [
+    ['arbitrum-usdc', 'Arbitrum'], ['optimism-usdc', 'Optimism'],
+    ['polygon-usdc', 'Polygon'], ['avalanche-usdc', 'Avalanche']
+  ]) {
+    const options = { ...opts, source };
+    const { sdk } = mock();
+    const result = await readSafePayouts(sdk, batch(), options);
+    assert.equal(result.state, 'shortfall');
+    assert.equal(result.missingUnits, '7000000');
+    assert.equal(result.label, 'Bridge USDC from ' + chain + ' to Base');
+    assert.equal(result.url, 'https://www.bitpont.com/bridge/' + chain.toLowerCase() + '/usdc/base/usdc/#bridgeTicket');
+    assert.ok(!JSON.stringify(result).includes(safeAddress));
+    sdk.eth.call = async () => '0x' + word(27000000);
+    const covered = await readSafePayouts(sdk, batch(), options);
+    assert.equal(covered.state, 'covered');
+    assert.equal(covered.url, undefined);
+    sdk.eth.call = async () => { throw Error('offline'); };
+    assert.deepEqual(await readSafePayouts(sdk, batch(), options), { state: 'unavailable' });
+  }
 });

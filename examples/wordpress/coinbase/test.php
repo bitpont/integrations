@@ -25,6 +25,18 @@ function invoke( $name, ...$args ) {
 function is_checkout() { return $GLOBALS['checkout']; }
 function is_wc_endpoint_url() { return $GLOBALS['endpoint']; }
 function get_woocommerce_currency() { return $GLOBALS['currency']; }
+function wp_script_is( $name, $status ) {
+    check( 'wc-checkout' === $name && 'enqueued' === $status, 'Unexpected script' );
+    return $GLOBALS['classic'];
+}
+function wp_add_inline_script( $name, $code, $position ) {
+    check( 'wc-checkout' === $name && 'before' === $position && str_contains( $code, 'update_order_review' ), 'review hook' );
+    $GLOBALS['assets'][] = 'script';
+}
+function wp_add_inline_style( $name, $code ) {
+    check( 'woocommerce-general' === $name && str_contains( $code, '.bitpont-base-help' ), 'scoped styles' );
+    $GLOBALS['assets'][] = 'style';
+}
 function WC() { return $GLOBALS['shop']; }
 function wcs_cart_contains_renewal() { return 'renewal only' === $GLOBALS['case']; }
 class WC_Subscriptions_Cart {
@@ -41,6 +53,16 @@ function check( $ok, $case ) {
     if ( ! $ok ) { throw new Exception( $case ); }
 }
 require __DIR__ . '/bitpont-base-help.php';
+
+$pages = [ 'classic', 'no checkout script', 'order endpoint', 'other page' ];
+foreach ( $pages as $page ) {
+    $assets   = [];
+    $checkout = 'other page' !== $page;
+    $endpoint = 'order endpoint' === $page;
+    $classic  = 'no checkout script' !== $page;
+    invoke( 'wp_enqueue_scripts', '' );
+    check( $assets === ( 'classic' === $page ? [ 'style', 'script' ] : [] ), $page );
+}
 
 $cases = [ 'live', 'refresh', 'empty description', 'matching constants', 'other method', 'similar ID', 'other class', 'disabled',
     'sandbox', 'unknown mode', 'other template', 'other page', 'order endpoint', 'existing order',
@@ -80,18 +102,27 @@ foreach ( $cases as $case ) {
     invoke( 'woocommerce_before_template_part', $name, '', '', [ 'gateway' => $gateway ] );
     $result = invoke( 'woocommerce_gateway_description', $text, $id );
     if ( in_array( $case, [ 'live', 'refresh', 'empty description', 'matching constants' ], true ) ) {
-        check( str_starts_with( $result, $text ) && substr_count( $result, '<details' ) === 1, $case );
+        check( str_starts_with( $result, $text ) && substr_count( $result, '<details class="bitpont-base-help" data-picker="source" hidden>' ) === 1, $case );
         check( str_contains( $result, 'Bitpont may earn a fee' ) && str_contains( $result, 'does not pay this order' ), 'disclosure' );
-        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 5, 'fixed links' );
+        check( ! str_contains( $result, 'referrer=' ) && substr_count( $result, '<a ' ) === 7, 'fixed links' );
         check( invoke( 'woocommerce_gateway_description', $text, $id ) === $result, 'repeat render' );
         preg_match_all( '#<a target="_blank" rel="noopener noreferrer" href="([^"]+)">#', $result, $urls );
         check( $urls[1] === [
             'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
             'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket',
+            'https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket',
             'https://www.bitpont.com/fees/',
         ], $case );
+        preg_match_all( '#<li hidden data-source="([^"]+)">#', $result, $sources );
+        check( $sources[1] === [
+            'ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
+            'USDC on OP Mainnet', 'USDC on Solana', 'Binance-Peg USDC on BNB',
+        ], 'source order' );
+        check( str_contains( $result, 'class="bitpont-sources"' ) && str_contains( $result, 'USDC.e' )
+            && str_contains( $result, 'extra bridge charge' ), 'native USDC and fees' );
         check( invoke( 'woocommerce_gateway_description', $result, $id ) === $result, 'duplicate' );
     } else {
         check( $result === $text, $case );
@@ -99,4 +130,4 @@ foreach ( $cases as $case ) {
     invoke( 'woocommerce_after_template_part', $name );
     check( invoke( 'woocommerce_gateway_description', $text, $id ) === $text, 'leaking filter' );
 }
-echo count( $cases ) . " offline gateway cases passed.\n";
+echo ( count( $cases ) + count( $pages ) ) . " offline gateway cases passed.\n";
