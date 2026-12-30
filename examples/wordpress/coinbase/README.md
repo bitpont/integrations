@@ -43,9 +43,11 @@ The panel uses the [classic payment template](https://github.com/woocommerce/woo
 
 ## Check refresh and recovery
 
-Version 1.0.5 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
+Version 1.0.6 waits for WooCommerce to confirm the current payment options. The panel starts hidden. It appears only after a successful classic order review includes the eligible gateway and the shopper selects it. A payment method switch, coupon change, form reset, failed review, page restore or order submission clears the source and hides the old links. A new successful review can restore the collapsed panel. The add-on uses WooCommerce’s own request and never submits the checkout.
 
 WooCommerce can label an informational notice as a failed review. The add-on accepts that response only when WooCommerce explicitly reports no errors, supplies a nonempty notice and returns the current eligible payment panel without requesting a reload. The picker starts empty after each refresh.
+
+Use the original picker in the payment area. Some responsive themes copy the panel into a sticky order summary. Version 1.0.6 blocks clicks, middle clicks, context menus and drags on those copies in the same page. Changing the source or refreshing checkout removes their links. After upgrading, clear cached checkout scripts and reload the page. Test your theme by switching sources with the sticky summary open. Only the original picker should open the new market. Returning to checkout still requires a separate payment and confirmation.
 
 If a review starts while a coupon is being applied or removed, the previous total can still be in that response. Funding stays hidden until WooCommerce starts and completes a fresh review after the coupon requests settle. If your theme replaces the selector or disables payment controls, refresh the checkout before choosing a source again.
 
