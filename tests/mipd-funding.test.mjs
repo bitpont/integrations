@@ -99,7 +99,7 @@ test('bridge checks Ethereum USDC and gas at one Ethereum block and destination 
   const { wallet, baseRpc, mount, check } = setup(t, true);
   mount();
   const link = await check();
-  assert.equal(link.href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
+  assert.equal(link.href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken');
   assert.deepEqual(baseRpc.calls.map(([method]) => method),
     ['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_chainId']);
   assert.equal(baseRpc.calls[2][1][0].to, base);
@@ -275,7 +275,7 @@ test('a fixed request-only Base reader still supports bridge checks', async t =>
   const { options, baseRpc, mount, check } = setup(t, true);
   options.baseRpc = { request: baseRpc.request.bind(baseRpc) };
   mount();
-  assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket');
+  assert.equal((await check()).href, 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken');
 });
 
 function merchant(t, bridge, source, fields) {
@@ -313,7 +313,7 @@ test('Coinbase Business uses the selected provider for either funding source and
     assert.deepEqual(wallet.calls, []);
     const link = await check();
     assert.match(root.children[0].textContent, /7 USDC/);
-    assert.equal(link.href, bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket'
+    assert.equal(link.href, bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken'
       : 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
     wallet.emit('disconnect');
     assert.equal(listeners.size, 0);
@@ -378,7 +378,7 @@ test('a new checkout on the same wallet rejects estimates from a previous payer 
     Object.assign(current.options.source, identity);
     assert.ok(current.mount());
     const checkout = merchant(t, bridge, undefined, identity);
-    const expected = bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket'
+    const expected = bridge ? 'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken'
       : 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace';
     assert.equal((await current.check()).href, expected);
     assert.equal((await checkout.check()).href, expected);
@@ -405,8 +405,7 @@ for (const source of [
     asset: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', bridged: '0x2791bca1f2de4661ed88a30c99a7a9449aa84174' }
 ]) {
   const kind = source.slug + '-usdc';
-  const target = source.symbol ? '#sourceToken' : '#bridgeTicket';
-  const url = 'https://www.bitpont.com/bridge/' + source.slug + '/usdc/base/usdc/' + target;
+  const url = 'https://www.bitpont.com/bridge/' + source.slug + '/usdc/base/usdc/#sourceToken';
 
   function estimate() {
     const { network, asset, symbol } = source;
@@ -804,5 +803,18 @@ test('a replaced BNB estimate or Base precision stops pending balance reads', as
     pending.resolve(word(18));
     await setImmediate();
     assert.equal(wallet.calls.length, count);
+  }
+});
+
+test('the selected wallet can focus only a verified Base USDC bridge, even with stale link hints', async t => {
+  for (const bridge of [true, false]) {
+    const { options, mount, check } = setup(t, bridge);
+    Object.assign(options.source, { url: 'https://example.invalid/', hash: '#old', recipient: 'private' });
+    assert.ok(mount());
+    const href = new URL((await check()).href);
+    assert.equal(href.origin, 'https://www.bitpont.com');
+    assert.equal(href.pathname, bridge ? '/bridge/ethereum/usdc/base/usdc/' : '/swap/base/eth/usdc/');
+    assert.equal(href.search, '');
+    assert.equal(href.hash, bridge ? '#sourceToken' : '#swap-workspace');
   }
 });
