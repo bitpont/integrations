@@ -52,7 +52,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
   const statuses = ['PROCESSING', 'EXPIRED', 'DEACTIVATED', 'COMPLETED', 'FAILED', 'REFUNDED',
     'PARTIALLY_REFUNDED', 'NEW', 'active', undefined];
   for (const patch of [
-    ...statuses.map(status => ({ status })), { id: 'b'.repeat(24) }, { currency: 'USD' }, { network: 'solana' },
+    ...statuses.map(status => ({ status })), { id: 'b'.repeat(24) }, { decimals: 18 }, { currency: 'USD' }, { network: 'solana' },
     { tokenAddress: ethereum.asset }, { tokenAddress: null }, { address: '0x' + 'b'.repeat(40) },
     { fiatAmount: '25.01' }, { fiatCurrency: 'EUR' }, { transactionHash: 'pending' },
     { settlement: {} }, { settlement: { currency: 'USDC', totalAmount: '25.01' } },
@@ -63,7 +63,7 @@ test('require an active, unexpired Base USDC checkout and independent merchant t
   for (const address of [native, base.asset, '0x123']) {
     assert.equal(coinbaseFundingOrder({ ...checkout, address }, { ...invoice, recipient: address }, session), undefined);
   }
-  for (const patch of [{ accountId: 'another' }, { reviewId: 'another' }, { status: 'pending' },
+  for (const patch of [{ decimals: 18 }, { accountId: 'another' }, { reviewId: 'another' }, { status: 'pending' },
     { network: ethereum.network, asset: ethereum.asset }, { amount: '0' }, { expiresAt: Date.now() }]) {
     assert.equal(coinbaseFundingOrder(checkout, { ...invoice, ...patch }, session), undefined);
   }
@@ -153,7 +153,7 @@ test('hide the market on a changed or failed checkout read, including while read
   assert.equal(stopped.output.children.length, 0);
   for (const change of [() => undefined, () => { throw Error('unavailable'); },
     { reviewId: 'replacement' }, { accountId: 'other' }, { network: ethereum.network },
-    { amount: '26000000' }, { asset: ethereum.asset }, { expiresAt: Date.now() }]) {
+    { decimals: 18 }, { amount: '26000000' }, { asset: ethereum.asset }, { expiresAt: Date.now() }]) {
     let first = true;
     const { output } = ui(t, order => {
       if (first) { first = false; return order; }
