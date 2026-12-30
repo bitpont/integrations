@@ -70,6 +70,42 @@ test('Telegram catalogue, filters and every review URL are available without rem
   assert.equal(calls,0);
 });
 
+test('USDC buttons show the correct source assets for each destination, without a quote or wallet', async () => {
+  let calls = 0;
+  const unexpected = () => { calls++; };
+  const ask = telegram(createBitpontBot({transport:unexpected, evmAddress:unexpected}));
+  const menu = await ask('usdc Solana');
+  assert.match(menu.text, /Receive USDC on Solana\nEPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/);
+  assert.deepEqual(menu.options.reply_markup.inline_keyboard.flat().map(b => [b.text,b.url]), [
+    ['Swap SOL on Solana', 'https://www.bitpont.com/swap/sol/usdc/'],
+    ['Bridge USDC on Base', 'https://www.bitpont.com/bridge/base/usdc/solana/usdc/'],
+    ['Bridge USDC on Ethereum', 'https://www.bitpont.com/bridge/ethereum/usdc/solana/usdc/'],
+    ['Swap USDT on Solana', 'https://www.bitpont.com/swap/usdt/usdc/'],
+    ['Bridge USDC on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/'],
+    ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/']
+  ]);
+  for (const network of ['solana','arbitrum','ethereum','base']) {
+    const r = await ask('usdc ' + network);
+    const buttons = r.options.reply_markup.inline_keyboard.flat();
+    assert.ok(buttons.length && r.options.link_preview_options.is_disabled);
+    for (const {url} of buttons) {
+      const {to} = routes.find(route => route.url === url);
+      assert.equal(to.network, network);
+      assert.equal(to.symbol, 'USDC');
+      assert.ok(r.text.includes(to.address));
+    }
+  }
+  for (const args of ['usdc','usdc bnb','usdc solana 100','usdc '+evm,'usdc https://example.com']) {
+    const r = await ask(args);
+    assert.equal(r.options.reply_markup, undefined);
+    assert.ok(!r.text.includes(evm));
+  }
+  const group = await ask('usdc solana',1,'group');
+  assert.equal(group.options, undefined);
+  assert.match(group.text,/private chat/);
+  assert.equal(calls,0);
+});
+
 test('Telegram group and malformed commands never resolve, forward or echo addresses', async () => {
   let calls = 0;
   const ask = telegram(createBitpontBot({transport:() => {calls++;}, evmAddress:() => {calls++;}}));
@@ -251,6 +287,26 @@ test('Solana requests omit wallets and retain the output-token fee and refresh r
   assert.match(r.text,/0\.224117 USDC/);
   assert.match(r.text,/Refresh/);
   assert.equal(r.link,url('swap-sol-usdc'));
+});
+
+test('an output fee for USDT must use its own collection account', async () => {
+  for (const valid of [true,false]) {
+    const ask = telegram(createBitpontBot({transport:async (_,opts) => {
+      const payload = JSON.parse(opts.body);
+      assert.equal(payload.inputMint, 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+      assert.equal(payload.outputMint, 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB');
+      return Response.json({state:'available',servedAt:Date.now(),data:{
+        ...payload, outAmount:'249219812', minOut:'247973713', feeReady:true, submitted:false,
+        fee:{mint:payload.outputMint, account:valid ? '8q8gzXCvY6des5nJitf44W7hNuWeWSrB7eGo9H293e2X' :
+          '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA',
+          collectionAccountState:'ready',recipient:'Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H',
+          feeBps:40,bps:40,amount:'1000882',amountSource:'provider',side:'output'}
+      }});
+    }}));
+    const r = await ask('swap-usdc-usdt 250');
+    assert.equal(r.link,url('swap-usdc-usdt'));
+    assert.match(r.text,valid ? /1\.000882 USDT/ : /No verified quote/);
+  }
 });
 
 const dynamicSwap = ['s','base','0x4200000000000000000000000000000000000006',

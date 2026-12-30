@@ -4,11 +4,7 @@ import { markets, parseFundingOrder } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
-// Limit the picker to reviewed networks with the same payer as Base.
-const sourceChains = new Map([
-  ['base-eth', 8453], ['ethereum-usdc', 1], ['arbitrum-usdc', 42161], ['optimism-usdc', 10],
-  ['avalanche-usdc', 43114], ['polygon-usdc', 137]
-]);
+const ethereum = markets.find(m => m.network === 'eip155:1');
 const native = '0x' + '0'.repeat(40);
 const events = ['accountsChanged', 'chainChanged', 'disconnect'];
 const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigInt(s) < 2n ** 256n;
@@ -29,46 +25,23 @@ export function mountMipdFunding(root, options) {
 export function mountMipdReview(root, { store, selected, payer, order, source, baseRpc }, mountReview) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
-  const { kind, amount, gas, reserveWei, expiresAt } = source ?? {};
-  const chain = sourceChains.get(kind);
-  if (chain === undefined) return;
-  const from = markets.find(m => m.network === 'eip155:' + chain);
-  if (!from) return;
-  const bridge = from !== base;
-  // A previous USDC estimate can survive a switch to an ETH swap.
-  // Validate supplied metadata before subscribing or reading either provider.
-  const { network, decimals, asset } = source;
-  const expectedAsset = bridge ? from.asset : native;
-  if (network !== undefined && network !== from.network) return;
-  if (decimals !== undefined && decimals !== (bridge ? 6 : 18)) return;
-  if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expectedAsset)) return;
+  const { kind, amount, reserveWei, expiresAt } = source ?? {};
+  const bridge = kind === 'ethereum-usdc';
   const wallet = selected?.provider;
   const destination = bridge ? baseRpc : wallet;
-  if (terms?.to !== base ||
+  if (terms?.to !== base || (kind !== 'base-eth' && !bridge) ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
-      !positive(amount) || !Number.isSafeInteger(expiresAt) ||
+      !positive(amount) || !positive(reserveWei) || !Number.isSafeInteger(expiresAt) ||
       typeof store?.getProviders !== 'function' || typeof store.subscribe !== 'function' ||
       !store.getProviders().includes(selected) || typeof wallet?.request !== 'function' ||
       typeof wallet.on !== 'function' || typeof wallet.removeListener !== 'function' ||
       typeof destination?.request !== 'function' || (bridge && destination === wallet)) return;
 
-  const owner = payer.toLowerCase();
-  let deadline = Math.min(request.expiresAt, expiresAt);
-  let requiredUnits = reserveWei;
-  if (from.native === 'ETH') {
-    if (gas !== undefined) return;
-  } else {
-    // An ETH estimate cannot price an AVAX or POL reserve. Require a new
-    // estimate for this payer and network, plus complete native USDC metadata.
-    if (reserveWei !== undefined || network === undefined || asset === undefined || decimals === undefined ||
-        gas?.network !== from.network || gas.symbol !== from.native ||
-        typeof gas.payer !== 'string' || gas.payer.toLowerCase() !== owner ||
-        !Number.isSafeInteger(gas.expiresAt)) return;
-    requiredUnits = gas.units;
-    deadline = Math.min(deadline, gas.expiresAt);
-  }
-  if (!positive(requiredUnits) || deadline <= Date.now()) return;
+  const deadline = Math.min(request.expiresAt, expiresAt);
+  if (deadline <= Date.now()) return;
   request.expiresAt = deadline;
+  const owner = payer.toLowerCase();
+  const from = bridge ? ethereum : base;
   const { accountId } = terms;
 
   async function read(signal) {
@@ -86,7 +59,7 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     async function verify() {
       const accounts = await rpc(wallet, 'eth_accounts');
       if (!Array.isArray(accounts) || typeof accounts[0] !== 'string' || accounts[0].toLowerCase() !== owner ||
-          quantity(await rpc(wallet, 'eth_chainId')) !== BigInt(chain) ||
+          await rpc(wallet, 'eth_chainId') !== (bridge ? '0x1' : '0x2105') ||
           (bridge && await rpc(destination, 'eth_chainId') !== '0x2105')) {
         throw new Error('Check the payer and networks');
       }
@@ -113,11 +86,10 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     const snapshot = { usdc: await usdc(destination, base, height) };
     if (BigInt(snapshot.usdc.units) < terms.amount) {
       const tag = bridge ? await block(wallet) : height;
-      const balance = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
+      const wei = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
       snapshot.source = {
-        network: from.network, asset: expectedAsset, amount,
-        focusSourceToken: from.native !== 'ETH',
-        gas: { accountId, network: from.network, asset: native, units: String(balance), requiredUnits }
+        network: from.network, asset: bridge ? from.asset : native, amount,
+        gas: { accountId, network: from.network, asset: native, units: String(wei), requiredUnits: reserveWei }
       };
       if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
     }
