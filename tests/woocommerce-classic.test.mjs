@@ -142,3 +142,66 @@ test('switches, coupons and order submission invalidate the relevant funding con
   c.signal('checkout_error');
   assert.equal(c.panel.hidden, true);
 });
+
+test('only an explicit local source choice reveals the matching fixed market', () => {
+  const c = checkout();
+  c.refresh();
+  assert.ok(c.picker);
+  assert.equal(c.picker.name, undefined);
+  assert.equal(c.picker.id, undefined);
+  assert.equal(c.picker.required, undefined);
+  assert.equal(c.picker.options[0].value, '');
+  assert.deepEqual(c.visible(), []);
+  const sources = ['ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
+    'USDC on OP Mainnet', 'USDC on Solana', 'Binance-Peg USDC on BNB'];
+  assert.deepEqual(c.picker.options.slice(1).map(o => o.text), sources);
+  for (const [i, chain] of ['base', 'ethereum', 'arbitrum', 'optimism', 'solana', 'evm-56'].entries()) {
+    c.choose(i + 1);
+    const path = i ? 'bridge/' + chain + '/usdc/base/usdc/#bridgeTicket' : 'swap/base/eth/usdc/#swap-workspace';
+    assert.deepEqual(c.visible(), ['https://www.bitpont.com/' + path]);
+  }
+  c.choose(0);
+  assert.deepEqual(c.visible(), []);
+});
+
+test('review invalidation clears the choice even if the payment fragment is reused', () => {
+  const c = checkout();
+  c.refresh();
+  const picker = c.picker;
+  for (const invalidate of [() => { c.method.checked = false; c.signal('payment_method_selected'); },
+    () => c.signal('checkout_error'), () => c.send('apply_coupon'), () => c.send(), c.restore, c.submit]) {
+    c.choose(3);
+    assert.equal(c.visible().length, 1);
+    invalidate();
+    assert.equal(c.panel.hidden, true);
+    assert.equal(picker.selectedIndex, 0);
+    assert.deepEqual(c.visible(), []);
+    c.method.checked = true;
+    c.refresh();
+    assert.equal(c.panel.hidden, false);
+    assert.equal(c.picker, picker);
+    assert.deepEqual(c.visible(), []);
+  }
+});
+
+test('older cached responses or incomplete source lists never expose a partial picker', () => {
+  const c = checkout();
+  c.send()({ ...success, fragments: { [fragment]: '<details class="bitpont-base-help" hidden></details>' } });
+  assert.equal(c.panel.hidden, true);
+  c.items.pop();
+  c.refresh();
+  assert.equal(c.panel.hidden, true);
+});
+
+test('a native form reset discards the old route without waiting for a select change', () => {
+  const c = checkout();
+  c.refresh();
+  c.choose(4);
+  assert.equal(c.visible().length, 1);
+  c.resetForm();
+  assert.equal(c.panel.hidden, true);
+  assert.deepEqual(c.visible(), []);
+  c.refresh();
+  assert.equal(c.picker.selectedIndex, 0);
+  assert.deepEqual(c.visible(), []);
+});
