@@ -31,8 +31,10 @@ export async function stripeFundingWindow(stripe, readInvoice) {
   const now = Date.now();
   if (!open(current, now) || current.revision !== order.revision ||
       current.intentId !== order.intentId || current.amountCents !== order.amountCents) return null;
-  const expiresAt = Math.min(started + lifetime, order.expiresAt, current.expiresAt);
-  return now >= started && expiresAt > now ? { revision: order.revision, expiresAt } : null;
+  if (now < started || now - started >= lifetime) return null;
+  // Only the merchant server can compare its invoice deadlines with its clock.
+  const validForMs = Math.min(lifetime, order.expiresAt - now, current.expiresAt - now);
+  return validForMs > 0 ? { revision: order.revision, validForMs } : null;
 }
 
 // Browser only. Use a separate, merchant-owned container next to the Element.
@@ -83,6 +85,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       controller = new AbortController();
       const { signal } = controller;
       const started = Date.now();
+      const monotonicStart = performance.now();
       result.replaceChildren(make('p', 'Checking checkout availability…'));
       const unavailable = () => {
         if (signal.aborted) return;
@@ -99,12 +102,18 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
       }
       if (signal.aborted) return;
       clearTimeout(timer);
-      const received = Date.now();
-      const offered = snapshot?.expiresAt;
-      const until = Number.isSafeInteger(offered) && offered <= received + lifetime
-        ? Math.min(offered, started + lifetime) : 0;
-      const fresh = () => !signal.aborted && snapshot?.revision === revision &&
-        started <= Date.now() && Date.now() < until;
+      const duration = snapshot?.validForMs;
+      if (snapshot?.revision !== revision || !Number.isSafeInteger(duration) ||
+          duration <= 0 || duration > lifetime) return unavailable();
+
+      // Charge the entire round trip against the server's remaining time.
+      // Wall time accounts for sleep. Monotonic time guards against clock changes.
+      const remaining = () => {
+        const wall = Date.now() - started;
+        const elapsed = performance.now() - monotonicStart;
+        return wall < 0 || elapsed < 0 ? 0 : duration - Math.max(wall, elapsed);
+      };
+      const fresh = () => !signal.aborted && remaining() > 0;
       if (!fresh()) return unavailable();
       const expire = () => {
         if (signal.aborted) return;
@@ -112,7 +121,7 @@ export function mountStripeFunding(root, paymentElement, revision, readWindow) {
         choice.value = '';
         result.replaceChildren();
       };
-      timer = setTimeout(expire, until - Date.now());
+      timer = setTimeout(expire, remaining());
       result.replaceChildren(make('p', 'Check USDC, network availability and the amount with Stripe before moving funds. ' +
         'Bitpont opens in a new tab. Bitpont may earn a fee. Check gas, timing, your receiving wallet and minimum received. ' +
         'Funding your wallet does not pay this order.'));
