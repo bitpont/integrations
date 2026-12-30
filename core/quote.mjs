@@ -29,8 +29,28 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
   safeState(payload);
   const {data:d,servedAt}=payload;
   safeState(d);
-  check(d.amount===body.amount && (d.slippageBps===undefined || d.slippageBps===slippageBps));
+  if(route.from.network!=='sui')
+    check(d.amount===body.amount && (d.slippageBps===undefined || d.slippageBps===slippageBps));
   let quote={market,amount:d.amount,expiresAt:d.expiresAt};
+  if(route.from.network==='sui') {
+    check(Array.isArray(d.routes) && d.routes.length>0 && d.routes.length<=5);
+    const expected=String(BigInt(body.amount)*40n/10000n);
+    const seen=new Set();
+    quote={market,amount:body.amount,expiresAt:Math.min(...d.routes.map(item=>item.expiresAt))};
+    quote.routes=d.routes.map((item,index)=>{
+      check(item && item.from?.chainId===route.from.chain && item.from?.address===route.from.address &&
+        item.to?.chainId===route.to.chain && item.to?.address===route.to.address &&
+        item.amount===body.amount && item.slippageBps===slippageBps && item.feeBps===40 &&
+        item.feeRecipient==='0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419' &&
+        item.feeAmount===expected && BigInt(item.netInput)+BigInt(item.feeAmount)===BigInt(item.amount));
+      checkSwapMinimum(item.output,item.minimum,slippageBps,'sui');
+      const venues=Array.isArray(item.venues)?item.venues.filter(v=>typeof v==='string'&&/^[A-Za-z0-9 _-]{1,48}$/.test(v)):[];
+      const name=venues[0]||item.label;
+      check(typeof name==='string'&&name.length>0&&!seen.has(name)); seen.add(name);
+      return {provider:'sui-'+index,providerName:name,amountOut:item.output,minOut:item.minimum,
+        feeBps:item.feeBps,expectedFeeBaseUnits:item.feeAmount,feeRecipient:item.feeRecipient};
+    });
+  }
   if(route.kind==='bridge'){
     checkBridgeDisclosures(d);
     check(d.provider==='debridge' && agrees(route.from,d.source,false) && agrees(route.to,d.destination,false) &&
@@ -46,7 +66,7 @@ export async function requestQuote(id,quantity,slippageBps,wallet,transport=fetc
     const expiry=jupiterExpiry(started,servedAt,d.expiresAt);
     Object.assign(quote,{provider:'jupiter',expiresAt:expiry,outAmount:d.outAmount,minOut:d.minOut,
        fee:pick(d.fee,'feeBps bps account collectionAccountState recipient amount side mint')});
-  }else{
+  }else if(route.from.network!=='sui'){
     check(d.id && Array.isArray(d.routes) && d.routes.length<=5 && d.network===body.network &&
         d.slippageBps===slippageBps && agrees(route.from,d.from) && agrees(route.to,d.to) &&
         typeof d.wallet==='string' && d.wallet.toLowerCase()===body.wallet.toLowerCase());

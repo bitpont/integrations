@@ -2,7 +2,7 @@
 const networkTable = {
   base:['Base','evm:8453','base'], bnb:['BNB Chain','evm:56','evm-56'],
   ethereum:['Ethereum','evm:1','ethereum'], arbitrum:['Arbitrum','evm:42161','arbitrum'],
-  solana:['Solana','solana:mainnet','solana']
+  solana:['Solana','solana:mainnet','solana'], sui:['Sui','sui:mainnet','sui']
 };
 const nativeETH='0x0000000000000000000000000000000000000000';
 function asset(network,symbol,address,decimals) {
@@ -19,6 +19,8 @@ const arbUsd=asset('arbitrum','USDC','0xaf88d065e77c8cc2239327c5edb3a432268e5831
 const solUsd=asset('solana','USDC','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',6);
 const solUsdt=asset('solana','USDT','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',6);
 const solAsset=asset('solana','SOL','So11111111111111111111111111111111111111112',9);
+const suiUsd=asset('sui','USDC','0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC',6);
+const suiAsset=asset('sui','SUI','0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI',9);
 function market(a,b) {
   const kind=a.chain===b.chain?'swap':'bridge';
   const swapSlug=a.network==='solana'?'':a.network+'/';
@@ -38,6 +40,7 @@ export const routes=Object.freeze([
   ...roundTrip(baseUsd,ethUsd), ...roundTrip(baseUsd,solUsd), ...roundTrip(baseUsd,arbUsd),
   market(bnbWrapped,baseUsd),market(ethUsd,solUsd),
   ...roundTrip(solUsdt,solUsd), ...roundTrip(solUsdt,solAsset),
+  ...roundTrip(suiAsset,suiUsd),
   market(bnbUsdc,solUsd),market(bnbUsdt,solUsd),market(bnbUsdt,arbUsd)
 ]);
 
@@ -58,7 +61,7 @@ export function validateAmount(route,quantity) {
   const [whole,fraction='']=quantity.split('.');
   if (fraction.length>a.decimals) throw Error(a.symbol+' supports '+a.decimals+' decimal places.');
   const units=BigInt(whole+fraction.padEnd(a.decimals,'0'));
-  if (!units || units>=(1n<<(a.network==='solana'?64n:256n))) throw Error('Amount outside source token bounds.');
+  if (!units || units>=(1n<<(a.network==='solana'||a.network==='sui'?64n:256n))) throw Error('Amount outside source token bounds.');
   return units.toString();
 }
 export function makeQuote(id,quantity,slippageBps,wallet) {
@@ -76,6 +79,9 @@ export function makeQuote(id,quantity,slippageBps,wallet) {
   } else if (a.network==='solana') {
     op='swap/solana/quote';
     body={inputMint:a.address,outputMint:b.address,...limits};
+  } else if (a.network==='sui') {
+    op='swap/sui/quote';
+    body={from:a.symbol.toLowerCase(),to:b.symbol.toLowerCase(),...limits};
   } else {
     if (typeof wallet!=='string' || !/^0x[0-9a-fA-F]{40}$/.test(wallet) || !BigInt(wallet))
       throw Error('EVM comparisons require the intended public wallet address.');

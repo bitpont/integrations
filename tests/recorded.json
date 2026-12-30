@@ -599,5 +599,29 @@
       ]
     },
     "stamp": "2026-12-30 08:07 UTC"
+  },
+  "swap-sui-sui-usdc": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1798649881263,
+      "quantity": "1",
+      "rows": [
+        {"name": "FLOWX", "output": "0.00054738", "minimum": "0.000544643", "symbol": "USDC", "rate": "0.40%", "fee": "0.004 SUI"}
+      ],
+      "notes": ["Indicative only. Refresh on Bitpont.", "Network and approval costs may be extra."]
+    },
+    "stamp": "2026-12-30 17:00 UTC"
+  },
+  "swap-sui-usdc-sui": {
+    "quantity": "1",
+    "view": {
+      "expiresAt": 1798649888910,
+      "quantity": "1",
+      "rows": [
+        {"name": "CETUS_TIDE", "output": "1812.053913", "minimum": "1802.993643", "symbol": "SUI", "rate": "0.40%", "fee": "0.004 USDC"}
+      ],
+      "notes": ["Indicative only. Refresh on Bitpont.", "Network and approval costs may be extra."]
+    },
+    "stamp": "2026-12-30 17:00 UTC"
   }
 }

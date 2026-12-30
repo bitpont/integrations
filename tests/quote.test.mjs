@@ -22,7 +22,7 @@ test('captured records cover every market and keep historical fees distinct',()=
  for(const {id,kind,from} of routes){
    const {rows}=samples[id].view;
    assert.equal(rows.filter(row=>row.rate==='0.40%').length,1);
-   if(kind==='swap'&&from.network!=='solana')assert.equal(rows.filter(row=>row.rate==='0%').length,1);
+   if(kind==='swap'&&!['solana','sui'].includes(from.network))assert.equal(rows.filter(row=>row.rate==='0%').length,1);
  }
 });
 test('preserves precision, including a one-unit fractional balance',()=>{

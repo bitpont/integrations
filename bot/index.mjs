@@ -20,7 +20,9 @@ export const discordCommand = {
   description: 'Review a Bitpont swap or bridge. Include an amount to request an estimate.',
   options: [
     { name: 'market', type: 3, description: 'Choose a pair and direction', required: true,
-      choices: routes.map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
+      // Discord caps static STRING choices at 25. The free-text bitpont-market
+      // command remains available for the overflow routes and future additions.
+      choices: routes.slice(0,25).map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
     { name: 'amount', type: 3, description: 'Amount in source tokens, e.g. 0.1', min_length: 1, max_length: 97 },
     { name: 'bps', type: 4, description: 'Slippage in basis points, default 50 (0.50%)', min_value: 1, max_value: 300 }
   ]
