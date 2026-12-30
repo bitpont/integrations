@@ -146,10 +146,15 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy } = {}
             if (review.contains(link)) reset('expired');
             return;
           }
+          // Inspecting a link must not consume the review. Some browsers
+          // send an auxiliary click after opening the context menu.
+          if (event.defaultPrevented || event.type === 'contextmenu' ||
+              (event.type === 'auxclick' && event.button !== 1)) return;
           reset('returned');
         }
         link.addEventListener('click', open);
         link.addEventListener('auxclick', open);
+        link.addEventListener('contextmenu', open);
         return link;
       }
       const link = marketLink(result.label, result.url);
