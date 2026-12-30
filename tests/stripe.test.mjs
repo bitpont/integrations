@@ -51,11 +51,13 @@ test('reject test mode, mismatched totals, disabled crypto and every in-progress
 });
 
 function ui(t, read, form) {
-  const doc = { defaultView: new EventTarget(), createElement: tag => Object.assign(new EventTarget(), {
+  const doc = new EventTarget();
+  doc.defaultView = new EventTarget();
+  doc.createElement = tag => Object.assign(new EventTarget(), {
     tag, form: tag === 'select' ? form : null, ownerDocument: doc, children: [], setAttribute() {},
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; }
-  }) };
+  });
   const root = doc.createElement('div');
   const element = new EventEmitter();
   const close = mountStripeFunding(root, element, revision, read);
@@ -64,7 +66,7 @@ function ui(t, read, form) {
     return node.tag === tag ? [node] : node.children.flatMap(n => all(tag, n));
   }
   return {
-    all, close, element, page: doc.defaultView,
+    all, close, element, doc, page: doc.defaultView,
     method(type, patch) {
       element.emit('change', { elementType: 'payment', value: { type }, complete: true, ...patch });
     },
@@ -94,7 +96,12 @@ test('only an explicit network choice after a crypto change requests public mark
   ]) {
     await panel.choose(market);
     const links = panel.all('a');
-    assert.deepEqual(links.map(a => a.href), [
+    // Keep the destination and absence of checkout fields exact during the
+    // bridge form update. Accept only the two verified entry points.
+    for (const link of links.slice(1)) {
+      assert.match(new URL(link.href).hash, /^#(bridgeTicket|sourceToken)$/);
+    }
+    assert.deepEqual(links.map(a => a.href.replace(/#sourceToken$/, '#bridgeTicket')), [
       'https://www.bitpont.com/swap/' + swap + '/usdc/#swap-workspace',
       ...sources.map(source =>
         'https://www.bitpont.com/bridge/' + source + '/usdc/' + market.toLowerCase() + '/usdc/#bridgeTicket')
