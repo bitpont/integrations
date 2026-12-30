@@ -22,7 +22,7 @@ function identify(token) {
 }
 
 // Source only. Binance-Peg USDC is not a native USDC payment asset.
-const binancePeg = Object.freeze({
+export const binancePeg = Object.freeze({
   network: 'eip155:56', native: 'BNB', asset: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'
 });
 
@@ -215,13 +215,20 @@ export function reviewUsdcSource(order, snapshot) {
   if (available >= amount) return { state: 'covered', validUntil };
 
   const blocked = { state: 'check-source', validUntil };
-  if (to.native === 'SOL' && source?.network === binancePeg.network) {
+  if (source?.network === binancePeg.network) {
+    const base = to.network === 'eip155:8453';
+    if (!base && to.native !== 'SOL') return blocked;
+    if (base && ((order.decimals !== undefined && order.decimals !== 6) ||
+        (usdc.decimals !== undefined && usdc.decimals !== 6) ||
+        (source.accountId !== undefined && source.accountId !== accountId) ||
+        (source.gas?.decimals !== undefined && source.gas.decimals !== 18))) return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
       state: 'shortfall', validUntil, missingUnits: String(amount - available),
-      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Solana',
-      url: 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+      label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on ' + to.name,
+      url: base ? 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken'
+        : 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
     };
   }
   const from = markets.find(m => m.network === source?.network);
