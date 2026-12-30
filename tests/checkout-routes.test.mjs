@@ -8,7 +8,7 @@ import { reviewGas } from '../examples/usdc-funding/funding.mjs';
 
 const html = readFileSync(new URL('../examples/usdc-funding/checkout.html', import.meta.url), 'utf8');
 const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^  import .*;$/gm, '');
-const bridge = 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket';
+const bridge = 'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken';
 
 // Run the actual page script with local controls. Hold browser timers so a
 // background tab can resume after the deadline, before its timer has fired.
@@ -16,22 +16,32 @@ async function page(navigation = 'navigate', mobile = false) {
   const values = { invoice: 'open', funds: '18000000', gas: '100000000000000' };
   const controls = {};
   const get = id => controls[id] ??= {
-    value: values[id], options: [],
+    id, value: values[id], options: [],
+    textContent: id === 'notice' ? 'Check fees and the receiving address.' : '',
+    get selectedIndex() { return this.options.findIndex(item => item.value === this.value); },
+    hasAttribute(name) { return Object.hasOwn(this, name); },
     removeAttribute(key) { delete this[key]; },
     getAttribute(key) { return this[key] ?? null; },
     add(option) { if (!this.options.length) this.value = option.value; this.options.push(option); },
     replaceChildren() { this.value = ''; this.options = []; }
   };
+  Object.assign(get('open'), { target: '_blank', rel: 'noopener noreferrer' });
+  get('options').contains = node => [get('notice'), get('route'), get('open')].includes(node);
   const window = new EventTarget();
   const positions = [];
   get('review').scrollIntoView = ({ block }) => positions.push(block);
   window.matchMedia = () => ({ matches: mobile });
-  const document = Object.assign(new EventTarget(), { getElementById: get });
+  const document = Object.assign(new EventTarget(), { getElementById: get,
+    querySelectorAll: selector => {
+      assert.equal(selector, '.grid select');
+      return ['invoice', 'funds', 'gas', 'route'].map(get);
+    }
+  });
   const ready = [];
   let elapsed = 0, wall = 0;
   runInNewContext(script, {
     base, invoiceCheckout, sampleRequest, reviewGas, window, document,
-    Option: class { constructor(label, value) { Object.assign(this, { label, value }); } },
+    Option: class { constructor(label, value) { Object.assign(this, { label, textContent: label, value }); } },
     Date: { now: () => Date.now() + wall },
     performance: { now: () => elapsed, getEntriesByType: () => [{ type: navigation }] },
     setTimeout(fn, delay) {
@@ -320,4 +330,64 @@ test('a discount removes the USDC gap but leaves gas as a separate review', asyn
   change('gas', '100000000000000');
   await get('check').onclick();
   assert.equal(get('amount').textContent, '7 USDC short');
+});
+
+test('USDC bridges open at the source token, with the original market and no payer data', async () => {
+  const { get, change } = await page();
+  for (const network of ['solana', 'ethereum', 'arbitrum', 'avalanche', 'polygon', 'optimism']) {
+    const option = get('route').options.find(o => o.label.toLowerCase() === 'usdc on ' + network);
+    change('route', option.value);
+    assert.equal(get('open').href, 'https://www.bitpont.com/bridge/' + network + '/usdc/base/usdc/#sourceToken');
+  }
+});
+
+test('a different label or a hidden control cannot authorize the former selection', async () => {
+  for (const edit of [
+    get => { get('route').options[0].label = 'USDC on Solana'; },
+    get => { get('route').options[0] = { ...get('route').options[0] }; },
+    get => { get('route').options[0].disabled = true; },
+    get => { get('route').hidden = true; },
+    get => { get('route').multiple = true; },
+    get => { get('funds').disabled = true; },
+    get => { get('invoice').checkVisibility = () => false; }
+  ]) {
+    const { get, activate } = await page();
+    edit(get);
+    assert.equal(activate('click', 0), true);
+    assert.equal(get('open').href, undefined);
+  }
+});
+
+test('guard the displayed shortfall, recipient notice and destination during every handoff', async () => {
+  for (const [type, button] of [['click', 0], ['auxclick', 1], ['contextmenu', 2], ['dragstart', 0]]) {
+    for (const edit of [
+      get => { get('amount').textContent = 'Balance sufficient'; },
+      get => { get('source').textContent = 'ETH on Base'; },
+      get => { get('notice').hidden = true; },
+      get => { get('notice').textContent = ''; },
+      get => { get('open').textContent = 'Bridge USDC from Solana to Base'; },
+      get => { get('open').rel = ''; },
+      get => { get('open').target = '_self'; },
+      get => { get('open').download = ''; },
+      get => { get('open').ping = 'https://example.invalid/'; },
+      get => { get('route').value = get('route').options[1].value; }
+    ]) {
+      const { get, activate } = await page();
+      edit(get);
+      assert.equal(activate(type, button), true);
+      assert.equal(get('open').href, undefined);
+    }
+  }
+});
+
+test('a hidden balance during a pending check requires a fresh review after recovery', async () => {
+  const { get, activate } = await page();
+  const read = get('check').onclick();
+  get('funds').hidden = true;
+  await read;
+  assert.equal(get('open').href, undefined);
+  get('funds').hidden = false;
+  await get('check').onclick();
+  assert.equal(activate('dragstart', 0), false);
+  assert.equal(get('open').href, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
 });
