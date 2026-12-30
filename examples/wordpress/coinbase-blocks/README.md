@@ -6,7 +6,9 @@ This independent Bitpont example targets the [CoderPress gateway 2.0.0](https://
 
 ## Install on staging
 
-1. Copy `bitpont-base-blocks.php` and `checkout.js` into `wp-content/plugins/bitpont-base-blocks/`. Keep the [kit license](../../../LICENSE) with your copy. Alternatively zip the directory and use Plugins → Add New Plugin → Upload Plugin.
+[Download the Checkout Blocks plugin ZIP](bitpont-base-blocks.zip?raw=1) · [Review the PHP](bitpont-base-blocks.php) · [Review the browser script](checkout.js)
+
+1. In WordPress, choose **Plugins → Add New Plugin → Upload Plugin**. Upload `bitpont-base-blocks.zip` intact. The ZIP contains one folder with the plugin, browser script and [license](../../../LICENSE). Use the plugin ZIP instead of GitHub’s repository download.
 2. Activate the plugin alongside WooCommerce and the gateway. Use a USD checkout page containing the Checkout Block. Exclude checkout from page caches and disable external link prefetching there.
 3. Confirm sandbox, classic checkout, endpoints, free carts, pending payment sessions and subscription or renewal carts show no links. Keep sandbox enabled for test payments. Never enable live payments solely to test this panel.
 4. On an already configured eligible checkout, inspect the panel without placing an order. Switch payment methods and change shipping. Help should disappear on another method, recalculation or payment processing. Confirm no request to Bitpont occurs before opening a link. Deactivate this plugin to remove it.
@@ -14,3 +16,17 @@ This independent Bitpont example targets the [CoderPress gateway 2.0.0](https://
 The page request checks the gateway, session and cart. The browser rechecks method availability, checkout state and USD totals through WooCommerce stores. The links are fixed public pages opened without a referrer. The plugin sends no order, amount, wallet or customer data to Bitpont. It never requests quotes, signs, confirms payment or modifies order status. A market page cannot guarantee liquidity, cost or timing.
 
 Run `node --test tests/woocommerce-blocks.test.mjs` from the kit root for offline selector and link checks. These fixtures do not place orders or establish compatibility with a particular store theme.
+
+## Check an upgrade or build from source
+
+Version 1.0.1 uses the first 12 hex digits of the SHA-256 digest of `checkout.js` as its WordPress script version. After an upgrade, verify the browser requests the new version. Clear any cache that ignores query parameters. If the file is absent, unreadable or empty, the plugin skips the panel.
+
+From a clean checkout of this repository, rebuild the ZIP and compare it with the download. The builder uses Python 3’s standard library and refuses to replace an existing file.
+
+```sh
+cd examples/wordpress/coinbase-blocks
+python3 package.py rebuilt.zip
+cmp rebuilt.zip bitpont-base-blocks.zip
+```
+
+The checkout tests also compare every file in the ZIP with its source and reject extra entries.
