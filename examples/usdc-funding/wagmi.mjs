@@ -2,7 +2,7 @@
 // the request. Never request accounts, change networks or start a payment here.
 import { getConnection, getPublicClient, watchConnection } from '@wagmi/core';
 import { erc20Abi } from 'viem';
-import { markets, parseFundingOrder, reviewX402 } from './funding.mjs';
+import { binancePeg, markets, parseFundingOrder, reviewX402 } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const maxBlockAgeMs = 30_000;
@@ -15,6 +15,7 @@ const positive = s => typeof s === 'string' && /^[1-9]\d{0,77}$/.test(s) && BigI
 export function wagmiX402Order(context, invoice) {
   const terms = parseFundingOrder(invoice, 'usdc');
   if (!terms || !terms.to.network.startsWith('eip155:') || invoice.expiresAt <= Date.now()) return;
+  if (invoice.decimals !== undefined && invoice.decimals !== 6) return;
   if (invoice.status !== undefined && invoice.status !== 'open') return;
   const { resourceUrl, recipient, amount, accountId, expiresAt } = invoice;
   if (typeof resourceUrl !== 'string' || resourceUrl !== context?.paymentRequired?.resource?.url ||
@@ -37,7 +38,8 @@ export function mountWagmiFunding(root, options) {
   const request = { ...order };
   const terms = parseFundingOrder(request, 'usdc');
   const { chainId, token, amount, gasReserve, expiresAt } = source ?? {};
-  const from = markets.find(m => m.network === 'eip155:' + chainId);
+  const pegged = chainId === 56;
+  const from = pegged ? binancePeg : markets.find(m => m.network === 'eip155:' + chainId);
   const wallet = getConnection(config);
   // The invoice selects the destination even when the wallet is on the source.
   const targetId = Number(terms?.to.network.split(':')[1]);
@@ -51,6 +53,10 @@ export function mountWagmiFunding(root, options) {
 
   // Check metadata even after the shopper switches back to the payment network.
   const { asset, decimals } = source;
+  // A pegged input needs explicit source metadata even when connected to Base.
+  // Never treat it as a payment asset or the BNB gas balance as a swap input.
+  if (pegged && (targetId !== 8453 || token !== 'USDC' || asset === undefined || decimals !== 18)) return;
+  if (order.decimals !== undefined && order.decimals !== 6) return;
   if (order.status !== undefined && order.status !== 'open') return;
   if (order.reviewId !== undefined && (typeof order.reviewId !== 'string' || !order.reviewId.trim())) return;
   if (source.reviewId !== undefined && source.reviewId !== order.reviewId) return;
@@ -61,7 +67,8 @@ export function mountWagmiFunding(root, options) {
   if (source.accountId !== undefined && source.accountId !== terms.accountId) return;
   const expected = token === 'USDC' ? from.asset : native;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
-  if (decimals !== undefined && decimals !== (token === 'USDC' ? 6 : 18)) return;
+  const inputDecimals = token === 'native' || pegged ? 18 : 6;
+  if (decimals !== undefined && decimals !== inputDecimals) return;
   if (connectedId !== targetId && (allowSourceChain !== true || connectedId !== chainId ||
       token !== 'USDC' || asset === undefined || decimals === undefined)) return;
 
@@ -84,7 +91,7 @@ export function mountWagmiFunding(root, options) {
     'config', 'payer', 'order', 'source', 'mobileWallet', 'allowSourceChain', 'isCurrent'
   ]);
   const shared = ['network', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'payer'];
-  const sameOrder = unchanged(order, [...shared, 'recipient', 'resourceUrl', 'status']);
+  const sameOrder = unchanged(order, [...shared, 'recipient', 'resourceUrl', 'status', 'decimals']);
   const sameSource = unchanged(source, [...shared, 'chainId', 'token', 'gasReserve', 'decimals']);
   let disposed = false;
   function isCurrent() {
@@ -127,6 +134,13 @@ export function mountWagmiFunding(root, options) {
       check();
       async function balance(asset) {
         check();
+        if (market === binancePeg && asset === market.asset) {
+          const precision = await client.readContract({
+            address: market.asset, abi: erc20Abi, functionName: 'decimals', blockNumber
+          });
+          check();
+          if (precision !== 18) throw new Error('Unexpected Binance-Peg USDC precision');
+        }
         const value = asset === native
           ? await client.getBalance({ address: payer, blockNumber })
           : await client.readContract({
@@ -152,7 +166,13 @@ export function mountWagmiFunding(root, options) {
       network: from.network, amount, asset: token === 'native' ? native : from.asset,
       gas: { ...gas, requiredUnits: gasReserve }
     };
-    if (token === 'USDC') input.usdc = await sourceBlock.balance(from.asset);
+    if (token === 'USDC') {
+      input.usdc = await sourceBlock.balance(from.asset);
+      if (pegged) {
+        input.decimals = decimals;
+        input.usdc.decimals = decimals;
+      }
+    }
     await sourceBlock.verifyChain();
     check();
     marketDeadline = validUntil;
@@ -161,15 +181,15 @@ export function mountWagmiFunding(root, options) {
 
   // The standalone panel predates isCurrent. Recheck both the direct and
   // wallet links even when background timers or connection events are late.
-  const actions = ['click', 'auxclick', 'contextmenu'];
+  const actions = ['click', 'auxclick', 'contextmenu', 'dragstart'];
   const capture = { capture: true };
   function guard(event) {
     const link = event.target.closest?.('a');
     if (!link || link.href === 'https://www.bitpont.com/fees/') return;
     if (isCurrent()) {
       // Both panel versions handle expiry on click and show a refresh prompt.
-      // Only the newer panel checks a context menu opened after the deadline.
-      if (event.type !== 'contextmenu' || Date.now() < marketDeadline) return;
+      // A context menu or a drag can expose a destination without a click.
+      if (event.type === 'click' || event.type === 'auxclick' || Date.now() < marketDeadline) return;
     }
     event.preventDefault();
     panel.destroy();
