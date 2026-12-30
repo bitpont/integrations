@@ -88,25 +88,35 @@ function gasAsset(market) {
   };
 }
 
+// A wallet may provide an EVM chain ID alongside the required network.
+// Check each read against its own market, including gas reserved on the source.
+function matchesNetworkAndDecimals(row, market, decimals) {
+  if (row?.network !== market.network) return false;
+  const { chainId, decimals: precision } = row;
+  return (precision === undefined || precision === decimals) &&
+    (chainId === undefined || (Number.isSafeInteger(chainId) && market.network === 'eip155:' + chainId));
+}
+
 // The host supplies an independent gas estimate and spendable native balance,
 // both bound to the same local account and expiring in Unix milliseconds.
 export function reviewGas(reserve, balance) {
   const now = Date.now();
   const fresh = value => Number.isSafeInteger(value) && value > now;
   const market = markets.find(m => m.network === reserve?.network);
+  const to = market && gasAsset(market);
   const needed = market && units(reserve.units, market);
   if (!needed || !fresh(reserve.expiresAt) || typeof reserve.accountId !== 'string' ||
-      !reserve.accountId.trim() || reserve.asset !== gasAsset(market).asset) {
+      !reserve.accountId.trim() || reserve.asset !== to.asset ||
+      !matchesNetworkAndDecimals(reserve, market, to.decimals)) {
     return {state: 'unsupported', options: []};
   }
-  const available = balance?.network === market.network && balance.asset === reserve.asset &&
+  const available = matchesNetworkAndDecimals(balance, market, to.decimals) && balance.asset === to.asset &&
     balance.accountId === reserve.accountId && fresh(balance.expiresAt)
     ? units(balance.units, market) : undefined;
   if (available === undefined) return {state: 'balance-unknown', options: []};
   if (available >= needed) return {state: 'covered', options: []};
 
   // A local swap could itself need the gas the payer is missing.
-  const to = gasAsset(market);
   const options = markets.filter(m => m !== market).map(m => {
     const from = gasAsset(m);
     const path = [from.name, from.symbol, to.name, to.symbol].join('/').toLowerCase();
@@ -126,7 +136,7 @@ export function parseFundingOrder(order, mode) {
   const to = identify(order);
   if (!to || (mode !== 'usdc' && mode !== 'gas')) return;
   // Both modes check a USDC payment. Gas is priced separately in native units.
-  if (order.decimals !== undefined && order.decimals !== 6) return;
+  if (!matchesNetworkAndDecimals(order, to, 6)) return;
   if (mode === 'gas' && to.native !== 'ETH') return;
   const amount = units(order.amount, to);
   const { accountId, expiresAt } = order;
@@ -151,7 +161,7 @@ export function reviewGasSource(order, snapshot) {
   if (expiresAt <= Date.now()) return { state: 'expired' };
 
   function usdc(row, market) {
-    if (row?.decimals !== undefined && row.decimals !== 6) return;
+    if (!matchesNetworkAndDecimals(row, market, 6)) return;
     if (identify(row) === market && row.accountId === accountId) return units(row.units, market);
   }
   const available = usdc(snapshot.usdc, to);
@@ -159,7 +169,7 @@ export function reviewGasSource(order, snapshot) {
   if (available < amount) return { state: 'payment-shortfall', validUntil: expiresAt };
 
   const gas = snapshot.gas;
-  if (gas?.decimals !== undefined && gas.decimals !== 18) return { state: 'unknown' };
+  if (!matchesNetworkAndDecimals(gas, to, 18)) return { state: 'unknown' };
   const reserve = { network: to.network, accountId, asset: gasAsset(to).asset, units: gas?.requiredWei, expiresAt };
   const result = reviewGas(reserve, { ...gas, expiresAt });
   if (result.state === 'covered') return { state: 'covered', validUntil: expiresAt };
@@ -193,17 +203,15 @@ function coversFundingInput(from, source, accountId, requiredGas) {
   const tokenDecimals = from === binancePeg ? 18 : 6;
   const inputDecimals = source.asset === native.asset ? native.decimals : tokenDecimals;
   if ((source.accountId !== undefined && source.accountId !== accountId) ||
-      (source.decimals !== undefined && source.decimals !== inputDecimals) ||
-      (gas?.decimals !== undefined && gas.decimals !== native.decimals)) return false;
-  if (!input || gas?.accountId !== accountId || gas.network !== from.network || gas.asset !== native.asset) {
-    return false;
-  }
+      !matchesNetworkAndDecimals(source, from, inputDecimals) ||
+      !matchesNetworkAndDecimals(gas, from, native.decimals)) return false;
+  if (!input || gas.accountId !== accountId || gas.asset !== native.asset) return false;
   const fee = units(requiredGas, from);
   const available = units(gas.units, from);
   if (!fee || available === undefined || available < fee) return false;
   if (source.asset === native.asset) return available >= input + fee;
   const balance = source.usdc;
-  if (balance?.decimals !== undefined && balance.decimals !== tokenDecimals) return false;
+  if (!matchesNetworkAndDecimals(balance, from, tokenDecimals)) return false;
   if (!matchesToken(source, from) || !matchesToken(balance, from) || balance.accountId !== accountId) return false;
   const tokens = units(balance.units, from);
   return tokens !== undefined && tokens >= input;
@@ -227,7 +235,7 @@ export function reviewUsdcSource(order, snapshot) {
   if (validUntil <= Date.now()) return { state: 'expired' };
 
   // Compare only like units, including when a balance appears to cover the order.
-  if (usdc?.decimals !== undefined && usdc.decimals !== 6) return { state: 'unknown' };
+  if (!matchesNetworkAndDecimals(usdc, to, 6)) return { state: 'unknown' };
   const available = identify(usdc) === to && usdc.accountId === accountId ? units(usdc.units, to) : undefined;
   if (available === undefined) return { state: 'unknown' };
   if (available >= amount) return { state: 'covered', validUntil };
