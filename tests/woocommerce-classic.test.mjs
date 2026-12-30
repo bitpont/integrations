@@ -169,9 +169,10 @@ test('only an explicit local source choice reveals the matching fixed market', (
   assert.equal(c.picker.id, undefined);
   assert.equal(c.picker.required, undefined);
   assert.equal(c.picker.options[0].value, '');
+  assert.equal(c.picker.options[0].text, 'Choose a source');
   assert.deepEqual(c.visible(), []);
   const sources = ['ETH on Base', 'USDC on Ethereum', 'USDC on Arbitrum One',
-    'USDC on OP Mainnet', 'USDC on Solana', 'Binance-Peg USDC on BNB'];
+    'USDC on OP Mainnet', 'USDC on Solana', 'BNB Binance-Peg USDC'];
   assert.deepEqual(c.picker.options.slice(1).map(o => o.text), sources);
   for (const [i, chain] of ['base', 'ethereum', 'arbitrum', 'optimism', 'solana', 'evm-56'].entries()) {
     c.choose(i + 1);
