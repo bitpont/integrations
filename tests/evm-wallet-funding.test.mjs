@@ -413,3 +413,153 @@ test('recheck direct and app links with the original checkout before navigation'
     }
   }
 });
+
+const peg = '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d';
+const bnbMarket = 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken';
+
+function bnbCheckout(t) {
+  const checkout = sourceCheckout(t);
+  const { state, options } = checkout;
+  state.chainId = 56;
+  state.gas = 2000000000000000n;
+  state.tokens = 8000000000000000001n;
+  Object.assign(options.source, {
+    chain: { id: 56 }, network: 'eip155:56', asset: peg, decimals: 18,
+    amount: String(state.tokens), gasReserve: String(state.gas)
+  });
+  const read = options.getWalletBalance;
+  options.getWalletBalance = async request => {
+    const row = await read(request);
+    if (request.chain.id !== 56) return row;
+    return { ...row, decimals: 18, symbol: request.tokenAddress ? 'USDC' : 'BNB' };
+  };
+  return checkout;
+}
+
+test('a payer on BNB Smart Chain can check Base USDC without switching or revealing the order', async t => {
+  const { state, calls, root, check, mount } = bnbCheckout(t);
+  assert.ok(mount());
+  assert.deepEqual(calls, []);
+  state.balance = 25000000n;
+  assert.equal(await check(), undefined);
+  assert.deepEqual(calls.map(r => [r.chain.id, r.tokenAddress]), [[8453, base.asset]]);
+  state.balance -= 1n;
+  const link = await check();
+  assert.equal(link.href, bnbMarket);
+  assert.equal(link.textContent, 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on Base');
+  assert.match(root.children[0].textContent, /0\.000001 USDC/);
+  assert.equal(root.children[2].children.length, 2);
+  assert.deepEqual(calls.slice(1).map(r => [r.chain.id, r.tokenAddress]),
+    [[8453, base.asset], [56, undefined], [56, peg]]);
+  for (const request of calls) {
+    assert.equal(request.address, payer);
+    assert.deepEqual(Object.keys(request).sort(), request.tokenAddress
+      ? ['address', 'chain', 'client', 'tokenAddress'] : ['address', 'chain', 'client']);
+  }
+  assert.equal(state.chainId, 56);
+});
+
+test('one unit short on either BNB balance withholds the link until the next successful check', async t => {
+  const { mount, state, check } = bnbCheckout(t);
+  assert.ok(mount());
+  for (const key of ['tokens', 'gas']) {
+    state[key]--;
+    assert.equal(await check(), undefined);
+    state[key]++;
+    assert.equal((await check()).href, bnbMarket);
+  }
+});
+
+test('require the pegged input and Base payment identities on both connected networks', t => {
+  for (const connected of [8453, 56]) for (const patch of [
+    { token: 'native' }, { asset: undefined }, { asset: arb.asset }, { asset: base.asset },
+    { decimals: undefined }, { decimals: '18' }, { decimals: 6 }, { network: arb.network },
+    { accountId: 'earlier' }, { payer: recipient }
+  ]) {
+    const { state, options, calls, listeners, mount } = bnbCheckout(t);
+    state.chainId = connected;
+    Object.assign(options.source, patch);
+    assert.equal(mount(), undefined);
+    assert.deepEqual(calls, []);
+    assert.equal(listeners.size, 0);
+  }
+  for (const change of [
+    o => { o.allowSourceChain = false; }, o => { o.allowSourceChain = 'true'; },
+    o => { o.order.decimals = 18; }, o => { o.order.asset = peg; },
+    o => { o.destination = { id: 42161 }; Object.assign(o.order, arb); },
+    o => { o.destination = { id: 56 }; Object.assign(o.order, { network: 'eip155:56', asset: peg }); }
+  ]) {
+    const { options, mount, calls } = bnbCheckout(t);
+    change(options);
+    assert.equal(mount(), undefined);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('check returned BNB and Binance-Peg token metadata independently of the selected source', async t => {
+  for (const token of [true, false]) for (const patch of [
+    { chainId: 8453 }, { tokenAddress: token ? native : peg }, { decimals: 6 }, { decimals: undefined },
+    { symbol: token ? 'USDT' : 'ETH' }, { value: '8000000000000000001' }
+  ]) {
+    const { options, calls } = bnbCheckout(t);
+    const get = options.getWalletBalance;
+    options.getWalletBalance = async request => {
+      const row = await get(request);
+      return request.chain.id === 56 && !!request.tokenAddress === token ? { ...row, ...patch } : row;
+    };
+    const read = thirdwebFundingReader(options);
+    assert.ok(read);
+    await assert.rejects(read());
+    assert.equal(calls.length, token ? 3 : 2);
+  }
+});
+
+test('drop BNB checks if the order changes during the gas read or a wallet disconnects', async t => {
+  for (const change of ['disconnect', 'covered', 'expired', 'account', 'asset']) {
+    const { state, options, calls, mount, check, listeners, root } = bnbCheckout(t);
+    const get = options.getWalletBalance;
+    options.getWalletBalance = async request => {
+      const row = await get(request);
+      if (request.chain.id === 56 && !request.tokenAddress) {
+        if (change === 'disconnect') listeners.get('disconnect')();
+        if (change === 'covered') options.order.amount = '18000000';
+        if (change === 'expired') options.source.expiresAt = Date.now();
+        if (change === 'account') state.address = recipient;
+        if (change === 'asset') options.source.asset = arb.asset;
+      }
+      return row;
+    };
+    assert.ok(mount());
+    assert.equal(await check(), undefined);
+    assert.equal(calls.length, 2);
+    assert.equal(root.children[2]?.children.length ?? 0, 0);
+  }
+});
+
+test('direct and optional BNB wallet links expire on changed terms, including a drag', async t => {
+  for (const [wallet, url] of [
+    [undefined, bnbMarket],
+    ['trust', 'https://link.trustwallet.com/open_url?coin_id=20000714&url=' + encodeURIComponent(bnbMarket)],
+    ['metamask', 'https://link.metamask.io/dapp/' + bnbMarket.slice(8)]
+  ]) {
+    for (const type of ['click', 'auxclick', 'dragstart', 'contextmenu']) {
+      const { options, state, mount, check, root, calls, listeners } = bnbCheckout(t);
+      state.chainId = 8453;
+      options.mobileWallet = wallet;
+      assert.ok(mount());
+      const direct = await check();
+      assert.equal(direct.href, bnbMarket);
+      const link = wallet ? root.children[2].children[3] : direct;
+      assert.equal(link.href, url);
+      const count = calls.length;
+      if (wallet) options.order.decimals = 18;
+      else options.source.decimals = 6;
+      const event = new Event(type, { cancelable: true });
+      Object.defineProperty(event, 'target', { value: { closest: () => link } });
+      assert.equal(root.dispatchEvent(event), false);
+      assert.equal(calls.length, count);
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(root.children, []);
+    }
+  }
+});
