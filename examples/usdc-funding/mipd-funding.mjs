@@ -201,7 +201,7 @@ export function mountMipdReview(root, options, mountReview, connection = options
       const balance = quantity(await rpc(wallet, 'eth_getBalance', [owner, tag]));
       snapshot.source = {
         network: from.network, asset: expectedAsset, amount,
-        focusSourceToken: from.native !== 'ETH',
+        focusSourceToken: bridge,
         gas: { accountId, network: from.network, asset: native, units: String(balance), requiredUnits }
       };
       if (bridge) snapshot.source.usdc = await usdc(wallet, from, tag);
