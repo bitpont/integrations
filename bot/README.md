@@ -32,7 +32,7 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | `/bitpont bridge-base-usdc-ethereum-usdc 100` | Estimate for 100 USDC on Base to USDC on Ethereum |
 | `/bitpont swap-sol-usdc 0.1 25` | SOL to USDC at 25 basis points of requested slippage |
 
-**Getting USDC on Base.** In a private chat, type `/bitpont usdc base` to see the available sources. Append the asset or network you have to see just one market. The reply identifies native USDC on Base and the exact source token. The button goes to the amount form. Opening the menu requests no quote or wallet address.
+**Getting USDC on Base.** In a private chat, type `/bitpont usdc base` to see the available sources. Append the asset or network you have to see just one market. The reply identifies native USDC on Base and the exact source token. Swap buttons open the swap form. Bridge buttons open at the source token so the sending network, amount, receiving address and route comparison are visible together on mobile. Opening the menu requests no quote or wallet address.
 
 | What you have | Private command |
 | --- | --- |
@@ -42,7 +42,7 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | Native USDC on Ethereum, Solana, Arbitrum One, Avalanche C-Chain or OP Mainnet | Replace `polygon` with `ethereum`, `solana`, `arbitrum`, `avalanche` or `optimism` |
 | [WBNB on BNB Smart Chain](https://bscscan.com/token/0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c) | `/bitpont usdc base wbnb` |
 
-For example, someone holding native USDC on Polygon can [review a bridge to Base](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#bridgeTicket). Compare both token IDs with [Circle's native USDC list](https://developers.circle.com/stablecoins/usdc-contract-addresses). USDC.e is unsupported. Check POL for gas and any separate POL charge. A user holding native ETH on Base can [swap on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) instead.
+For example, someone holding native USDC on Polygon can [review a bridge to Base](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken). Compare both token IDs with [Circle's native USDC list](https://developers.circle.com/stablecoins/usdc-contract-addresses). USDC.e is unsupported. Check POL for gas and any separate POL charge. A user holding native ETH on Base can [swap on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) instead.
 
 These buttons carry only the market and form fragment. Enter the amount on Bitpont. Verify the destination network, recipient, current minimum received, approvals, gas and provider costs. Bitpont can earn a [fee](https://www.bitpont.com/fees/). Confirm the receiving account was credited on Base before making a separate payment.
 
