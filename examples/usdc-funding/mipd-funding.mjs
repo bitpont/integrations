@@ -125,11 +125,12 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     return { ...snapshot, validUntil };
   }
 
-  let unsubscribe;
+  let unsubscribe, disposed = false;
   const attached = [];
   const panel = mountReview(root, request, read, {
     onDestroy() {
-      unsubscribe?.();
+      disposed = true;
+      try { unsubscribe?.(); } catch { /* Continue removing provider listeners. */ }
       for (const [provider, event] of attached) {
         try { provider.removeListener(event, panel.destroy); } catch { /* Continue cleanup. */ }
       }
@@ -140,9 +141,21 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     unsubscribe = store.subscribe(entries => {
       if (!entries.includes(selected) || selected.provider !== wallet) panel.destroy();
     });
+    // A wallet or picker can invalidate the selection during registration.
+    // Wait for on() to finish before removing the listener it may just have added.
+    if (disposed) {
+      unsubscribe();
+      return;
+    }
+    if (typeof unsubscribe !== 'function') return panel.destroy();
     function watch(provider, event) {
-      attached.push([provider, event]);
-      provider.on(event, panel.destroy);
+      if (disposed) return;
+      try {
+        provider.on(event, panel.destroy);
+      } finally {
+        if (disposed) provider.removeListener(event, panel.destroy);
+        else attached.push([provider, event]);
+      }
     }
     for (const event of events) watch(wallet, event);
     if (bridge && typeof destination.on === 'function' && typeof destination.removeListener === 'function') {
@@ -153,5 +166,5 @@ export function mountMipdReview(root, { store, selected, payer, order, source, b
     panel.destroy();
     return;
   }
-  return panel;
+  if (!disposed) return panel;
 }
