@@ -20,7 +20,10 @@ function prepare({ wallet, client, getWalletBalance, payer, order, destination, 
       !(token === 'native' || (token === 'USDC' && from !== terms.to))) return;
 
   // The invoice selects the payment network even when the wallet is on the source.
-  const { asset, decimals, network } = source;
+  const { asset, decimals, network, accountId: sourceAccount, payer: sourcePayer } = source;
+  if (sourceAccount !== undefined && sourceAccount !== terms.accountId) return;
+  if (sourcePayer !== undefined && (typeof sourcePayer !== 'string' ||
+      sourcePayer.toLowerCase() !== payer.toLowerCase())) return;
   const expected = token === 'USDC' ? from.asset : native;
   if (network !== undefined && network !== from.network) return;
   if (asset !== undefined && (typeof asset !== 'string' || asset.toLowerCase() !== expected)) return;
@@ -30,12 +33,13 @@ function prepare({ wallet, client, getWalletBalance, payer, order, destination, 
       token !== 'USDC' || asset === undefined || decimals === undefined)) return;
 
   const deadline = Math.min(order.expiresAt, expiresAt);
+  const { accountId, to } = terms;
   function current() {
-    return destination.id === targetId && chain.id === sourceId &&
+    return order.accountId === accountId && source.accountId === sourceAccount && source.payer === sourcePayer &&
+      destination.id === targetId && chain.id === sourceId &&
       wallet.getChain()?.id === connectedId &&
       wallet.getAccount()?.address?.toLowerCase() === payer.toLowerCase();
   }
-  const { accountId, to } = terms;
   async function read(signal) {
     const validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
@@ -79,7 +83,7 @@ export function thirdwebFundingReader(options) {
 
 // Use a dedicated slot. The host destroys it before replacing the order or wallet.
 export function mountThirdwebFunding(root, options) {
-  const { wallet } = options;
+  const { wallet, mobileWallet } = options;
   const session = prepare(options);
   if (!session || session.deadline <= Date.now() || !session.current() ||
       typeof wallet.subscribe !== 'function') return;
@@ -93,7 +97,10 @@ export function mountThirdwebFunding(root, options) {
     }
   }
   const order = { ...options.order, expiresAt: session.deadline };
-  const panel = mountUsdcReview(root, order, session.read, { onDestroy });
+  const panel = mountUsdcReview(root, order, session.read, {
+    mobileWallet: mobileWallet === 'metamask' || mobileWallet === 'trust' ? mobileWallet : undefined,
+    onDestroy
+  });
   try {
     for (const event of ['accountChanged', 'accountsChanged', 'chainChanged', 'disconnect']) {
       const stop = wallet.subscribe(event, panel.destroy);
