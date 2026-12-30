@@ -334,13 +334,23 @@ const panel = mountUsdcReview(container, order, async () => ({
 }));
 ```
 
-This example shows a 5 USDC shortfall and a Base ETH swap link. The user enters an amount and reviews minimum output, source gas and fees on Bitpont. The source check cannot predict how much USDC will arrive or whether the route is available. If the selected input is USDC, supply its balance as `source.usdc`. For native balances, use the zero address on EVM and `11111111111111111111111111111111` on Solana. Use decimal strings in atomic units. `source.gas.requiredUnits` is the gas budget in wei or lamports, including applicable approvals and network data fees.
+This example shows a 5 USDC shortfall and a checked input of 0.003 ETH on Base. The amount stays in the checkout. The market may open with a different preset. Before requesting a quote, check the network and tokens, replace any preset with the amount you intended to review, then compare the minimum output, gas and fees. If the input changes, check the new balance and gas budget again. The source check cannot predict how much USDC will arrive or whether the route is available. If the selected input is USDC, supply its balance as `source.usdc`. For native balances, use the zero address on EVM and `11111111111111111111111111111111` on Solana. Use decimal strings in atomic units. `source.gas.requiredUnits` is the gas budget in wei or lamports, including applicable approvals and network data fees.
 
 On each manual check, verify the host account and selected network before and after the reads. Bind the results to the same local account ID. Pass the earliest read deadline as `validUntil`, and pass individual deadlines as `expiresAt` where available. For [React or Next.js](REACT.md) and [Vue 3](VUE.md), use the matching client component. For a manual mount in a React effect, return `panel.destroy` for cleanup. Destroy and remount on account, network or payment-request changes. Call `panel.invalidate()` when the selected funding source changes. The host can use the callback’s abort signal to discard superseded reads.
 
+Both panels also accept an optional synchronous `isCurrent` callback in the fourth argument. Return `true` only if the checkout, source and payer still match the original selection. The panel checks before and after the balance read and when a direct or wallet link is activated. A thrown error or any other return value stops the review. Keep the existing event listeners and unmount cleanup. This local check does not query the merchant or guarantee settlement.
+
+Both USDC and gas panels track elapsed time from mount as well as the clock deadlines. For example, a source gas estimate valid for five seconds limits the bridge to five seconds even if the order lasts a minute. A delayed browser timer cannot extend that review. The same check applies to direct links and mobile wallet links. If a read expires, check again with fresh balances and estimates. If the order expires, mount a new panel only after refreshing the order.
+
+Use a dedicated container for each review. Keep the checked input, shortfall, market label, wallet disclosure and fee link together. A theme that copies the panel or hides these details can make a link misleading. If a responsive layout needs a second panel, mount it separately and supply its own current checkout state. Destroy the old instance before removing its container.
+
+When the host supplies a source picker or payment method, have `isCurrent` compare the original selection with the visible, enabled controls on every call. A browser can restore a different network without firing a change event. Stop the review if a control is hidden, replaced or no longer shows the checked option.
+
+Before opening a direct or wallet link, the panel checks the displayed details, destination and new-tab settings. The same checks run on a middle click, context menu or drag. Inspecting a current link leaves it available. If the panel reports changed details, restore the original controls and run the balance check again. A link already copied outside the page cannot be recalled. Always check the recipient, network, gas, fees and minimum received on a fresh quote.
+
 The panel clears the offer after opening a market or losing focus. On return, a manual check uses current balances. A covered balance only removes the funding offer. The checkout needs a fresh payment request and separate wallet approval.
 
-Run `node --test tests/usdc-source.test.mjs` for the balances and route checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
+Run `node --test tests/usdc-source.test.mjs tests/source-panel-expiry.test.mjs` for balances, routes and expiry checks. Run `python3 tests/gas_source_browser.py --usdc` with Playwright and Chromium for the offline UI checks.
 
 ## When the user returns
 
