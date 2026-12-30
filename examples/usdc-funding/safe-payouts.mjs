@@ -167,13 +167,23 @@ export function mountSafePayoutReview(root, sdk) {
   const doc = root.ownerDocument;
   const lifetime = new AbortController();
   const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  // Some themes copy the whole review into a second mobile summary.
+  // Track only this mount's links, including copies outside the original root.
+  const tree = root.getRootNode?.();
+  const scope = tree?.host ? tree : doc;
+  const marker = 'data-bitpont-safe-review';
+  const id = Math.random().toString(36).slice(2);
+  const selector = 'a[' + marker + '="' + id + '"]';
   let active, timer, currentLink;
 
   function invalidate() {
     if (lifetime.signal.aborted) return;
     clearTimeout(timer);
-    currentLink = undefined;
     root.replaceChildren();
+    if (currentLink) {
+      for (const copy of scope.querySelectorAll?.(selector) ?? []) copy.removeAttribute('href');
+      currentLink = undefined;
+    }
     active?.abort();
     active = undefined;
   }
@@ -252,6 +262,7 @@ export function mountSafePayoutReview(root, sdk) {
         setTimeout(() => { if (!event.defaultPrevented && controller === active) invalidate(); }, 0);
       }
     }
+    link.setAttribute?.(marker, id);
     currentLink = link;
     for (const type of activations) link.addEventListener(type, guard);
     root.append(note, link);
@@ -265,7 +276,15 @@ export function mountSafePayoutReview(root, sdk) {
       invalidate();
     }
   }
+  function rejectSummaryCopy(event) {
+    const copy = event.target.closest?.(selector);
+    if (copy && copy !== currentLink) {
+      event.preventDefault();
+      copy.removeAttribute('href');
+    }
+  }
   const events = { signal: lifetime.signal };
+  for (const type of activations) scope.addEventListener(type, rejectSummaryCopy, { ...events, capture: true });
   for (const type of activations) root.addEventListener(type, rejectReplacement, { ...events, capture: true });
   doc.addEventListener('visibilitychange', invalidate, events);
   doc.addEventListener('freeze', invalidate, events);
