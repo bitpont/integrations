@@ -11,9 +11,9 @@ const bridge='bridge-base-usdc-ethereum-usdc',sol='swap-sol-usdc',evm='swap-base
 const reply=data=>async()=>({ok:true,json:async()=>({data})});
 
 test('one distinct Bitpont pair URL per direction, no trackers or wallet information',()=>{
-  assert.equal(routes.filter(r=>r.kind==='swap').length,10);
-  assert.equal(routes.filter(r=>r.kind==='bridge').length,8);
-  assert.equal(new Set(routes.map(r=>r.url)).size,18);
+  assert.equal(routes.filter(r=>r.kind==='swap').length,14);
+  assert.equal(routes.filter(r=>r.kind==='bridge').length,11);
+  assert.equal(new Set(routes.map(r=>r.url)).size,25);
   for(const r of routes){
     const u=new URL(r.url);
     assert.equal(u.origin,'https://www.bitpont.com');
@@ -51,6 +51,20 @@ test('pending, below minimum, malformed, ambiguous or unknown credits never sugg
   for(const v of [{...x,receipt:null},{...x,decimals:18},{...x,chainId:9,receiptChainId:9},
       {...x,minimum:'7'}, {...x,token:demoWallet},null,{}]) assert.deepEqual(nextMarkets(check(v)),[]);
   x.receipt.logs.length=0;assert.deepEqual(nextMarkets(check(x)),[]);
+});
+test('BNB stablecoins and Solana USDT keep their own units and chain',()=>{
+  const q=makeQuote('bridge-evm-56-usdt-arbitrum-usdc','500.000000000000000001',50);
+  assert.deepEqual(q.body,{
+    sourceChain:'evm:56',from:'0x55d398326f99059ff775485246999027b3197955',
+    destinationChain:'evm:42161',to:'0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+    amount:'500000000000000000001',slippageBps:50
+  });
+  assert.equal(makeQuote('swap-usdt-sol','0.000001',50).body.amount,'1');
+  assert.throws(()=>makeQuote('swap-usdt-sol','0.0000001',50));
+  const context={chainId:56,receiptChainId:56,token:q.body.from,decimals:18};
+  assert.deepEqual(nextMarkets({state:'observed',context}).map(r=>r.id),
+    ['swap-bnb-usdt-wbnb','bridge-evm-56-usdt-solana-usdc','bridge-evm-56-usdt-arbitrum-usdc']);
+  assert.deepEqual(nextMarkets({state:'observed',context:{...context,decimals:6}}),[]);
 });
 test('base units retain precision and cannot silently round to zero',()=>{
   assert.equal(makeQuote(bridge,'0.000001',1).body.amount,'1');

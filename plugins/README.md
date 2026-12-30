@@ -16,9 +16,11 @@ If a workflow calls the six tools below by name, keep its [local configuration](
 
 These six tools work over local MCP stdio and as direct function calls in Node.js. The market catalogue and review links are available offline. Only `bitpont_quote` contacts Bitpont. It sends a POST with the market, amount, slippage and any authorized public address. Keep approvals enabled for each request. Clients restricted to read-only tools can use `bitpont_review` to open the market manually. The plugin cannot connect to a wallet, sign, submit, or confirm a trade.
 
+For example, to receive USDC on Solana, filter the local shortcuts with `bitpont_markets` using `{"kind":"bridge","fromNetwork":"bnb","fromToken":"any","toNetwork":"solana","toToken":"USDC"}`. Review the returned market with `bitpont_review`. [USDC from BNB Smart Chain](https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/) and [USDT from BNB Smart Chain](https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/) use different source contracts. Both use 18 input decimals and a six-decimal destination mint. The shortcut filter uses `bnb`. Full bridge catalogue IDs use `evm-56`.
+
 | Tool | Inputs | Result |
 | --- | --- | --- |
-| `bitpont_markets` | `kind`, `fromNetwork`, `fromToken`, `toNetwork`, `toToken` | Original shortcut IDs and directions. Use `any` for each open filter. |
+| `bitpont_markets` | `kind`, `fromNetwork`, `fromToken`, `toNetwork`, `toToken` | Shortcut IDs and directions. Use `any` for each open filter. |
 | `bitpont_networks` | `kind` as `swap` or `bridge` | Network slugs, chain IDs and token counts for one product. |
 | `bitpont_tokens` | `kind`, `network`, `query`, `offset`, `limit` | A page of matching token identifiers, display symbols and decimals. Start at offset 0 with limit 1–30. Follow `nextOffset` until null. |
 | `bitpont_pair` | `kind`, `fromNetwork`, `fromAssetId`, `toNetwork`, `toAssetId` | A validated market ID and official URL for the direction selected. |
