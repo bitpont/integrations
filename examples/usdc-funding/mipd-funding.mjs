@@ -1,6 +1,6 @@
 // Use the exact entry chosen in an existing mipd wallet picker. Never inspect
 // window.ethereum, select by a wallet's self-reported name, or request access.
-import { markets, parseFundingOrder } from './funding.mjs';
+import { markets, parseFundingOrder, reviewUsdcSource } from './funding.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 const base = markets.find(m => m.network === 'eip155:8453');
@@ -20,8 +20,57 @@ function quantity(value) {
   return BigInt(value);
 }
 
+const common = ['network', 'amount', 'asset', 'accountId', 'reviewId', 'payer', 'expiresAt'];
+const orderFields = [...common, 'recipient', 'checkoutId', 'status'];
+function unchanged(record, fields) {
+  const values = fields.map(key => record[key]);
+  return () => fields.every((key, index) => record[key] === values[index]);
+}
+
+// Shared by the selected wallet and the standalone Coinbase checkout.
+// The host can replace an invoice without changing the connected wallet.
+export function mountCurrentReview(root, initial, read, options = {}) {
+  if (initial.status !== undefined && initial.status !== 'open') return;
+  const sameOrder = unchanged(initial, orderFields);
+  const current = options.isCurrent;
+  function isCurrent() {
+    try {
+      return options.isCurrent === current && (current === undefined || current() === true) && sameOrder();
+    } catch { return false; }
+  }
+  if (!isCurrent()) return;
+
+  // Older panels ignore isCurrent. Guard the link in the capture phase.
+  const actions = ['click', 'auxclick', 'contextmenu'];
+  let validUntil = 0;
+  function guard(event) {
+    const link = event.target.closest?.('a');
+    if (!link || link.href === 'https://www.bitpont.com/fees/') return;
+    if (Date.now() < validUntil && isCurrent()) return;
+    event.preventDefault();
+    panel.destroy();
+  }
+  const panel = mountUsdcReview(root, initial, async signal => {
+    if (!isCurrent()) return;
+    const result = await read(signal, isCurrent);
+    if (signal.aborted || !isCurrent()) return;
+    // Use the panel's own deadline, including individual balance and gas rows.
+    // A superseded or aborted request must never extend an existing offer.
+    validUntil = reviewUsdcSource(initial, result).validUntil ?? 0;
+    return result;
+  }, {
+    ...options, isCurrent,
+    onDestroy() {
+      for (const action of actions) root.removeEventListener(action, guard, { capture: true });
+      options.onDestroy?.();
+    }
+  });
+  for (const action of actions) root.addEventListener(action, guard, { capture: true });
+  return panel;
+}
+
 export function mountMipdFunding(root, options) {
-  return mountMipdReview(root, options, mountUsdcReview);
+  return mountMipdReview(root, options, mountCurrentReview);
 }
 
 // Use a separate export so an older adapter cannot silently ignore a
@@ -53,7 +102,7 @@ export function mountMipdReview(root, options, mountReview, connection = options
   }
   const wallet = selected?.provider;
   const destination = bridge ? baseRpc : wallet;
-  if (terms?.to !== base ||
+  if (terms?.to !== base || (request.status !== undefined && request.status !== 'open') ||
       typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer) || payer === native ||
       !positive(amount) || !Number.isSafeInteger(expiresAt) ||
       typeof store?.getProviders !== 'function' || typeof store.subscribe !== 'function' ||
@@ -62,7 +111,9 @@ export function mountMipdReview(root, options, mountReview, connection = options
       typeof destination?.request !== 'function' || (bridge && destination === wallet)) return;
 
   const owner = payer.toLowerCase();
-  if (source.payer !== undefined && (typeof source.payer !== 'string' || source.payer.toLowerCase() !== owner)) return;
+  for (const record of [order, source]) {
+    if (record.payer !== undefined && (typeof record.payer !== 'string' || record.payer.toLowerCase() !== owner)) return;
+  }
   let deadline = Math.min(request.expiresAt, expiresAt);
   let requiredUnits = reserveWei;
   if (from.native === 'ETH') {
@@ -82,22 +133,26 @@ export function mountMipdReview(root, options, mountReview, connection = options
   const { accountId } = terms;
 
   // A checkout may be replaced while a merchant or provider read is pending.
-  const identities = [order, source, gas].filter(Boolean).map(record => {
-    const { accountId, reviewId, payer } = record;
-    return () => record.accountId === accountId && record.reviewId === reviewId && record.payer === payer;
-  });
+  const sameOrder = unchanged(order, orderFields);
+  const sameSource = unchanged(source, [...common, 'kind', 'decimals', 'reserveWei', 'gas']);
+  const sameGas = gas && unchanged(gas, [...common, 'symbol', 'units']);
+  const current = connection.isCurrent;
+  // Coinbase may pass a separate, authoritative projection instead of wallet.order.
+  const usesInitial = connection.order === order;
   function isCurrent() {
-    return options.order === order && connection.selected === selected && connection.store === store &&
+    return connection.isCurrent === current && (current === undefined || current() === true) &&
+      options.order === order && (!usesInitial || connection.order === order) &&
+      connection.selected === selected && connection.store === store &&
+      selected.provider === wallet && store.getProviders().includes(selected) &&
       (!bridge || connection.baseRpc === baseRpc) &&
       connection.accountId === connectedId && connection.payer === payer &&
-      connection.source === source && source.gas === gas && identities.every(matches => matches());
+      connection.source === source && sameOrder() && sameSource() && (!sameGas || sameGas());
   }
 
   async function read(signal) {
     let validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
-      if (signal.aborted || Date.now() >= validUntil || !isCurrent() || !store.getProviders().includes(selected) ||
-          selected.provider !== wallet) throw new Error('Refresh the wallet selection');
+      if (signal.aborted || Date.now() >= validUntil || !isCurrent()) throw new Error('Refresh the wallet selection');
     }
     async function rpc(provider, method, params = []) {
       check();
