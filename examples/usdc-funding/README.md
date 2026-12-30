@@ -20,7 +20,7 @@ For a balance-aware interface on seven mainnets, use the [funding panel](#add-th
 
 Using Wagmi Core and viem? [Check the connected payer and selected source at a fixed block per network](WAGMI.md).
 
-For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or a native USDC bridge from Ethereum, Arbitrum One or OP Mainnet.
+For a browser with multiple extensions, [check the wallet chosen in a mipd picker](MIPD.md) before offering a Base ETH swap or a native USDC bridge from Ethereum, Arbitrum One, OP Mainnet, Avalanche C-Chain or Polygon PoS. For the last two, [check the payer's AVAX or POL reserve](MIPD.md#avalanche-c-chain-and-polygon-pos).
 
 For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts.
 
