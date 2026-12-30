@@ -61,6 +61,8 @@
             <option value="open">Open order</option>
             <option value="delayed">Slow funding check</option>
             <option value="offline">Funding check unavailable</option>
+            <option value="closing">Cancel during check</option>
+            <option value="canceled">Order canceled</option>
             <option value="paid">Order already paid</option>
           </select>
         </label>
@@ -87,11 +89,11 @@
       on(name, listener) { if (name === 'change') change = listener; },
       off(name, listener) { if (name === 'change' && change === listener) change = undefined; }
     };
-    async function readWindow() {
+    async function readWindow(signal) {
       if (state.value === 'offline') throw new Error('Simulated outage');
       // Simulate a merchant response that can arrive even after the caller cancels.
-      const delayed = state.value === 'delayed';
-      const invoice = { revision: 'sample', intentId: 'pi_example', status: delayed ? 'open' : state.value,
+      const delayed = state.value === 'delayed', closing = state.value === 'closing';
+      const invoice = { revision: 'sample', intentId: 'pi_example', status: delayed || closing ? 'open' : state.value,
         currency: 'usd', amountCents: 1599, expiresAt: Date.now() + 12000 };
       const mock = { paymentIntents: { retrieve: async () => ({
         object: 'payment_intent', id: invoice.intentId, currency: 'usd', amount: 1599,
@@ -101,6 +103,12 @@
       }) } };
       const snapshot = await stripeFundingWindow(mock, () => invoice);
       if (delayed) await new Promise(resolve => setTimeout(resolve, 4000));
+      // A cancellation can reach the host before an earlier response arrives.
+      if (closing && !signal.aborted && state.value === 'closing') {
+        state.value = 'canceled';
+        submit.disabled = true;
+        status.textContent = 'This order was canceled during the check. No payment sent.';
+      }
       return snapshot;
     }
 
@@ -142,10 +150,13 @@
     function render() {
       dispose?.();
       route.textContent = noRoute;
-      submit.disabled = state.value === 'paid';
-      status.textContent = submit.disabled ? 'This sample order is already paid.' : 'No payment submitted.';
+      const stage = state.value;
+      submit.disabled = stage === 'paid' || stage === 'canceled';
+      status.textContent = stage === 'paid' ? 'This sample order is already paid.' :
+        stage === 'canceled' ? 'This sample order was canceled.' : 'No payment submitted.';
       if (submit.disabled) return;
-      dispose = mountStripeFunding(funding, element, 'sample', readWindow);
+      dispose = mountStripeFunding(funding, element, 'sample', readWindow,
+        () => method.value === 'crypto' && state.value === stage && !submit.disabled);
       change({ elementType: 'payment', value: { type: method.value }, complete: true, collapsed: false });
     }
     method.addEventListener('change', render);
