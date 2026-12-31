@@ -205,17 +205,23 @@ A customer owes 25 USDC and has 18 USDC on Solana. If they choose SOL as the sou
 Use [solana-pay.mjs](solana-pay.mjs) **before payment**, after your wallet has validated a [Solana Pay transfer request](https://solana.com/developers/docs/tools/solana-pay/quickstart/transfer-requests) and confirmed the merchant. Supply the original URI and independent checkout terms from your app. Never derive the trusted terms from the QR code. This example supports mainnet USDC transfers only. It cannot authenticate a merchant or process transaction request URLs.
 
 ```js
-import { solanaPayOrder } from './solana-pay.mjs';
+import { solanaPayReview } from './solana-pay.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 export function offerFunding(root, previousPanel, verifiedUri, checkout, readSnapshot) {
   previousPanel?.destroy();
-  const order = solanaPayOrder(verifiedUri, checkout);
-  if (order) return mountUsdcReview(root, order, readSnapshot);
+  const review = solanaPayReview(verifiedUri, checkout);
+  if (!review) return;
+  const { order, isCurrent } = review;
+  return mountUsdcReview(root, order, readSnapshot, { isCurrent });
 }
 ```
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+Use the original invoice throughout the review. When supplied, `status` must be `'open'`, `pending` must be `false` and `decimals` must be `6`. Omit the EVM `chainId` field. Verify that payment is still due independently of the QR code. Refresh the invoice outside the callback. Destroy the panel before replacing the record or starting payment.
+
+The local `isCurrent` check compares the invoice and its ordered references before and after the balance read and when a link is used. It also checks expiry and any scalar `id`, `revision` and `reviewId`. Start a fresh review after a failed check. The older `solanaPayOrder` returns only a snapshot for immediate use.
 
 If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
 
