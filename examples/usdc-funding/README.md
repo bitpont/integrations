@@ -61,6 +61,45 @@ For a treasury preparing vendor payments, compare a proposed [Safe Transaction B
 
 Use [safe-payouts.mjs](safe-payouts.mjs) beside [funding.mjs](funding.mjs). In an existing Safe App with a trusted parent, pass its [Safe Apps SDK](https://github.com/safe-global/safe-apps-sdk) instance. Restrict allowed domains to the exact trusted origin, such as `/^https:\/\/app\.safe\.global$/`. Read only after the user requests a check. Obtain the expected Safe address from an independent treasury record. Treat the parsed batch and reservations as an immutable snapshot.
 
+### Try the payout review without a wallet
+
+Open the [offline Safe example](safe-demo/README.md) for a synthetic batch,
+a standalone browser simulator and optional command-line checks. On a
+successful **Safe payout preview** run in this repository, sign in to GitHub
+and download **Bitpont-Safe-Review.zip** from the run summary within seven
+days. Extract it and open **Bitpont-Safe-Simulator.html** in a browser.
+Use the build instructions in the example when the download has expired.
+
+Select **USDC on Solana** and check the sample balance to see a bridge
+for the 7 USDC shortfall. Leave the external link closed. Select **27 USDC**
+and check again to see the action disappear. The simulator checks a mock
+destination balance only. Confirm the beneficiary Safe, actual destination
+credit and payout approval separately in a real integration.
+
+### Show a shortfall inside a Safe App
+
+Use a dedicated empty element with `aria-live="polite"` for the result. The host supplies the SDK, a button with `type="button"`, and a picker with an empty default and the optional source values below. The check runs only on request.
+
+```js
+import { mountSafePayoutReview } from './safe-payouts.mjs';
+
+const review = mountSafePayoutReview(output, sdk);
+checkButton.onclick = () => review.check(batch, {
+  safeAddress: treasuryAddress,
+  reservedUnits: '2000000',  // other obligations, in millionths of USDC
+  source: sourcePicker.value
+});
+sourcePicker.onchange = review.invalidate;
+```
+
+Call `review.invalidate()` on any edit or change of batch, reservation, account or network. Call `review.destroy()` on unmount and remove your own handlers. Both cancel pending reads and clear the result. A new check supersedes the last one. The view clears when the page becomes hidden, freezes or navigates away. After returning, ask for a new check.
+
+For the sample shortfall the view shows **7 USDC needed on Base**. This is the net gap. Choose the input amount using a fresh quote. Only a recognized source adds a link. A covered balance, invalid batch or failed read offers no funding action. The view checks expiry again on activation and when opening the link menu. An already opened menu or copied URL cannot be recalled.
+
+**Check the destination before funding.** The Base swap has no separate receiving address. Use it only when the connected wallet is the intended Safe. For a bridge, check the receiving address on Base against the independently verified Safe address. The browser view opens at the source token so the receiving field is easier to find on a phone. No address is inserted into the link.
+
+### Use the balance reader with a custom UI
+
 ```js
 import { readSafePayouts } from './safe-payouts.mjs';
 
@@ -82,11 +121,17 @@ Choose a source you control. Use `base-eth` for a [Base swap](https://www.bitpon
 
 On Polygon PoS, confirm [Circle's native USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses) on both chains. USDC.e is unsupported. Budget for [POL gas](https://docs.polygon.technology/pos/concepts/tokens/pol), any token approval and any separate POL charge shown in the quote. Verify the destination Safe and compare the fresh minimum received with the shortfall. Confirm the actual Base credit before reviewing the payout separately.
 
+For a treasury that holds **Binance-Peg USDC on BNB Smart Chain**, add an optional `bnb-usdc` choice for the [bridge to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken). Verify the [Binance-Peg contract](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) on chain 56 and its 18 decimals. This asset differs from Circle’s native USDC. The payout batch still requires native USDC on Base, chain 8453, with six decimals. Check the source balance independently and keep BNB for approvals, gas and any extra provider charge.
+
+For the sample 7 USDC gap, verify that a fresh quote delivers at least 7 USDC after all costs. The planner cannot confirm that a provider supports the receiving Safe contract. Check that the route accepts smart contract recipients and match the receiving address to the intended Safe on Base. Skip the route if either check fails. Verify the actual credit with a fresh Base balance check before asking signers to approve the payout separately.
+
 Bitpont is optional. Fees may apply and Bitpont may earn a fee. Check fresh route availability and all costs before deciding. Only the market appears in the URL. No batch, address or amount goes to Bitpont. The SDK asks the Safe host for account and chain details, the current block and the Safe's USDC balance at that block.
 
 Clear previous output before each read. Call `controller.abort()` and discard pending results on edits, account or network changes, navigation and unmount. The helper rechecks the supplied batch and options after the SDK replies. If the ordered recipients, amounts, Safe, network, reservations, source or signal differ, or the clock moves backwards between checks, it returns `unavailable`. Ask the user to check again. Always abort when replacing a batch or options object in your app. The helper only sees the objects passed to it.
 
-Remove the link at `validUntil`, on return from Bitpont and whenever the result is stale. An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
+The reader allows up to 15 seconds for the SDK and rejects a block at 30 seconds old. It uses both wall time and elapsed time. Treat `validUntil` as an upper bound in Unix milliseconds. Clear both the funding link and any coverage message on expiry, `pagehide`, `freeze` or loss of visibility. Abort the pending read too. Recheck on return because timers and clocks may pause during device sleep.
+
+An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
 
 The supported subset is 1–500 direct transfers of [Base USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) in a version 1.0 export with chain ID string 8453 and matching Safe origin. Each transaction must carry zero native value and specify an ERC-20 transfer using raw data, decoded address and uint256 fields, or both. Safe’s [Custom data view](https://github.com/safe-global/safe-react-apps/blob/be715a554110b76302ebd056b063b877b04b9783/apps/tx-builder/src/components/forms/SolidityForm.tsx#L199-L236) can retain both forms. The check counts that row once if the recipient and amount agree and rejects the whole batch if they disagree. Mixed assets, approvals, nested calls, self-transfers and ambiguous rows invalidate the whole review. Repeated payments count separately. Verify duplicates, beneficiaries, batch authenticity, checksum, pending obligations and approvals independently.
 

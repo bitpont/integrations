@@ -1,0 +1,49 @@
+name: Safe payout preview
+on:
+  pull_request:
+    paths:
+      - 'examples/usdc-funding/safe-demo/**'
+      - 'examples/usdc-funding/funding.mjs'
+      - 'examples/usdc-funding/safe-payouts.mjs'
+      - 'tests/safe-payouts.test.mjs'
+      - 'tests/safe-demo/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'LICENSE'
+      - '.github/workflows/safe-preview.yml'
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.repository == 'bitpont/integrations' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the offline example and its extracted files
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/safe-demo/package.test.mjs
+          archive="$RUNNER_TEMP/Bitpont-Safe-Review.zip"
+          python3 -I -B examples/usdc-funding/safe-demo/package.py "$archive"
+          unzip -q "$archive" -d "$RUNNER_TEMP/extracted"
+          cd "$RUNNER_TEMP/extracted/Bitpont-Safe-Review"
+          sha256sum --strict -c SHA256SUMS
+          node --test tests/safe-payouts.test.mjs
+          node examples/usdc-funding/safe-demo/try-safe.mjs solana-usdc
+      - name: Share the tested example for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/Bitpont-Safe-Review.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
