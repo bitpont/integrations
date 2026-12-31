@@ -8,6 +8,10 @@ This is an optional client example for apps already using [thirdweb wallets](htt
 
 The request helper accepts a narrow [EIP-681](https://eips.ethereum.org/EIPS/eip-681) form. It matches an explicit EVM mainnet chain ID, a supported native USDC contract, a hexadecimal recipient and an integer base-unit amount against the trusted invoice. The optional `pay-` prefix is supported. It skips transfers with missing chains, ENS names, scientific notation, extra parameters or other methods. It does not authenticate invoices.
 
+Use `erc20PaymentReview(uri, invoice)` with the original merchant record. When present, `status` must be `'open'`, `pending` must be `false` and the numeric `chainId` must match the payment network. If these fields are absent your app still has to verify the payment state. Never derive it from a QR code.
+
+Pass the review’s `isCurrent` callback to the panel. It checks expiry and local edits to the invoice, including scalar `id`, `revision` and `reviewId`. Once a check fails, start a fresh review. Refresh merchant data outside the callback and destroy the panel before replacing the record or starting payment. The older `erc20PaymentOrder` returns only a snapshot for immediate use.
+
 ## Review from the source network
 
 By default the wallet must be on the payment network. If the payer explicitly chooses Arbitrum USDC, the app can set `allowSourceChain: true` to let them stay on Arbitrum. The invoice still selects Base. For Arbitrum this requires the exact source contract and six decimals. For [BNB Smart Chain](#bridge-from-bnb-smart-chain) use the separate 18-decimal input below. A different connected network, USDC.e, a missing contract or a stale estimate prevents the review. The adapter never asks the wallet to switch chains.
@@ -19,11 +23,12 @@ Use a dedicated empty slot in an optional checkout component. Keep the payment c
 ```js
 import { base, arbitrum, bsc } from 'thirdweb/chains';
 import { getWalletBalance } from 'thirdweb/wallets';
-import { erc20PaymentOrder } from './erc20-request.mjs';
+import { erc20PaymentReview } from './erc20-request.mjs';
 import * as thirdweb from './thirdweb.mjs';
 
 export function offerFunding(root, client, wallet, payer, invoice, uri, choice) {
-  const order = erc20PaymentOrder(uri, invoice);
+  const review = erc20PaymentReview(uri, invoice);
+  const order = review?.order;
   if (!order || order.network !== 'eip155:8453' ||
       typeof thirdweb.mountThirdwebFunding !== 'function') return;
   const swap = choice?.id === 'base-eth';
@@ -42,7 +47,7 @@ export function offerFunding(root, client, wallet, payer, invoice, uri, choice) 
   const selected = fields.map(key => choice[key]);
   const panel = thirdweb.mountThirdwebFunding(root, {
     client, getWalletBalance, wallet, payer, order: payment, destination: base,
-    isCurrent: () => Object.keys(payment).every(key => invoice[key] === payment[key]) &&
+    isCurrent: () => review.isCurrent() &&
       fields.every((key, index) => choice[key] === selected[index]),
     mobileWallet: choice.mobileWallet,
     allowSourceChain: !swap && choice.reviewOnSource === true,
