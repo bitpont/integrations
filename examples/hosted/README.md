@@ -45,6 +45,7 @@ Use **Streamable HTTP** with `https://www.bitpont.com/api/v1/mcp`. Review a conf
 | Integration | First run |
 | --- | --- |
 | [Airbyte](data/Bitpont-Airbyte.yaml) | Import the declarative manifest. Preview bridge networks, GMX markets and Hyperliquid markets before configuring a destination. |
+| [n8n](https://raw.githubusercontent.com/bitpont/n8n-nodes-bitpont/68e9348c4fa9c344f9573a19b0e28fd3ab9cfe84/examples/bitpont-directories.json) | Import the JSON file and run the manual workflow. [Seven results](https://github.com/bitpont/n8n-nodes-bitpont#run-with-built-in-n8n-nodes) cover GMX, Hyperliquid, Phoenix and USDC products on four networks. |
 | [Node-RED](data/Bitpont-Node-RED-GMX.json) | Import the flow, deploy it and press **Find GMX markets** once. Check Debug for the market list. |
 | [Appsmith](data/Bitpont-API-and-MCP-examples.html) | Download and open the HTML file locally. Choose one of five GET queries and copy its table binding. |
 | [Nushell](data/Bitpont-market-pages.nu) | Run `nu data/Bitpont-market-pages.nu` to load up to two pages of Ostium pairs. |

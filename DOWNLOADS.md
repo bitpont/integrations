@@ -4,6 +4,8 @@
 
 **New on main** · [Read 16 Bitpont sources with Node-RED, Postman or DuckDB](examples/hosted/protocols/README.md). Start with [Hyperliquid markets](https://www.bitpont.com/perps/hyperliquid/) or [Phoenix on Solana](https://www.bitpont.com/perps/markets/phoenix/). Use the [latest examples ZIP](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-Hosted-Examples.zip) for these additions. The versioned downloads below retain their original contents.
 
+**n8n** · [Download the market and USDC workflow](https://raw.githubusercontent.com/bitpont/n8n-nodes-bitpont/68e9348c4fa9c344f9573a19b0e28fd3ab9cfe84/examples/bitpont-directories.json). Import it from file and select **Execute workflow**, then open **Review Bitpont results**. This separate download covers GMX, Hyperliquid, Phoenix and four USDC networks. [Setup and source](https://github.com/bitpont/n8n-nodes-bitpont#run-with-built-in-n8n-nodes).
+
 **Try the service first.** Open [GMX markets on Arbitrum](https://www.bitpont.com/api/v1/read/gmx.markets) and find a market in `data.markets`. The [Node-RED example](examples/hosted/data/Bitpont-Node-RED-GMX.json) reads this data. The [LlamaIndex notebook](examples/hosted/clients/Bitpont-LlamaIndex.ipynb) shows how to discover the operation through MCP.
 
 [Version 1.3.0](https://github.com/bitpont/integrations/releases/tag/v1.3.0) includes the following downloads. Choose just the file you need. Check the file against [SHA256SUMS](https://github.com/bitpont/integrations/releases/download/v1.3.0/SHA256SUMS) before importing it. On Windows run `Get-FileHash .\filename.zip`. On Linux run `sha256sum filename.zip`.

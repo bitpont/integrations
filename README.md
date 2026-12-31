@@ -118,6 +118,12 @@ The example displays output, minimum received, fee rate and fee amount. An estim
 <details>
 <summary>Workflow integrations for n8n, AgentKit, Dify, Cline and Langflow</summary>
 
+## Read perpetual markets and USDC products in n8n
+
+[Download the built-in workflow](https://raw.githubusercontent.com/bitpont/n8n-nodes-bitpont/68e9348c4fa9c344f9573a19b0e28fd3ab9cfe84/examples/bitpont-directories.json) and import the JSON file in n8n. Review the HTTP Request and Code nodes, then select **Execute workflow**. No custom package, credentials or wallet are needed.
+
+Open **Review Bitpont results**. The first three items identify GMX BTC, Hyperliquid SOL and Phoenix SOL. Phoenix provides a directory link only. The other four contain the first ten USDC products per network on Ethereum, Base, Arbitrum and Solana. Use **Split Out** on the rows field to handle each product separately. To change the network or page, see the [Bitpont node examples](https://github.com/bitpont/n8n-nodes-bitpont#run-with-built-in-n8n-nodes).
+
 ## Get a quote in n8n
 
 [Download the n8n workflow JSON](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-n8n-Swap-Quote.json) and import the saved file into a new workflow. Select **Execute workflow** to request one [SOL to USDC](https://www.bitpont.com/swap/sol/usdc/) estimate. It uses only built-in nodes and needs no API key or wallet.
