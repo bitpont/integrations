@@ -20,7 +20,53 @@ function publicKey(value) {
   return zeros + (n === 0n ? 0 : Math.ceil(n.toString(16).length / 2)) === 32;
 }
 
+const invoiceFields = ['id', 'revision', 'reviewId', 'recipient', 'accountId', 'payer', 'amount',
+  'asset', 'decimals', 'network', 'chainId', 'expiresAt', 'status', 'pending'];
+
+// Use the five-field order only for immediate checks. Panels need the live
+// invoice too, even when two requests have the same payee and amount.
 export function solanaPayOrder(uri, checkout) {
+  return solanaPayReview(uri, checkout)?.order;
+}
+
+export function solanaPayReview(uri, checkout) {
+  if (!checkout || typeof checkout !== 'object') return;
+  let invoice, requiresReferences;
+  try {
+    invoice = Object.fromEntries(invoiceFields.map(key => [key, checkout[key]]));
+    requiresReferences = 'references' in checkout;
+  } catch {
+    return;
+  }
+  if ((invoice.status !== undefined && invoice.status !== 'open') ||
+      (invoice.pending !== undefined && invoice.pending !== false) ||
+      (invoice.decimals !== undefined && invoice.decimals !== 6) ||
+      invoice.chainId !== undefined) return;
+  const payment = parseRequest(uri, invoice);
+  if (!payment) return;
+
+  // Compare against the bounded list parsed from the request on every check.
+  // Never retain an alias to the merchant's mutable reference array.
+  const { order, references } = payment;
+  function sameInvoice() {
+    if (invoice.expiresAt <= Date.now() ||
+        !invoiceFields.every(key => checkout[key] === invoice[key]) ||
+        ('references' in checkout) !== requiresReferences) return false;
+    if (!requiresReferences) return true;
+    const expected = checkout.references;
+    return Array.isArray(expected) && expected.length === references.length &&
+      references.every((key, index) => key === expected[index]);
+  }
+  let current = true;
+  function isCurrent() {
+    if (!current) return false;
+    try { current = sameInvoice(); } catch { current = false; }
+    return current;
+  }
+  if (isCurrent()) return { order, isCurrent };
+}
+
+function parseRequest(uri, checkout) {
   if (typeof uri !== 'string' || uri.length > 4096 || /[\x00-\x20\x7f#]/.test(uri) ||
       checkout?.network !== solana.network || checkout.asset !== solana.asset) return;
   const { recipient, amount, accountId, expiresAt } = checkout;
@@ -33,13 +79,6 @@ export function solanaPayOrder(uri, checkout) {
   for (const key of query.keys()) if (!fields.has(key)) return;
   const references = query.getAll('reference');
   if (!references.every(publicKey)) return;
-  // Two invoices can have the same payee and amount. Compare the full list
-  // when the app has independent references, including an explicit empty list.
-  if ('references' in checkout) {
-    const expected = checkout.references;
-    if (!Array.isArray(expected) || expected.length !== references.length ||
-        references.some((key, index) => key !== expected[index])) return;
-  }
   const mints = query.getAll('spl-token');
   const amounts = query.getAll('amount');
   if (mints.length !== 1 || mints[0] !== solana.asset || amounts.length !== 1) return;
@@ -49,5 +88,5 @@ export function solanaPayOrder(uri, checkout) {
   if (units.toString() !== amount) return;
 
   const order = { network: solana.network, asset: solana.asset, amount, accountId, expiresAt };
-  if (parseFundingOrder(order, 'usdc') && expiresAt > Date.now()) return order;
+  if (parseFundingOrder(order, 'usdc') && expiresAt > Date.now()) return { order, references };
 }
