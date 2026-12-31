@@ -4,6 +4,8 @@
 
 Use a market link to send the customer to Bitpont.com for a fresh quote and wallet review. No installation or quote relay is required for these links. Check the destination, minimum received and [route fees](https://www.bitpont.com/fees/).
 
+**On a phone?** [Open swaps and mass send in Phantom or Rainbow](examples/wallet-actions/README.md). Choose Solana, Base or BNB Chain. Base bulk payments require a Safe.
+
 **Building a wallet or an x402 checkout?** When a customer needs USDC on Base, offer a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [USDC bridge from Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Choose a route for a confirmed shortfall](examples/usdc-funding/README.md#review-funding-on-bitpont) or [explore partner checkout options](https://www.bitpont.com/business/wallets/).
 
 **Compare protocols** · [Hyperliquid](https://www.bitpont.com/perps/hyperliquid/) · [Phoenix](https://www.bitpont.com/perps/markets/phoenix/) · [Solana Earn](https://www.bitpont.com/earn/solana/) · [16 reads for Node-RED, Postman and DuckDB](examples/hosted/protocols/README.md)

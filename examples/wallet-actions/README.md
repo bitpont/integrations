@@ -1,0 +1,48 @@
+# Swap and send to multiple recipients
+
+[Download the wallet and QR selector](https://raw.githubusercontent.com/bitpont/integrations/main/examples/wallet-actions/Bitpont-Wallet-Actions.html) · [Browse supported payment networks](https://www.bitpont.com/treasury/bulk-payments/)
+
+Save the HTML file and open it locally to choose a network and scan the matching QR code. The selector makes no external requests until you open a link.
+
+On a phone, tap the wallet link to open the corresponding Bitpont page inside your installed wallet. On a computer, use the action in the middle column. If a wallet link opens a fallback page, open the direct Bitpont URL in the wallet browser instead.
+
+| Network | Open on Bitpont | Open in a mobile wallet |
+| --- | --- | --- |
+| Solana | [SOL → USDC](https://www.bitpont.com/swap/sol/usdc/) | [Open in Phantom](https://phantom.com/ul/browse/https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fsol%2Fusdc%2F?ref=https%3A%2F%2Fgithub.com%2Fbitpont%2Fintegrations%2Ftree%2Fmain%2Fexamples%2Fwallet-actions) |
+| Solana | [USDC → SOL](https://www.bitpont.com/swap/usdc/sol/) | [Open in Phantom](https://phantom.com/ul/browse/https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fusdc%2Fsol%2F?ref=https%3A%2F%2Fgithub.com%2Fbitpont%2Fintegrations%2Ftree%2Fmain%2Fexamples%2Fwallet-actions) |
+| Solana | [Mass send](https://www.bitpont.com/treasury/solana-bulk-payments/) | [Open in Phantom](https://phantom.com/ul/browse/https%3A%2F%2Fwww.bitpont.com%2Ftreasury%2Fsolana-bulk-payments%2F?ref=https%3A%2F%2Fgithub.com%2Fbitpont%2Fintegrations%2Ftree%2Fmain%2Fexamples%2Fwallet-actions) |
+| Base | [ETH → USDC](https://www.bitpont.com/swap/base/eth/usdc/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fbase%2Feth%2Fusdc%2F) |
+| Base | [USDC → ETH](https://www.bitpont.com/swap/base/usdc/eth/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fbase%2Fusdc%2Feth%2F) |
+| Base | [Mass send](https://www.bitpont.com/treasury/base/bulk-payments/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Ftreasury%2Fbase%2Fbulk-payments%2F) |
+| BNB Chain | [BNB → USDC](https://www.bitpont.com/swap/bnb/bnb/usdc/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fbnb%2Fbnb%2Fusdc%2F) |
+| BNB Chain | [USDC → BNB](https://www.bitpont.com/swap/bnb/usdc/bnb/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Fswap%2Fbnb%2Fusdc%2Fbnb%2F) |
+| BNB Chain | [Mass send](https://www.bitpont.com/treasury/bnb/bulk-payments/) | [Open in Rainbow](https://rainbow.me/dapp?url=https%3A%2F%2Fwww.bitpont.com%2Ftreasury%2Fbnb%2Fbulk-payments%2F) |
+
+These are browser links. You choose the amount, review the network, receiving address, fees and minimum, then approve in your wallet. No link includes your address, a recipient list or a transaction. Bitpont can earn fees. App availability depends on your device and wallet version.
+
+## Before a mass send
+
+- **Solana** supports SOL and SPL. Confirm the mint, decimals and token accounts.
+- **Base** uses USDC and requires the intended Safe. Swapping in a personal wallet does not fund a separate Safe.
+- **BNB Chain** uses bridged USDC. Review each unsigned wallet call and retain BNB for gas.
+
+Import a CSV with the header `address,amount`. Keep one asset per file, use decimal token units and verify each recipient independently. Check pending and completed payments before retrying. [Compare all supported payment networks](https://www.bitpont.com/treasury/bulk-payments/).
+
+## Inside an app
+
+Use [links.mjs](links.mjs) to produce the two choices for a supported network and action. Set the Phantom reference to your own public app origin when embedding this example. Never put customer information or a private checkout URL in the reference.
+
+```js
+import { walletAction } from './links.mjs';
+
+const route = walletAction('solana', 'batch');
+browserLink.href = route.url;
+walletLink.href = route.mobile;
+walletLink.textContent = 'Open in ' + route.wallet;
+```
+
+The [Phantom browse protocol](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) and [Rainbow dApp handler](https://github.com/rainbow-me/rainbow/blob/dc0a3e7c992adc032920dffb15a78f81300a0326/src/handlers/deeplinks.ts) handle navigation.
+
+**Source integrations** · [Rainbow browser actions](https://github.com/bitpont/rainbow/commit/f89c87c249f5db9ffff7666e83e55b4c96f0b2fe) · [ERPNext Payment Order setup](https://github.com/bitpont/erpnext/blob/e8bfdbfa691cc06dbf30c0c9d468fa08f31e1fcd/erpnext/accounts/doctype/payment_order/BITPONT.md)
+
+The two source changes are in Bitpont forks. The mobile links above work through existing wallet browser handlers and are independent of those changes.
