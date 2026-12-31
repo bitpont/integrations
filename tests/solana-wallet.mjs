@@ -216,7 +216,9 @@ test('use Binance-Peg USDC only as a checked input for a Solana USDC shortfall',
   const other = { network: 'eip155:137', asset: polygon };
   const checked = { ...options.order, ...other };
   const snapshot = { validUntil: expiresAt, usdc: { ...other, accountId, units: '1' }, source: input };
-  assert.equal(reviewUsdcSource(checked, snapshot).state, 'check-source');
+  assert.equal(reviewUsdcSource(checked, snapshot).url, 'https://www.bitpont.com/bridge/evm-56/usdc/polygon/usdc/#bridgeTicket');
+  const noGas = { ...input, gas: { ...input.gas, units: '0' } };
+  assert.equal(reviewUsdcSource(checked, { ...snapshot, source: noGas }).state, 'check-source');
   for (const change of [
     { decimals: undefined }, { decimals: 6 }, { asset: polygon }, { asset: input.gas.asset },
     { amount: '0' }, { amount: String(1n << 256n) }, { amount: String(BigInt(amount) + 1n) },
