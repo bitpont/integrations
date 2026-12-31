@@ -90,9 +90,9 @@ export function mountWagmiFunding(root, options) {
   const sameOptions = unchanged(options, [
     'config', 'payer', 'order', 'source', 'mobileWallet', 'allowSourceChain', 'isCurrent'
   ]);
-  const shared = ['network', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'payer'];
+  const shared = ['network', 'chainId', 'asset', 'amount', 'accountId', 'expiresAt', 'reviewId', 'payer'];
   const sameOrder = unchanged(order, [...shared, 'recipient', 'resourceUrl', 'status', 'decimals']);
-  const sameSource = unchanged(source, [...shared, 'chainId', 'token', 'gasReserve', 'decimals']);
+  const sameSource = unchanged(source, [...shared, 'token', 'gasReserve', 'decimals']);
   let disposed = false;
   function isCurrent() {
     try {

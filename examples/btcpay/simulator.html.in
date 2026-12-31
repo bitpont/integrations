@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@SCRIPT_HASH@'; style-src 'sha256-@STYLE_HASH@'; base-uri 'none'; form-action 'none'">
+<title>Bitpont · BTCPay invoice simulator</title>
+<style>*{box-sizing:border-box}
+:root{color-scheme:light}
+body{margin:0;background:#f3f6fb;color:#14253f;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(920px,100%);margin:clamp(16px,6vh,60px) auto;padding:0 24px}
+header,.summary,.funding{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{margin-bottom:28px}
+header strong{letter-spacing:-.7px;font-size:23px;color:#0b3968}
+header span{font-size:13px;font-weight:600;background:#ddeafa;color:#144176;border-radius:20px;padding:6px 12px}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.15;letter-spacing:-.035em;margin:0}
+.funding span{font-size:13px;font-weight:500;line-height:1.3;color:#4b617b}
+.summary p{margin:0;font-size:18px;color:#455872}
+.summary p b{color:#152f54;font-size:21px}
+h2{font-size:19px;margin:0 0 16px;line-height:1.3}
+.grid{margin:20px 0 12px;display:grid;grid-template-columns:1fr 1.15fr;gap:18px}
+article{min-width:0;background:white;border-radius:18px;border:1px solid #d6deea;padding:24px;box-shadow:0 3px 7px #16306705}
+p{margin:8px 0}
+label{display:block;color:#44546a;font-size:14px;font-weight:600}
+select,button,#panel a{display:block;width:100%;border-radius:10px;min-height:46px;font:inherit;font-size:16px;font-weight:500;padding:10px 12px;cursor:pointer}
+select{background:#fff;border:1px solid #a1afc5;color:#172840;margin:4px 0 13px}
+button,#panel a{border:0;background:#164eb2;color:white;text-align:center;text-decoration:none}
+button:disabled{background:#566a85;cursor:progress}
+#panel a{background:#086a56;font-weight:600;line-height:1.35}
+@media (hover:hover){button:hover:enabled{background:#103d8f}#panel a:hover{background:#064d40}}
+:focus-visible{outline:3px solid #c66300;outline-offset:3px}
+#panel [role="status"]{font-weight:600;margin:14px 0}
+#panel [role="status"]:last-child{margin-bottom:0}
+#panel div p,footer,p.hint,#route{font-size:14px;color:#43556e}
+#route,.hint{padding-top:12px;border-top:1px solid #dfe6f0;margin:16px 0 0}
+#route code{display:block;color:#183852;font-size:13px;overflow-wrap:anywhere;user-select:all;margin-top:3px}
+footer{padding:1px 3px 0}
+footer details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;padding:10px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:680px){
+  main{margin:12px auto;padding:0 12px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+  header{margin-bottom:12px}
+  header strong{font-size:21px}
+  h1{font-size:22px}
+  .summary{gap:4px}
+  .summary p,.summary p b{font-size:16px}
+  article{padding:14px}
+  h2{font-size:17px;margin-bottom:8px}
+  #scenario{margin-bottom:0}
+  #panel [role="status"]{margin:8px 0}
+  article p.hint{display:none}
+  #route{margin-top:10px;padding-top:8px}
+  footer{padding-top:0}
+}
+@media(min-width:681px) and (max-width:760px){
+  h2{font-size:17px}
+  .funding{gap:4px}
+  .funding span{font-size:12px}
+}
+@media(max-width:365px){
+  header{margin-bottom:8px}
+  .funding{gap:4px}
+  .funding span{font-size:12px}
+  .summary{display:block}
+  h1{font-size:23px}
+  .summary p{margin-top:2px}
+  article{padding:12px}
+  .grid{margin-top:10px}
+  select{margin-bottom:9px}
+}
+@media(forced-colors:active){
+  article,header span{border:1px solid CanvasText}
+  button,#panel a{border:2px solid currentColor}
+  #panel a{text-decoration:underline}
+  :focus-visible{outline:3px solid Highlight}
+}
+#copy-example{margin-top:12px;border-top:1px solid #dfe6f0;font-size:14px;color:#425471}
+#copy-example summary{display:list-item;padding:12px 0;min-height:44px;font-weight:650;color:#194981}
+#copy-example[open] summary{padding-bottom:8px}
+#copy-view{padding:10px 12px;border-left:3px solid #7e9cc4;background:#f2f6fc;border-radius:4px;margin:12px 0}
+#copy-view:empty{display:none}
+#copy-view a{display:block;color:#194981;text-decoration:none;font-weight:650;cursor:default}
+#copy-view a:not([href]){color:#535e6f;text-decoration:line-through}
+#copy-view p{margin:5px 0 0}
+#copy-controls button{font-size:15px;line-height:1.35;margin-top:12px;border:1px solid #315385;background:#fff;color:#194981}
+#copy-controls button:disabled{background:#edf1f7;color:#455570;border-color:#cdd8e9;opacity:1}
+#copy-controls button:enabled:hover{background:#e8f1ff}
+#copy-view a::after{content:none}
+#copy-view a:not([href])+p{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <strong>Bitpont</strong>
+  <span>Offline simulation</span>
+</header>
+<section class="summary" aria-label="Sample invoice">
+  <h1>BTCPay invoice</h1>
+  <p><b>25 USDC</b> on Base</p>
+</section>
+<div class="grid">
+  <article>
+    <h2>Simulated wallet</h2>
+    <label>USDC on Base
+      <select id="balance">
+        <option>0</option>
+        <option selected>18</option>
+        <option>25</option>
+      </select>
+    </label>
+    <label>Invoice and wallet checks
+      <select id="scenario">
+        <option value="fresh">Current</option>
+        <option value="unknown">Balance unavailable</option>
+        <option value="gas">No source gas</option>
+        <option value="wrong">Different account</option>
+        <option value="chain">Wrong source network</option>
+        <option value="precision">Wrong token decimals</option>
+        <option value="expired">Expired invoice</option>
+        <option value="covered">Invoice paid</option>
+        <option value="stale">Stale source balance</option>
+        <option value="failure">Review unavailable</option>
+        <option value="late">Slow response</option>
+        <option value="short">Expires in 3 seconds</option>
+      </select>
+    </label>
+    <p class="hint">Try a zero balance, then an unavailable balance. A verified zero leaves the full amount to fund. An unavailable balance leaves the shortfall unknown.</p>
+  </article>
+  <article>
+    <h2 class="funding">Optional funding <span>Bitpont can earn fees</span></h2>
+    <div id="panel" aria-label="Funding review">
+      <p>The offline simulator needs JavaScript. Open the saved file in a current browser.</p>
+    </div>
+    <p id="route" hidden>Market destination <code></code></p>
+    <details id="copy-example">
+      <summary>Test a copied checkout summary</summary>
+      <p id="copy-result" aria-live="polite"></p>
+      <div id="copy-view" inert aria-hidden="true" hidden></div>
+      <div id="copy-controls"></div>
+    </details>
+  </article>
+</div>
+<footer>
+  <p><b>Keep market links closed to stay offline.</b> They open Bitpont in a new tab. Bitpont can earn fees. Check the recipient, quote expiry, approvals, gas and minimum received after costs. Verify the USDC credit to your wallet, then pay the merchant separately.</p>
+  <p>The sample uses fictional balances and invoices. It cannot access a wallet, request a live quote or make a payment. A merchant must verify the invoice and balances on the server.</p>
+  <details>
+    <summary>Source and license</summary>
+    <p>Bitpont integrations · BTCPay example. This local walkthrough combines the funding and panel modules, replaces their import with a shared module scope, and adds a simulated host and styling.</p>
+    <pre>@LICENSE@</pre>
+  </details>
+</footer>
+</main>
+<script type="module">@MODULES@
+// A simulated merchant. All state is local and only the fixed samples are accepted.
+const demoBalance = document.querySelector('#balance');
+const demoScenario = document.querySelector('#scenario');
+const demoRoot = document.querySelector('#panel');
+const demoRoute = document.querySelector('#route');
+const demoUnits = new Map([['0', '0'], ['18', '18000000'], ['25', '25000000']]);
+
+function delayedSample(signal) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(resolve, 750);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timeout);
+      reject(new DOMException('Changed sample', 'AbortError'));
+    }, {once: true});
+  });
+}
+
+async function simulateReview(id, signal) {
+  const mode = demoScenario.value;
+  const now = Date.now();
+  const expiresAt = now + (mode === 'short' ? 3000 : 30000);
+  const accountId = 'sample-payer';
+  const base = {accountId, network:'base', asset:destination.asset};
+  const invoice = {...base, expiresAt:mode === 'expired' ? now : expiresAt,
+    currency:'USDC', amount:'25', status:mode === 'covered' ? 'paid' : 'open'};
+  const snapshot = {};
+  if (mode !== 'unknown') snapshot.destination = {...base, expiresAt, units:demoUnits.get(demoBalance.value)};
+  const chosen = sources.find(item => item.id === id);
+  if (chosen) snapshot.source = {
+    accountId:mode === 'wrong' ? 'another-sample' : accountId,
+    network:chosen.network, asset:chosen.asset, expiresAt:mode === 'stale' ? now : expiresAt,
+    // Simulate a provider returning a conflicting field despite a matching ticker.
+    chainId:mode === 'chain' ? (chosen.chainId === 1 ? 8453 : 1) : chosen.chainId,
+    decimals:mode === 'precision' ? (chosen.decimals === 6 ? 18 : 6) : chosen.decimals,
+    units:chosen.network === 'evm-56' ? '8000000000000000000' :
+      chosen.network === 'base' ? '30000000000000000' :
+      chosen.network === 'avalanche' && demoBalance.value === '18' ? '8000000' : '50000000', gasReady:mode !== 'gas'
+  };
+  if (mode === 'failure') throw new Error('Sample temporarily unavailable');
+  const envelope = reviewBtcpayCheckout(invoice, snapshot, id);
+  if (mode === 'late') await delayedSample(signal);
+  return envelope;
+}
+
+const demo = mountInvoiceFunding(demoRoot, simulateReview);
+for (const el of [demoBalance, demoScenario]) {
+  for (const event of ['change', 'input']) el.addEventListener(event, () => demo.clear());
+}
+
+// Show the fixed market address for inspection without needing to open the link.
+const allowedDemoMarkets = new Set(sources.map(item => item.url.replace(/#bridgeTicket$/, '#sourceToken')));
+new MutationObserver(() => {
+  const path = demoRoot.querySelector('a')?.href;
+  const show = allowedDemoMarkets.has(path);
+  demoRoute.querySelector('code').textContent = show ? path : '';
+  demoRoute.hidden = !show;
+}).observe(demoRoot, {childList:true, subtree:true, attributes:true, attributeFilter:['href']});
+
+// Optional merchant demonstration. The local mirror is read-only and opens no market.
+const example = document.getElementById('copy-example');
+const mirror = document.getElementById('copy-view');
+const feedback = document.getElementById('copy-result');
+const controls = document.getElementById('copy-controls');
+const simulatePaid = document.createElement('button');
+simulatePaid.type = 'button';
+simulatePaid.id = 'copy-paid';
+let lastMarket;
+function reflectReview() {
+  if (!example.open) {
+    lastMarket = undefined;
+    mirror.replaceChildren();
+    controls.replaceChildren();
+    feedback.textContent = '';
+    return;
+  }
+  if (!simulatePaid.isConnected) controls.append(simulatePaid);
+  const original = demoRoot.querySelector('a[href]');
+  const eligible = demoScenario.value === 'fresh' && original && allowedDemoMarkets.has(original.href);
+  if (eligible && original !== lastMarket) {
+    // Model a theme copying the full action and cost warning into a second summary.
+    mirror.replaceChildren(original.parentElement.cloneNode(true));
+    lastMarket = original;
+  }
+  const copy = mirror.querySelector('a');
+  const same = eligible && copy?.href === original.href;
+  const paid = demoScenario.value === 'covered';
+  const unavailable = !original && copy?.hasAttribute('href');
+  mirror.hidden = !same && !paid;
+  simulatePaid.disabled = !paid && !same;
+  simulatePaid.textContent = paid ? 'Reset sample invoice' : 'Simulate invoice paid';
+  if (unavailable) {
+    feedback.textContent = 'The copy kept an outdated destination. Discard the copied summary.';
+  } else if (paid && copy && demoRoot.textContent.includes('No eligible open invoice')) {
+    feedback.textContent = 'Sample invoice paid. Both market links are inactive. No funds moved.';
+  } else if (paid) {
+    feedback.textContent = 'Reset the sample to try a fresh review.';
+  } else if (same) {
+    feedback.textContent = 'The read-only copy below shows the same market. Simulate payment to check that the old link expires.';
+  } else {
+    feedback.textContent = 'Choose Current, a balance of 18 USDC and a funding source. Select Check funding to copy the result here.';
+  }
+}
+simulatePaid.addEventListener('click', () => {
+  const reset = demoScenario.value === 'covered';
+  if (!reset && (demoScenario.value !== 'fresh' || !lastMarket?.isConnected ||
+      !lastMarket.hasAttribute('href') || !mirror.querySelector('a[href]'))) return;
+  if (reset) {
+    lastMarket = undefined;
+    mirror.replaceChildren();
+  }
+  demoScenario.value = reset ? 'fresh' : 'covered';
+  demoScenario.dispatchEvent(new Event('change', {bubbles:true}));
+  if (!reset) demoRoot.querySelector('button').click();
+  reflectReview();
+});
+mirror.addEventListener('click', e => e.preventDefault());
+mirror.addEventListener('auxclick', e => e.preventDefault());
+example.addEventListener('toggle', reflectReview);
+new MutationObserver(reflectReview).observe(demoRoot, {
+  childList:true, subtree:true, attributes:true, attributeFilter:['href']
+});
+</script>
+</body>
+</html>

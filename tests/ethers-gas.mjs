@@ -364,6 +364,7 @@ test('the older block expires regular and mobile links before the 15 second revi
 test('gas reviews reject mismatched payers and checkout revisions before subscribing', t => {
   for (const opts of [
     { source: { payer: recipient } }, { gas: { payer: recipient } }, { gas: { payer: null } },
+    { order: { chainId: 42161 } }, { gas: { chainId: 42161 } }, { gas: { chainId: '8453' } },
     { source: { reviewId: 'old' } }, { order: { reviewId: 'new' }, gas: { reviewId: 'old' } },
     { gas: { recipient } }, { gas: { recipient: payer }, order: { recipient } },
     { order: { status: 'pending' } }, { isCurrent: () => false }, { isCurrent: () => { throw Error(); } }
@@ -380,6 +381,8 @@ test('a changing invoice, sponsored fee or replaced source stops the pending gas
     for (const change of [
       state => { state.order.amount = '26000000'; },
       state => { state.gas.paidBy = 'merchant'; },
+      state => { state.order.chainId = 42161; },
+      state => { state.gas.chainId = 42161; },
       state => { state.source.accountId = 'previous'; },
       state => { state.options.gas = { ...state.gas }; }
     ]) {
@@ -463,5 +466,21 @@ test('a clock correction cannot extend a gas link and the fee page stays availab
       clock.mock.restore();
     }
     assert.ok(await check(root));
+  }
+});
+
+test('invalidate gas links when an estimate or invoice moves off the payment chain', async t => {
+  for (const field of ['order', 'gas']) {
+    const data = setup(t, {order: {chainId: 8453}, gas: {chainId: 8453}, mobileWallet: 'metamask'});
+    const {root, wallet, rpc} = data;
+    assert.ok(await check(root));
+    const link = field === 'gas' ? launch(root) : root.querySelector('a');
+    const count = wallet.calls.length + rpc.calls.length;
+    data[field].chainId = 42161;
+    const event = new root.ownerDocument.defaultView.MouseEvent('contextmenu', {cancelable: true});
+    assert.equal(link.dispatchEvent(event), false);
+    assert.equal(root.querySelector('a'), null);
+    assert.equal(wallet.calls.length + rpc.calls.length, count);
+    assert.deepEqual(wallet.eventNames(), []);
   }
 });

@@ -60,12 +60,23 @@ function totals(batch, owner) {
   return { count: payouts.length, total, payouts };
 }
 
+function samePayouts(before, after) {
+  return !!before && before.count === after?.count &&
+    before.payouts.every(({ recipient, amount }, i) =>
+      recipient === after.payouts[i].recipient && amount === after.payouts[i].amount);
+}
+
 function compare(summary, available, source) {
   if (!summary || available === undefined) return { state: 'unsupported' };
   const { count, total } = summary;
   const missing = total > available ? total - available : 0n;
   const result = { state: missing ? 'shortfall' : 'covered', count,
     totalUnits: String(total), missingUnits: String(missing) };
+  // Keep the pegged input out of the native USDC payment networks.
+  if (missing && source === 'bnb-usdc') {
+    return { ...result, label: 'Bridge Binance-Peg USDC from BNB Smart Chain to Base',
+      url: 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket' };
+  }
   if (missing && sourceChoices.has(source)) {
     const choice = fundingOptions(base).find(o =>
       (o.from.name + '-' + o.inputSymbol).toLowerCase() === source);
@@ -87,14 +98,20 @@ export async function readSafePayouts(sdk, batch, options = {}) {
   const summary = totals(batch, owner);
   const reserve = units(reservedUnits);
   if (!summary || reserve === undefined) return { state: 'unsupported' };
-  let lastCheck = Date.now();
-  let validUntil = lastCheck + 15000;
+  const started = Date.now();
+  const tick = performance.now();
+  let lastCheck = started;
+  let validUntil = started + 15000;
   let timer;
   const unavailable = { state: 'unavailable' };
   function stop() {
     const now = Date.now();
-    if (signal?.aborted || now < lastCheck || now >= validUntil) throw Error('Refresh Safe review');
+    // A delayed timer and a clock correction must not extend either deadline.
+    const elapsed = performance.now() - tick;
+    const remaining = Math.floor(Math.min(validUntil - now, validUntil - started - elapsed));
+    if (signal?.aborted || now < lastCheck || elapsed < 0 || !(remaining > 0)) throw Error('Refresh Safe review');
     lastCheck = now;
+    return now + remaining;
   }
   async function checkSafe() {
     stop();
@@ -127,7 +144,7 @@ export async function readSafePayouts(sdk, batch, options = {}) {
     stop();
     const available = BigInt(balance) - reserve;
     if (available < 0n) return unavailable;
-    return { ...compare(summary, available, source), validUntil };
+    return compare(summary, available, source);
   }
   let cancel;
   const timeout = new Promise(resolve => {
@@ -140,15 +157,148 @@ export async function readSafePayouts(sdk, batch, options = {}) {
     if (result === unavailable || options.signal !== signal || options.source !== source ||
         address(options.safeAddress) !== owner || options.reservedUnits !== reservedUnits) return unavailable;
     // Equal totals can hide a changed beneficiary or a redistribution between payouts.
-    const current = totals(batch, owner);
-    if (current?.count !== summary.count || current.payouts.some(({ recipient, amount }, i) =>
-      recipient !== summary.payouts[i].recipient || amount !== summary.payouts[i].amount)) return unavailable;
-    stop();
-    return result;
+    if (!samePayouts(summary, totals(batch, owner))) return unavailable;
+    return { ...result, validUntil: stop() };
   } catch {
     return unavailable;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
   }
+}
+
+// Optional browser view. The host owns the check button, batch and source picker.
+export function mountSafePayoutReview(root, sdk) {
+  const doc = root.ownerDocument;
+  const lifetime = new AbortController();
+  const activations = ['click', 'auxclick', 'contextmenu', 'dragstart'];
+  // Some themes copy the whole review into a second mobile summary.
+  // Track only this mount's links, including copies outside the original root.
+  const tree = root.getRootNode?.();
+  const scope = tree?.host ? tree : doc;
+  const marker = 'data-bitpont-safe-review';
+  const id = Math.random().toString(36).slice(2);
+  const selector = 'a[' + marker + '="' + id + '"]';
+  let active, timer, currentLink;
+
+  function invalidate() {
+    if (lifetime.signal.aborted) return;
+    clearTimeout(timer);
+    root.replaceChildren();
+    if (currentLink) {
+      for (const copy of scope.querySelectorAll?.(selector) ?? []) copy.removeAttribute('href');
+      currentLink = undefined;
+    }
+    active?.abort();
+    active = undefined;
+  }
+
+  async function check(batch, options = {}) {
+    invalidate();
+    if (lifetime.signal.aborted || doc.hidden || options.signal?.aborted) return;
+    const controller = active = new AbortController();
+    const { safeAddress, source, reservedUnits, signal } = options;
+    signal?.addEventListener('abort', invalidate, { once: true, signal: controller.signal });
+    const payouts = totals(batch, safeAddress);
+    root.textContent = 'Checking Base USDC…';
+    const result = await readSafePayouts(sdk, batch, { safeAddress, source, reservedUnits, signal: controller.signal });
+    if (controller !== active) return;
+
+    function unchanged() {
+      return !doc.hidden && options.signal === signal && options.safeAddress === safeAddress &&
+        options.source === source && options.reservedUnits === reservedUnits &&
+        samePayouts(payouts, totals(batch, safeAddress));
+    }
+    if (!result.validUntil) {
+      root.textContent = 'Could not verify this payout. Check the batch, Safe and balance again.';
+      return;
+    }
+    const now = Date.now();
+    const remaining = result.validUntil - now;
+    const end = performance.now() + remaining;
+    if (!unchanged() || !(remaining > 0)) return invalidate();
+    timer = setTimeout(invalidate, remaining);
+    if (result.state === 'covered') {
+      root.textContent = 'Base USDC covers this batch. Review the payout separately.';
+      return;
+    }
+    const digits = result.missingUnits.padStart(7, '0');
+    const gap = digits.slice(0, -6) + ('.' + digits.slice(-6)).replace(/\.?0+$/, '');
+    const summary = gap + ' USDC needed on Base.';
+    root.textContent = summary;
+    const amount = root.firstChild;
+    if (!result.url) return;
+
+    const note = doc.createElement('p');
+    const recipient = source === 'base-eth'
+      ? 'Swap only if the connected wallet is the destination Safe.'
+      : 'Check the receiving address on Base against the destination Safe.';
+    const checks = source === 'bnb-usdc'
+      ? ' Confirm delivery to this Safe contract. Check your Binance-Peg USDC balance on chain 56 ' +
+        '(18 decimals). This differs from native Circle USDC. Keep BNB for approvals and gas. ' +
+        'Check that the minimum received after costs in a fresh quote covers the gap.'
+      : ' Check gas, fees and minimum received.';
+    const guidance = recipient + checks + ' Bitpont may earn fees. ' +
+      'Confirm the Base credit before approving the payout separately.';
+    note.textContent = guidance;
+    const link = doc.createElement('a');
+    link.textContent = result.label;
+    // Keep both networks and the receiving address in view on phones.
+    const market = result.url.replace(/#bridgeTicket$/, '#sourceToken');
+    link.href = market;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    function visible(node) {
+      return !node.hidden && !node.closest?.('[hidden], [inert], [aria-hidden="true"]') &&
+        node.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+    }
+    function guard(event) {
+      const wall = Date.now();
+      const nodes = root.childNodes;
+      if (controller !== active || !root.isConnected || nodes.length !== 3 ||
+          nodes[0] !== amount || nodes[1] !== note || nodes[2] !== link ||
+          amount.textContent !== summary || note.textContent !== guidance ||
+          link.textContent !== result.label || !visible(note) || !visible(link) ||
+          link.hasAttribute?.('ping') || link.hasAttribute?.('download') ||
+          link.href !== market || link.target !== '_blank' ||
+          link.rel !== 'noopener noreferrer' || !unchanged() || wall < now ||
+          wall >= result.validUntil || performance.now() >= end) {
+        event.preventDefault();
+        if (controller === active) invalidate();
+        return;
+      }
+      // Inspecting a link or cancelling a click must not consume a fresh review.
+      if ((event.type === 'click' && event.button === 0) || (event.type === 'auxclick' && event.button === 1)) {
+        setTimeout(() => { if (!event.defaultPrevented && controller === active) invalidate(); }, 0);
+      }
+    }
+    link.setAttribute?.(marker, id);
+    currentLink = link;
+    for (const type of activations) link.addEventListener(type, guard);
+    root.append(note, link);
+  }
+
+  // Cloned anchors retain their URL but lose the review listener.
+  function rejectReplacement(event) {
+    const link = event.target.closest?.('a');
+    if (link && link !== currentLink) {
+      event.preventDefault();
+      invalidate();
+    }
+  }
+  function rejectSummaryCopy(event) {
+    const copy = event.target.closest?.(selector);
+    if (copy && copy !== currentLink) {
+      event.preventDefault();
+      copy.removeAttribute('href');
+    }
+  }
+  const events = { signal: lifetime.signal };
+  for (const type of activations) scope.addEventListener(type, rejectSummaryCopy, { ...events, capture: true });
+  for (const type of activations) root.addEventListener(type, rejectReplacement, { ...events, capture: true });
+  doc.addEventListener('visibilitychange', invalidate, events);
+  doc.addEventListener('freeze', invalidate, events);
+  doc.defaultView.addEventListener('pagehide', invalidate, events);
+  invalidate();
+  return { check, invalidate, destroy() { invalidate(); lifetime.abort(); } };
 }

@@ -1,28 +1,44 @@
 {%- if request.page_type == 'cart' and section.settings.enable_help == true and cart.currency.iso_code == 'USD' -%}
-  {%- if cart.total_price > 0 and cart.item_count > 0 and cart.item_count <= 50 and cart.items.size > 0 -%}
+  {%- if cart.total_price > 0 and cart.item_count > 0 and cart.item_count <= 50 and cart.items.size > 0 and cart.items.size <= 50 -%}
     {%- assign show_usdc_help = true -%}
+    {%- assign checked_units = 0 -%}
     {%- for item in cart.items -%}
-      {%- if item.selling_plan_allocation or item.gift_card -%}
+      {%- if item.selling_plan_allocation or item.gift_card != false or item.quantity == nil or item.quantity <= 0 -%}
         {%- assign show_usdc_help = false -%}
         {%- break -%}
       {%- endif -%}
+      {%- assign line_error = item.error_message | strip -%}
+      {%- if line_error != '' -%}
+        {%- assign show_usdc_help = false -%}
+        {%- break -%}
+      {%- endif -%}
+      {%- assign checked_units = checked_units | plus: item.quantity -%}
     {%- endfor -%}
-    {%- if show_usdc_help -%}
+    {%- if show_usdc_help and checked_units == cart.item_count -%}
       <details>
-        <summary>Need USDC on Base?</summary>
-        <p>Check that checkout offers USDC for your wallet first. If you have enough on
-          a supported network, you can pay there without moving funds to Base.</p>
-        <p>If you choose Base and need more USDC, review a market on Bitpont in a new tab.
-          Bitpont may earn fees. Check the destination wallet, gas, fees and minimum received
-          before approving anything in your wallet.</p>
+        <summary style="box-sizing:border-box;min-height:44px;padding-block:12px;cursor:pointer">Need USDC on Base?</summary>
+        <p>Check that checkout offers USDC for your wallet. If you have enough on an accepted
+          network, pay directly. Only use these links if you choose Base and need more USDC.</p>
+        <p>Markets open in a new tab. Bitpont may earn fees. Replace any preset amount.
+          Check gas, fees and the minimum received. For a swap, verify the connected wallet.
+          For a bridge, check your own receiving address on Base.</p>
         <ul>
           <li><a href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace"
-            target="_blank" rel="noopener noreferrer">Swap ETH on Base for USDC</a></li>
-          <li><a href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket"
-            target="_blank" rel="noopener noreferrer">Bridge USDC from Solana to Base</a></li>
+            target="_blank" rel="noopener noreferrer"
+            style="display:block;box-sizing:border-box;min-height:44px;padding-block:12px;overflow-wrap:anywhere">Swap ETH on Base for USDC</a></li>
+          <li><a href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken"
+            target="_blank" rel="noopener noreferrer"
+            style="display:block;box-sizing:border-box;min-height:44px;padding-block:12px;overflow-wrap:anywhere">Bridge USDC from Solana to Base</a></li>
+          <li><a href="https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken"
+            target="_blank" rel="noopener noreferrer"
+            style="display:block;box-sizing:border-box;min-height:44px;padding-block:12px;overflow-wrap:anywhere">Bridge native USDC from Avalanche to Base</a>
+            Use native USDC on C-Chain. USDC.e is a different token.</li>
+          <li><a href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken"
+            target="_blank" rel="noopener noreferrer"
+            style="display:block;box-sizing:border-box;min-height:44px;padding-block:12px;overflow-wrap:anywhere">Bridge Binance-Peg USDC from BNB Smart Chain to Base</a></li>
         </ul>
-        <p>Funding your wallet does not pay for this order. Check your Base balance,
-          return to checkout and review the final total before approving payment separately.</p>
+        <p>Funding your wallet does not pay for this order. Confirm the USDC credit to your
+          Base wallet and check the final total before paying separately at checkout.</p>
       </details>
     {%- endif -%}
   {%- endif -%}

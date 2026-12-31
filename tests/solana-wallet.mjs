@@ -357,6 +357,147 @@ test('MPP cannot revive a charge cancelled during the RPC read', async t => {
   assert.equal(mount(), undefined);
 });
 
+test('MPP rejects pending transfers and stale host state before any subscription or RPC', t => {
+  const { terms, options, response, mount, state, listener, root } = mpp(t);
+  const reply = response();
+  const valid = solanaChargeOrder(reply, terms);
+  assert.deepEqual(solanaChargeOrder(reply, { ...terms, pending: false }), valid);
+  for (const change of [{ pending: true }, { pending: 'false' }, { pending: null },
+    { chainId: 8453 }, { decimals: 18 }]) {
+    assert.equal(solanaChargeOrder(reply, { ...terms, ...change }), undefined);
+  }
+  terms.pending = true;
+  assert.equal(mount(), undefined);
+  terms.pending = false;
+  for (const guard of [() => false, () => 'yes', async () => true, () => { throw Error(); }]) {
+    options.isCurrent = guard;
+    assert.equal(mount(), undefined);
+  }
+  assert.equal(listener(), undefined);
+  assert.equal(root.childElementCount, 0);
+  assert.equal(state.calls.length, 0);
+});
+
+test('MPP discards stale shortfalls and coverage during a read even before host abort', async t => {
+  for (const covered of [false, true]) {
+    for (const change of [
+      f => { f.terms.status = 'paid'; },
+      f => { f.terms.pending = true; },
+      f => { f.terms.amount = covered ? '26000000' : '18000000'; },
+      f => { f.terms.challengeId = 'new'; },
+      f => { f.terms.recipient = system; },
+      f => { f.options.source.amount = 2n; }
+    ]) {
+      const f = mpp(t);
+      if (covered) f.state.token.amount = 25000000n;
+      f.state.afterRead = () => change(f);
+      assert.ok(f.mount());
+      assert.equal(await f.check(), undefined);
+      assert.doesNotMatch(f.root.textContent, /balance covers|USDC needed/);
+      assert.equal(f.state.calls.length, 1);
+    }
+  }
+});
+
+test('MPP stops before reading bridge input if the invoice changed on Solana', async t => {
+  const f = mpp(t);
+  let reads = 0;
+  f.options.source = { kind: 'bridge', expiresAt: f.terms.expiresAt,
+    readBridgeInput: async () => { reads++; } };
+  f.state.afterRead = () => { f.terms.pending = true; };
+  assert.ok(f.mount());
+  assert.equal(await f.check(), undefined);
+  assert.equal(reads, 0);
+  f.terms.pending = false;
+  assert.equal(await f.check(), undefined);
+  assert.equal(f.state.calls.length, 1);
+  assert.equal(reads, 0);
+});
+
+test('MPP checks the original response, payer and selection on direct and Phantom actions', async t => {
+  for (const [type, mobile] of [['click', false], ['contextmenu', true], ['auxclick', false], ['dragstart', true]]) {
+    for (const change of [
+      f => { f.terms.expiresAt += 1000; },
+      f => { f.terms.revision = 'replacement'; },
+      f => { f.reply.headers.set('WWW-Authenticate', 'Payment id="changed"'); },
+      f => { f.account.chains = ['solana:devnet']; },
+      f => { f.options.source.swapReserve = 1000000000n; },
+      f => { f.current = false; }
+    ]) {
+      const f = mpp(t);
+      f.current = true;
+      f.reply = f.response();
+      assert.ok(mountSolanaCharge(f.root, f.reply, f.terms, {
+        ...f.options, signal: f.controller.signal, accountId,
+        mobileWallet: 'phantom', isCurrent: () => f.current
+      }));
+      assert.ok(await f.check());
+      const a = f.root.querySelector(mobile ? 'a[href^="https://phantom.com/"]' : 'a');
+      assert.ok(a);
+      change(f);
+      const event = new f.root.ownerDocument.defaultView.Event(type, { bubbles: true, cancelable: true });
+      assert.equal(a.dispatchEvent(event), false);
+      assert.equal(f.root.querySelector('a'), null);
+      assert.equal(f.state.calls.length, 1);
+    }
+  }
+});
+
+test('MPP keeps a Polygon bridge tied to the selected USDC contract and input amount', async t => {
+  const market = 'https://www.bitpont.com/bridge/polygon/usdc/solana/usdc/#bridgeTicket';
+  const network = 'eip155:137';
+  const selection = { network, asset: polygon, decimals: 6, amount: '10000000' };
+  const eth = { network: 'eip155:1', asset: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
+  for (const change of [{}, eth, { amount: '9000000' }, { decimals: 18 },
+    { asset: '0x' + '0'.repeat(40) }, { chainId: 1 }]) {
+    const f = mpp(t);
+    const expiresAt = f.terms.expiresAt;
+    const token = { ...selection, ...change };
+    const source = f.options.source = { ...selection, kind: 'bridge', expiresAt,
+      readBridgeInput: async () => ({ ...token, expiresAt,
+        usdc: { ...token, accountId, units: '12000000' },
+        gas: { accountId, network: token.network, asset: '0x' + '0'.repeat(40),
+          units: '10000000000000000', requiredUnits: '50000000000000' } }) };
+    assert.ok(f.mount());
+    if (Object.keys(change).length) {
+      assert.equal(await f.check(), undefined);
+      continue;
+    }
+    assert.equal(await f.check(), market);
+    const link = f.root.querySelector('a');
+    source.network = eth.network;
+    const event = new f.root.ownerDocument.defaultView.Event('click', { bubbles: true, cancelable: true });
+    assert.equal(link.dispatchEvent(event), false);
+    assert.equal(f.root.querySelector('a'), null);
+  }
+});
+
+test('MPP rejects a payment update during wallet selection and handles missing local data', t => {
+  for (const change of [
+    f => { f.terms.pending = true; },
+    f => { f.terms.amount = '18000000'; },
+    f => { f.options.source.amount = 2n; },
+    () => { throw Error('Wallet unavailable'); }
+  ]) {
+    const f = mpp(t);
+    let first = true;
+    f.options.selected = () => {
+      if (first) {
+        first = false;
+        change(f);
+      }
+      return f.account;
+    };
+    assert.equal(f.mount(), undefined);
+    assert.equal(f.listener(), undefined);
+    assert.equal(f.state.calls.length, 0);
+  }
+  const f = mpp(t);
+  Object.defineProperty(f.options.source, 'swapReserve', { get() { throw Error('Estimate unavailable'); } });
+  assert.equal(f.mount(), undefined);
+  assert.equal(f.listener(), undefined);
+});
+
 test('MPP rejects a different local account or a stale wallet before reading balances', t => {
   const { root, response, terms, options, state, controller, mount, account } = mpp(t);
   const mismatch = { ...options, signal: controller.signal, accountId: 'other' };
@@ -373,4 +514,32 @@ test('MPP rejects a different local account or a stale wallet before reading bal
   assert.equal(removed, 1);
   assert.equal(state.calls.length, 0);
   assert.equal(root.childElementCount, 0);
+});
+
+test('skip RPC and bridge reads after the host withdraws a Solana Pay review', async () => {
+  for (const check of [() => false, () => 'yes', () => { throw Error('Checkout unavailable'); }]) {
+    const { state, options, review } = fixture();
+    let genesisReads = 0;
+    options.rpc.getGenesisHash = () => ({ send: async () => { genesisReads++; return state.genesis; } });
+    options.isCurrent = check;
+    await assert.rejects(review());
+    assert.equal(genesisReads, 0);
+    assert.equal(state.calls.length, 0);
+  }
+  for (const stage of ['balance', 'bridge']) {
+    const { state, options, review } = fixture();
+    let current = true;
+    let bridgeReads = 0;
+    const expiresAt = options.order.expiresAt;
+    options.isCurrent = () => current;
+    state.afterRead = () => { if (stage === 'balance') current = false; };
+    options.source = { kind: 'bridge', expiresAt, readBridgeInput: async () => {
+      bridgeReads++;
+      current = false;
+      return { network: 'eip155:137', expiresAt };
+    } };
+    await assert.rejects(review(), /Refresh the invoice/);
+    assert.equal(state.calls.length, 1);
+    assert.equal(bridgeReads, stage === 'balance' ? 0 : 1);
+  }
 });

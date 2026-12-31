@@ -14,7 +14,8 @@ const request = {
     maxTimeoutSeconds: 60, extra: { name: 'USD Coin', version: '2' }
   }]
 };
-const balance = { network, asset, units: '100000' };
+// The reader supplies the deadline once. Repeating a review cannot renew it.
+const balance = { network, asset, units: '100000', chainId: 8453, decimals: 6, expiresAt: Date.now() + 15000 };
 
 // Keep preview clients separate. This stub cannot produce a payment payload.
 const client = new x402Client();
@@ -32,7 +33,10 @@ client.register(network, {
 
 let review;
 client.onBeforePaymentCreation(async context => {
-  review = reviewX402(context, balance, {nativeBridges: true});
+  const settings = {nativeBridges: true};
+  const expired = {...balance, expiresAt: Date.now()};
+  assert.equal(reviewX402(context, expired, settings).state, 'balance-unknown');
+  review = reviewX402(context, balance, settings);
   return { abort: true, reason: 'Funding preview only' };
 });
 
@@ -40,6 +44,7 @@ await assert.rejects(client.createPaymentPayload(request), /Funding preview only
 assert.equal(attempted, false);
 assert.equal(review.state, 'shortfall');
 assert.equal(review.missingUnits, '150000');
+assert.equal(review.expiresAt, balance.expiresAt);
 assert.equal(review.options.length, 13);
 assert.ok(review.options.some(o => o.url === 'https://www.bitpont.com/bridge/solana/sol/base/usdc/#bridgeTicket'));
 console.log('Sample only. Short by 0.15 USDC on Base. Funding costs could exceed the shortfall.');

@@ -48,7 +48,7 @@ async function page(navigation = 'navigate', mobile = false) {
     }
   });
   const ready = [];
-  let elapsed = 0, wall = 0;
+  let elapsed = 0, wall = 0, timer;
   runInNewContext(script, {
     base, invoiceCheckout, sampleRequest, reviewGas, window, document,
     Option: class { constructor(label, value) { Object.assign(this, { label, textContent: label, value }); } },
@@ -56,9 +56,10 @@ async function page(navigation = 'navigate', mobile = false) {
     performance: { now: () => elapsed, getEntriesByType: () => [{ type: navigation }] },
     setTimeout(fn, delay) {
       if (delay === 0) ready.push(fn);
-      return {};
+      else timer = { fn, delay };
+      return timer;
     },
-    clearTimeout() {}
+    clearTimeout(handle) { if (handle === timer) timer = undefined; }
   });
   await setImmediate();
   function change(id, value) {
@@ -87,6 +88,8 @@ async function page(navigation = 'navigate', mobile = false) {
   return {
     get, change, window, document, activate, positions, copyMarket, dispatch,
     flush() { for (const fn of ready.splice(0)) fn(); },
+    advance(ms) { elapsed += ms; },
+    deadline() { return timer; },
     stall(ms = 60001) { elapsed = 60001; wall = ms; }
   };
 }
@@ -475,4 +478,57 @@ test('a late copy without its original ID cannot open or cancel a fresh review',
     assert.equal(get('open').href, bridge);
   }
   assert.match(html, /<a\b[^>]*\bid="open"[^>]*\bdata-bitpont-invoice-market\b/);
+});
+
+test('expired balances suppress USDC and gas markets even when the stale reading covered the bill', async () => {
+  for (const value of ['expired', 'expired-full']) {
+    for (const gas of ['0', '100000000000000']) {
+      const { get, change, copyMarket } = await page();
+      const copy = copyMarket();
+      change('funds', value);
+      change('gas', gas);
+      await get('check').onclick();
+      assert.equal(get('amount').textContent, 'Unable to verify');
+      assert.equal(get('open').href, undefined);
+      assert.equal(copy.href, undefined);
+      change('funds', '18000000');
+      await get('check').onclick();
+      assert.ok(get('open').href);
+    }
+  }
+});
+
+test('a brief balance limits the original, summary and gas bridge even if the wall clock lags', async () => {
+  for (const gas of ['0', '100000000000000']) {
+    for (const [type, button] of [['click', 0], ['auxclick', 1], ['contextmenu', 2], ['dragstart', 0]]) {
+      const { get, change, activate, advance, deadline, copyMarket } = await page();
+      change('funds', 'brief');
+      change('gas', gas);
+      await get('check').onclick();
+      assert.ok(get('open').href);
+      assert.ok(deadline().delay > 0 && deadline().delay <= 3000);
+      const copy = copyMarket();
+      advance(3000);
+      assert.equal(activate(type, button), true);
+      assert.equal(get('open').href, undefined);
+      assert.equal(copy.href, undefined);
+      assert.equal(get('amount').textContent, 'Check again');
+    }
+  }
+});
+
+test('a discounted order loses its covered message when the balance expires or checkout is hidden', async () => {
+  const { get, change, deadline, window } = await page();
+  change('invoice', 'discount');
+  change('funds', 'brief');
+  await get('check').onclick();
+  assert.equal(get('amount').textContent, 'Balance sufficient');
+  assert.ok(deadline().delay > 0 && deadline().delay <= 3000);
+  deadline().fn();
+  assert.equal(get('amount').textContent, 'Check again');
+  await get('check').onclick();
+  assert.equal(get('amount').textContent, 'Balance sufficient');
+  window.dispatchEvent(new Event('pagehide'));
+  assert.equal(get('amount').textContent, 'Check again');
+  assert.equal(deadline(), undefined);
 });

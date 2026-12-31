@@ -7,11 +7,12 @@ A shopper needs 25 USDC on Base and has 18. If they select ETH on Base, the pane
 Use a dedicated empty element and the app’s existing [Wagmi connection](https://wagmi.sh/core/api/actions/getConnection). Confirm the customer wants to check balances. Verify that the request is unpaid, unexpired and has no pending transfer or approval. Independently validate the merchant, payer and payment terms. For a bridge, confirm the payer controls the same address on both networks, including any contract wallet deployment.
 
 ```js
-import { erc20PaymentOrder } from './erc20-request.mjs';
+import { erc20PaymentReview } from './erc20-request.mjs';
 import { mountWagmiFunding } from './wagmi.mjs';
 
-export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
-  const order = erc20PaymentOrder(verifiedUri, invoice);
+export function offerBridge(root, config, payer, verifiedUri, invoice, choice, { allowSourceChain = false } = {}) {
+  const review = erc20PaymentReview(verifiedUri, invoice);
+  const order = review?.order;
   if (!order || order.network !== 'eip155:8453' || !choice ||
       (choice.chainId !== undefined && choice.chainId !== 42161) ||
       (choice.token !== undefined && choice.token !== 'USDC')) return;
@@ -23,8 +24,8 @@ export function offerBridge(root, config, payer, verifiedUri, invoice, choice) {
     'reviewId', 'usdcUnits', 'sourceReserveWei', 'estimateExpiresAt', 'openInMetaMask'];
   const selected = fields.map(key => choice[key]);
   return mountWagmiFunding(root, {
-    config, payer, order: payment,
-    isCurrent: () => Object.keys(payment).every(key => invoice[key] === payment[key]) &&
+    config, payer, order: payment, allowSourceChain,
+    isCurrent: () => review.isCurrent() &&
       fields.every((key, index) => choice[key] === selected[index]),
     mobileWallet: choice.openInMetaMask === true ? 'metamask' : undefined,
     source: {
@@ -44,7 +45,7 @@ See the [EIP-681 request requirements](THIRDWEB.md) for the invoice fields. A ch
 
 When a coupon drops a 25 USDC invoice to 18 USDC and the shopper already holds 18 USDC, remove the old funding offer. Recheck the new invoice before showing any link. Supply `status: 'open'` for an unpaid order. The adapter rejects other explicit statuses. If supplied, the payer must match the connected account and the quote's `reviewId` must match the invoice's nonempty local string.
 
-The adapter rechecks the order and estimate during balance reads and on direct or wallet link activation. When passing copies, use a synchronous `isCurrent` callback that returns exactly `true` only for the current checkout. The example detects edits in place. Destroy the panel before replacing the original objects, starting a payment or changing the method.
+The adapter rechecks the order and estimate during balance reads and on direct or wallet link activation. When passing copies, use a synchronous `isCurrent` callback that returns exactly `true` only for the current checkout. The example rechecks the original invoice, including any numeric `chainId`, `pending` flag and revision, even on the source network. Destroy the panel before replacing the original objects, starting a payment or changing the method.
 
 Amounts and reserves are positive integer strings in atomic units. Use six decimals for native USDC, 18 for Binance-Peg USDC and 18 for EVM gas tokens. The host supplies a fresh reserve for gas and any additional native source charges. Include payment gas for a local swap and verify destination gas separately for a bridge. Both deadlines are Unix milliseconds.
 
@@ -58,28 +59,13 @@ Amounts and reserves are positive integer strings in atomic units. Use six decim
 By default the connected wallet must be on the payment network. If the payer has native USDC on Arbitrum One and an unpaid Base invoice, the app can also offer a review while the wallet is still on Arbitrum. Confirm the payer controls the same address on both networks. Ask which source to use. Check both RPC configurations independently.
 
 ```js
-// After the payer chooses native Arbitrum USDC for an existing Base order.
-const fields = ['chainId', 'token', 'network', 'asset', 'decimals', 'accountId', 'payer',
-  'reviewId', 'usdcUnits', 'sourceReserveWei', 'estimateExpiresAt'];
-const selected = fields.map(key => choice[key]);
-const panel = mountWagmiFunding(root, {
-  config, payer, order, allowSourceChain: true,
-  isCurrent: () => (choice.chainId === undefined || choice.chainId === 42161) &&
-    (choice.token === undefined || choice.token === 'USDC') &&
-    fields.every((key, index) => choice[key] === selected[index]),
-  source: {
-    chainId: 42161, token: 'USDC',
-    accountId: choice.accountId, payer: choice.payer, reviewId: choice.reviewId,
-    network: choice.network,
-    decimals: choice.decimals === undefined ? 6 : choice.decimals,
-    asset: choice.asset === undefined ? '0xaf88d065e77c8cc2239327c5edb3a432268e5831' : choice.asset,
-    amount: choice.usdcUnits, gasReserve: choice.sourceReserveWei,
-    expiresAt: choice.estimateExpiresAt
-  }
+// Use the same verified request and live invoice as in offerBridge above.
+const panel = offerBridge(root, config, payer, verifiedUri, invoice, choice, {
+  allowSourceChain: true
 });
 ```
 
-For Arbitrum, a source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional for native USDC and gas tokens. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
+Set `choice.asset` to `0xaf88d065e77c8cc2239327c5edb3a432268e5831` and `choice.decimals` to `6` from the verified selection. For Arbitrum, a source connection requires the exact [native USDC contract](https://developers.circle.com/stablecoins/usdc-contract-addresses) and six decimals. USDC.e and native gas inputs are excluded from this mode. With the wallet on the payment network, metadata remains optional for native USDC and gas tokens. Any supplied contract and decimals must match the selected input. For native gas inputs the asset marker is the zero address and the decimal count is 18. Rebuild the source estimate when the selection changes.
 
 **Check funding balances** reads the destination from the verified order first. For example, 18 USDC against 25 on Base leaves 7 USDC to cover. Check the [Arbitrum to Base bridge](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken) only if the selected source covers the input and reserve. Recheck the live minimum against the gap. Fund the payer's own wallet and verify credit before a separate checkout. The adapter never requests a network change or a signature. A connection change clears the review even when the new network is Base.
 

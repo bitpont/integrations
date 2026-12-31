@@ -2,7 +2,45 @@
 // checkout terms. No QR scanning, network calls or transaction construction.
 import { parseFundingOrder } from './funding.mjs';
 
-export function erc20PaymentOrder(uri, checkout) {
+const fields = ['id', 'revision', 'reviewId', 'network', 'chainId', 'asset', 'decimals',
+  'recipient', 'amount', 'accountId', 'payer', 'status', 'pending', 'expiresAt'];
+
+// Merchant data stays local. A detached order only describes this instant.
+export function erc20PaymentOrder(uri, invoice) {
+  return erc20PaymentReview(uri, invoice)?.order;
+}
+
+// Pass isCurrent to the panel so reads and navigation still check the invoice
+// after the host has copied its terms. Replace the review when replacing it.
+export function erc20PaymentReview(uri, invoice) {
+  if (!invoice || typeof invoice !== 'object') return;
+  let checkout;
+  try {
+    checkout = Object.fromEntries(fields.map(key => [key, invoice[key]]));
+  } catch {
+    return;
+  }
+  const order = matchPayment(uri, checkout);
+  if (!order) return;
+
+  let current = true;
+  function isCurrent() {
+    if (!current) return false;
+    try {
+      current = fields.every(key => invoice[key] === checkout[key]) && checkout.expiresAt > Date.now();
+    } catch {
+      current = false;
+    }
+    return current;
+  }
+  if (isCurrent()) return { order, isCurrent };
+}
+
+function matchPayment(uri, checkout) {
+  if ((checkout.status !== undefined && checkout.status !== 'open') ||
+      (checkout.pending !== undefined && checkout.pending !== false) ||
+      (checkout.chainId !== undefined && (!Number.isSafeInteger(checkout.chainId) ||
+        'eip155:' + checkout.chainId !== checkout.network))) return;
   if (typeof uri !== 'string' || uri.length > 512 || /[\x00-\x20\x7f#]/.test(uri)) return;
   const terms = parseFundingOrder(checkout, 'usdc');
   if (!terms || !terms.to.network.startsWith('eip155:') || checkout.expiresAt <= Date.now()) return;
