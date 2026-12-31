@@ -12,6 +12,8 @@ This independent Bitpont example targets the [CoderPress gateway 2.0.0](https://
 
 ## Install on staging
 
+For version 1.3.0, [download bitpont-base-blocks.zip](https://github.com/bitpont/integrations/releases/download/v1.3.0/bitpont-base-blocks.zip) and verify its SHA-256 against [SHA256SUMS](https://github.com/bitpont/integrations/releases/download/v1.3.0/SHA256SUMS) before uploading it on staging. Use only one add-on per checkout type.
+
 For a Bitpont pull request that changes [the plugin](bitpont-base-blocks.php), [browser script](checkout.js) or [packager](package.py), sign in to GitHub. Open the successful **Check integrations** pull request run for the revision you reviewed. Download **bitpont-base-blocks.zip** from **Artifacts** within seven days. Compare its SHA-256 with the value in **Build and verify Checkout Blocks for staging** in that same run.
 
 For a fork, an expired download or a local review, [build the matching installer](#check-an-upgrade-or-build-from-source) from the same revision.

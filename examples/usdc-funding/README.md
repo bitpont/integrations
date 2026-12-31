@@ -385,7 +385,7 @@ snapshot.source.usdc = { accountId, network: arb.network, asset: arb.asset, unit
 const alternative = reviewGasSource(order, snapshot);
 ```
 
-Serve [source-panel.mjs](source-panel.mjs) beside [funding.mjs](funding.mjs) from your own site. Both are repository examples, outside the 1.2.0 ZIP. Give the panel an empty container and supply your own read-only callback.
+Serve [source-panel.mjs](source-panel.mjs) beside [funding.mjs](funding.mjs) from your own site. Use both files from the same revision of the repository or the extracted Partner Kit 1.3.0. Give the panel an empty container and supply your own read-only callback.
 
 ```js
 import { mountGasReview } from './source-panel.mjs';

@@ -1,5 +1,17 @@
 # Bitpont Integrations releases
 
+## 1.3.0
+
+[Connect an AI client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a widget](https://www.bitpont.com/developers/widgets/) · [Choose your download](https://github.com/bitpont/integrations/blob/v1.3.0/DOWNLOADS.md)
+
+- Use the Partner Kit for widgets, the quote relay, Safe payout reviews and Solana Pay wallet examples. Telegram and Discord bots can offer new Base ETH and BNB Smart Chain stablecoin routes. The widget keeps a direct market link if its script fails to load. Quote checks now reject outputs outside the destination token’s range.
+- Try the hosted examples or nine agent settings. Use the Postman collection for one network lookup or import an n8n workflow to check a USDC contract or request a SOL quote.
+- Review optional funding steps for Stripe, BTCPay, Coinbase Business, Shopify Dawn and Safe using the individual downloads. For WooCommerce staging, choose the matching Classic or Checkout Blocks ZIP.
+
+Bitpont is a LiMiT product and can earn [fees](https://www.bitpont.com/fees/). Use Bitpont.com to check current quotes and review wallet actions. Funding a wallet and paying a merchant are separate steps. These examples do not confirm payment.
+
+**Upgrade** · Replace the widget and relay together, clear cached scripts and copy the embed again from Studio to get the fallback link. Install only the matching plugin ZIP in WordPress. Check the downloaded files against `SHA256SUMS`.
+
 ## 1.2.0
 
 - Use the widget and relay together for quotes from Bitpont API 1.36.0 and 1.37.0. The widget keeps the market link available when a quote expires.

@@ -1,4 +1,6 @@
-# Bitpont Partner Kit 1.2.0
+# Bitpont Partner Kit 1.3.0
+
+[Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Build a widget](https://www.bitpont.com/developers/widgets/) · [Get individual integrations](https://github.com/bitpont/integrations/blob/v1.3.0/DOWNLOADS.md)
 
 ## Connect an AI assistant
 
@@ -46,7 +48,7 @@ For USD stores using CoderPress Coinbase Business Gateway 2.0.0, follow the [sta
 php examples/wordpress/coinbase/package.php bitpont-base-help.zip
 ```
 
-The command tests the checkout and creates a plugin containing only the add-on and license. Upload only `bitpont-base-help.zip` to your staging store. The optional links leave order confirmation with the gateway. Checkout Blocks are unsupported.
+The command tests the checkout and creates a plugin containing only the add-on and license. Upload only `bitpont-base-help.zip` to your staging store. The optional links leave order confirmation with the gateway. For a Checkout Block, use the [separate Blocks add-on](https://github.com/bitpont/integrations/blob/v1.3.0/examples/wordpress/coinbase-blocks/README.md) instead.
 
 ## Review a Solana Pay shortfall
 

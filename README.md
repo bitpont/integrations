@@ -8,6 +8,8 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 
 **Looking for a connector?** [Find an example by tool](examples/hosted/README.md) or [run a public market lookup](https://www.bitpont.com/api/v1/read/gmx.markets). The examples include configuration files, notebooks and data connectors. Start without a wallet.
 
+**Use a ready-made integration** · [Choose a download](DOWNLOADS.md) · [Try Widget Studio](https://www.bitpont.com/developers/widgets/) · [Open the API explorer](https://www.bitpont.com/developers/api-reference/)
+
 ## Connect an AI agent to Bitpont
 
 [Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
@@ -86,7 +88,9 @@ The integrations do not receive private keys, sign transactions or execute trade
 
 [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
-Upgrade the widget and relay together. Version 1.2.0 accepts Bitpont API 1.37.0 quotes, checks provider fee disclosures and keeps a market link available after a quote expires. Verify the ZIP against the [release checksum](#verify-a-release) and refresh cached scripts.
+Version 1.3.0 includes [Safe payout reviews](PARTNERS.md#safe-treasury) and [classic WooCommerce checkout help](examples/wordpress/coinbase/README.md) for USDC on Base. For a Solana USDC payment, see the [Wallet Standard example](examples/usdc-funding/SOLANA-WALLET.md). The Partner Kit is a source archive. For a staging store, choose the [classic or Checkout Blocks plugin](DOWNLOADS.md#checkout-and-wallets) that matches your checkout.
+
+Verify the ZIP against the [release checksum](#verify-a-release), upgrade the widget and relay together and clear cached scripts. Copy the full embed again from the bundled Studio to keep a direct market link visible if the widget script cannot load.
 
 **Moving from v1.1.3** · The example in `plugins/mcp.example.json` connects to hosted discovery. If a client loads that file directly, save its existing settings before upgrading. The [local adapter](plugins/README.md#local-adapter) remains available for workflows that use the six local tool names.
 
@@ -362,7 +366,7 @@ On subsequent runs, start with `npm test`. It builds the four browser assets und
 
 ## Verify a release
 
-Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/releases). Compare its SHA-256 with the value in the [verification workflow](.github/workflows/verify-release.yml) for that tag before extracting it. On Linux, run `sha256sum Bitpont-Partner-Kit-1.2.0.zip`. On macOS, use `shasum -a 256 Bitpont-Partner-Kit-1.2.0.zip`.
+Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/releases). Compare its SHA-256 with the value in the [verification workflow](.github/workflows/verify-release.yml) for that tag before extracting it. On Linux, run `sha256sum Bitpont-Partner-Kit-1.3.0.zip`. On macOS, use `shasum -a 256 Bitpont-Partner-Kit-1.3.0.zip`.
 
 For maintainers, build and test the ZIP twice from clean checkouts. Add the matching digest to the verification workflow and the upgrade notes to the changelog. When a version change reaches `main`, CI checks the digest and tests the archive before attaching it to a new GitHub release. The release job includes the checksum in the notes and triggers a second check of the published download. To repeat a check, run **Verify published Partner Kit** from the main branch and select the tag.
 
