@@ -2,6 +2,8 @@
 
 [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Open the API explorer](https://www.bitpont.com/developers/api-reference/) · [Preview a widget](https://www.bitpont.com/developers/widgets/)
 
+**New on main** · [Read 16 Bitpont sources with Node-RED, Postman or DuckDB](examples/hosted/protocols/README.md). Start with [Hyperliquid markets](https://www.bitpont.com/perps/hyperliquid/) or [Phoenix on Solana](https://www.bitpont.com/perps/markets/phoenix/). Use the [latest examples ZIP](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-Hosted-Examples.zip) for these additions. The versioned downloads below retain their original contents.
+
 **Try the service first.** Open [GMX markets on Arbitrum](https://www.bitpont.com/api/v1/read/gmx.markets) and find a market in `data.markets`. The [Node-RED example](examples/hosted/data/Bitpont-Node-RED-GMX.json) reads this data. The [LlamaIndex notebook](examples/hosted/clients/Bitpont-LlamaIndex.ipynb) shows how to discover the operation through MCP.
 
 [Version 1.3.0](https://github.com/bitpont/integrations/releases/tag/v1.3.0) includes the following downloads. Choose just the file you need. Check the file against [SHA256SUMS](https://github.com/bitpont/integrations/releases/download/v1.3.0/SHA256SUMS) before importing it. On Windows run `Get-FileHash .\filename.zip`. On Linux run `sha256sum filename.zip`.

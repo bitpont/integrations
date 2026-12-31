@@ -2,7 +2,9 @@
 
 [Connect an AI client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Open the API explorer](https://www.bitpont.com/developers/api-reference/) · [Download these examples](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-Hosted-Examples.zip)
 
-Start with [GMX markets on Arbitrum](https://www.bitpont.com/api/v1/read/gmx.markets). The response contains an array in `data.markets`. Use the address to identify a market and the symbol to label it. You can try the same lookup in [Node-RED](data/Bitpont-Node-RED-GMX.json) or [LlamaIndex](clients/Bitpont-LlamaIndex.ipynb).
+Start with [Hyperliquid markets](https://www.bitpont.com/perps/hyperliquid/) and the [Phoenix contract directory](https://www.bitpont.com/perps/markets/phoenix/). [Import 16 public reads in Node-RED or Postman](protocols/README.md) or compare the SOL identifiers in DuckDB. The same examples cover Jupiter Lend, Aave, Morpho, Pendle, Ostium, Boros and other markets.
+
+For a single API request, open [GMX markets on Arbitrum](https://www.bitpont.com/api/v1/read/gmx.markets). The response contains an array in `data.markets`. Use the address to identify a market and the symbol to label it. You can try the same lookup in [Node-RED](data/Bitpont-Node-RED-GMX.json) or [LlamaIndex](clients/Bitpont-LlamaIndex.ipynb).
 
 For a terminal example, run the following command from this directory with Python 3.10 or later. It compares USDC addresses on four networks using public data. It requires no additional packages, wallet or API key.
 

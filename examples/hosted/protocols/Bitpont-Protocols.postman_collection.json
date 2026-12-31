@@ -1,0 +1,534 @@
+{
+  "info": {
+    "name": "Bitpont | Protocol reads",
+    "description": "Select one read. Review the Tests tab after sending. Phoenix returns a public contract directory. Follow the market link to review current terms on Bitpont.com. Space requests by at least 2.2 seconds when running the full collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const sources = {",
+          "  \"hyperliquid\": {",
+          "    \"title\": \"Hyperliquid perps\",",
+          "    \"resource\": \"hyperliquid.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/hyperliquid.markets\",",
+          "    \"page\": \"https://www.bitpont.com/perps/hyperliquid/\",",
+          "    \"list\": \"markets\",",
+          "    \"key\": \"key\",",
+          "    \"label\": \"label\",",
+          "    \"fields\": [",
+          "      \"coin\",",
+          "      \"kind\",",
+          "      \"dex\",",
+          "      \"mark\",",
+          "      \"funding\",",
+          "      \"stale\",",
+          "      \"delisted\"",
+          "    ]",
+          "  },",
+          "  \"btc-book\": {",
+          "    \"title\": \"Hyperliquid BTC book\",",
+          "    \"resource\": \"hyperliquid.book\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/hyperliquid.book?market=perp%3A0\",",
+          "    \"page\": \"https://www.bitpont.com/perps/hyperliquid/btc/\",",
+          "    \"list\": \"levels\",",
+          "    \"key\": \"market\",",
+          "    \"label\": \"coin\",",
+          "    \"fields\": []",
+          "  },",
+          "  \"phoenix\": {",
+          "    \"title\": \"Phoenix on Solana\",",
+          "    \"page\": \"https://www.bitpont.com/perps/markets/phoenix/\",",
+          "    \"url\": \"https://www.bitpont.com/perps/markets/phoenix/index.md\",",
+          "    \"resource\": null",
+          "  },",
+          "  \"ostium\": {",
+          "    \"title\": \"Ostium\",",
+          "    \"resource\": \"ostium.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/ostium.markets\",",
+          "    \"page\": \"https://www.bitpont.com/perps/ostium/\",",
+          "    \"list\": \"rows\",",
+          "    \"key\": \"pairId\",",
+          "    \"label\": \"from\",",
+          "    \"fields\": [",
+          "      \"from\",",
+          "      \"to\",",
+          "      \"feed\",",
+          "      \"listed\"",
+          "    ]",
+          "  },",
+          "  \"boros\": {",
+          "    \"title\": \"Boros\",",
+          "    \"resource\": \"boros.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/boros.markets\",",
+          "    \"page\": \"https://www.bitpont.com/derivatives/boros/markets/\",",
+          "    \"list\": \"markets\",",
+          "    \"key\": \"marketId\",",
+          "    \"label\": \"name\",",
+          "    \"fields\": [",
+          "      \"address\",",
+          "      \"maturity\",",
+          "      \"isolatedOnly\"",
+          "    ]",
+          "  },",
+          "  \"derive\": {",
+          "    \"title\": \"Derive options\",",
+          "    \"resource\": \"options.contracts\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/options.contracts?currency=BTC&limit=5\",",
+          "    \"page\": \"https://www.bitpont.com/options/\",",
+          "    \"list\": \"items\",",
+          "    \"key\": \"instrument_name\",",
+          "    \"label\": \"instrument_name\",",
+          "    \"fields\": [",
+          "      \"tick_size\",",
+          "      \"is_active\",",
+          "      \"scheduled_deactivation\"",
+          "    ]",
+          "  },",
+          "  \"jupiter\": {",
+          "    \"title\": \"Jupiter Lend vaults\",",
+          "    \"resource\": \"jupiter-lending.vaults\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/jupiter-lending.vaults\",",
+          "    \"page\": \"https://www.bitpont.com/earn/solana/borrow/\",",
+          "    \"list\": \"vaults\",",
+          "    \"key\": \"id\",",
+          "    \"label\": \"collateral\",",
+          "    \"fields\": [",
+          "      \"debt\",",
+          "      \"vaultAddress\",",
+          "      \"registeredMarket\"",
+          "    ]",
+          "  },",
+          "  \"solana\": {",
+          "    \"title\": \"Solana Earn\",",
+          "    \"resource\": \"solana-earn.products\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/solana-earn.products\",",
+          "    \"page\": \"https://www.bitpont.com/earn/solana/\",",
+          "    \"list\": \"products\",",
+          "    \"key\": \"id\",",
+          "    \"label\": \"name\",",
+          "    \"fields\": [",
+          "      \"provider\",",
+          "      \"providerName\",",
+          "      \"asset\",",
+          "      \"symbol\",",
+          "      \"rate\"",
+          "    ]",
+          "  },",
+          "  \"marinade\": {",
+          "    \"title\": \"Marinade\",",
+          "    \"resource\": \"marinade.state\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/marinade.state\",",
+          "    \"page\": \"https://www.bitpont.com/earn/solana/marinade/\",",
+          "    \"list\": null,",
+          "    \"key\": \"mint\",",
+          "    \"label\": \"provider\",",
+          "    \"fields\": [",
+          "      \"program\",",
+          "      \"supply\",",
+          "      \"paused\"",
+          "    ]",
+          "  },",
+          "  \"aave\": {",
+          "    \"title\": \"Aave on Ethereum\",",
+          "    \"resource\": \"aave.reserve\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/aave.reserve?network=ethereum\",",
+          "    \"page\": \"https://www.bitpont.com/earn/ethereum/aave/usdc/\",",
+          "    \"list\": null,",
+          "    \"key\": \"asset\",",
+          "    \"label\": \"symbol\",",
+          "    \"fields\": [",
+          "      \"chainId\",",
+          "      \"pool\",",
+          "      \"apy\",",
+          "      \"decimals\"",
+          "    ]",
+          "  },",
+          "  \"morpho\": {",
+          "    \"title\": \"Morpho on Base\",",
+          "    \"resource\": \"morpho.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/morpho.markets?network=base\",",
+          "    \"page\": \"https://www.bitpont.com/earn/base/borrow/\",",
+          "    \"list\": \"markets\",",
+          "    \"key\": \"id\",",
+          "    \"label\": \"id\",",
+          "    \"fields\": [",
+          "      \"network\",",
+          "      \"params\",",
+          "      \"loan\",",
+          "      \"collateral\"",
+          "    ]",
+          "  },",
+          "  \"pendle\": {",
+          "    \"title\": \"Pendle on Ethereum\",",
+          "    \"resource\": \"pendle.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum\",",
+          "    \"page\": \"https://www.bitpont.com/earn/pendle/markets/ethereum/\",",
+          "    \"list\": \"markets\",",
+          "    \"key\": \"address\",",
+          "    \"label\": \"name\",",
+          "    \"fields\": [",
+          "      \"protocol\",",
+          "      \"expiry\",",
+          "      \"impliedApy\"",
+          "    ]",
+          "  },",
+          "  \"spark\": {",
+          "    \"title\": \"SparkLend\",",
+          "    \"resource\": \"sparklend.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/sparklend.markets\",",
+          "    \"page\": \"https://www.bitpont.com/earn/ethereum/sparklend/\",",
+          "    \"list\": \"rows\",",
+          "    \"key\": \"asset\",",
+          "    \"label\": \"symbol\",",
+          "    \"fields\": [",
+          "      \"decimals\",",
+          "      \"receipt\"",
+          "    ]",
+          "  },",
+          "  \"fluid\": {",
+          "    \"title\": \"Fluid Credit\",",
+          "    \"resource\": \"fluid-credit.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/fluid-credit.markets\",",
+          "    \"page\": \"https://www.bitpont.com/earn/ethereum/fluid-credit/\",",
+          "    \"list\": \"rows\",",
+          "    \"key\": \"vault\",",
+          "    \"label\": \"vaultId\",",
+          "    \"fields\": [",
+          "      \"supported\",",
+          "      \"reason\",",
+          "      \"collateral\",",
+          "      \"debt\"",
+          "    ]",
+          "  },",
+          "  \"llamalend\": {",
+          "    \"title\": \"Curve LlamaLend\",",
+          "    \"resource\": \"llamalend.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/llamalend.markets\",",
+          "    \"page\": \"https://www.bitpont.com/earn/ethereum/llamalend/\",",
+          "    \"list\": \"rows\",",
+          "    \"key\": \"vault\",",
+          "    \"label\": \"index\",",
+          "    \"fields\": [",
+          "      \"asset\",",
+          "      \"collateral\",",
+          "      \"controller\"",
+          "    ]",
+          "  },",
+          "  \"gmx\": {",
+          "    \"title\": \"GMX on Arbitrum\",",
+          "    \"resource\": \"gmx.markets\",",
+          "    \"url\": \"https://www.bitpont.com/api/v1/read/gmx.markets\",",
+          "    \"page\": \"https://www.bitpont.com/perps/arbitrum/\",",
+          "    \"list\": \"markets\",",
+          "    \"key\": \"address\",",
+          "    \"label\": \"symbol\",",
+          "    \"fields\": [",
+          "      \"id\",",
+          "      \"index\",",
+          "      \"long\",",
+          "      \"short\"",
+          "    ]",
+          "  }",
+          "}",
+          "function readPage(source, text) {",
+          "  const check = (v, message) => { if (!v) throw new Error(source.title + ': ' + message) }",
+          "  const base = { source: source.title, url: source.url, page: source.page, fetchedAt: new Date().toISOString() }",
+          "  if (source.resource === null) {",
+          "    // Phoenix is published in Bitpont's Markdown directory. Never infer the venue",
+          "    // of a different resource, or interpret rounded directory prices as quotes.",
+          "    const expected = text.match(/Browse ([0-9]+) contracts/)",
+          "    const rows = []",
+          "    for (const line of text.split('\\n')) {",
+          "      if (!/^\\|\\s*\\d+\\s*\\|/.test(line)) continue",
+          "      const match = line.match(/^\\|\\s*\\d+\\s*\\|\\s*\\[([^\\]\\n]+)\\]\\(<(https:\\/\\/www\\.bitpont\\.com\\/perps\\/markets\\/[a-z0-9-]+\\/)>\\)\\s*\\|\\s*Phoenix Solana\\s*\\|/)",
+          "      check(match, 'unexpected Phoenix contract or link')",
+          "      rows.push({ id: match[2], label: match[1], page: match[2], fields: { venue: 'Phoenix', network: 'Solana' } })",
+          "    }",
+          "    check(expected && rows.length > 0 && rows.length === Number(expected[1]) &&",
+          "      new Set(rows.map(r => r.id)).size === rows.length, 'incomplete or changed directory')",
+          "    return { ...base, kind: 'directory', observedAt: null, next: null, rows }",
+          "  }",
+          "",
+          "  const result = JSON.parse(text)",
+          "  check(result.resource === source.resource && result.state === 'available', 'wrong or unavailable resource')",
+          "  const data = result.data",
+          "  check(data && data.stale !== true && result.freshness !== 'stale', 'missing or stale response')",
+          "  const meta = { ...base, kind: 'api', observedAt: result.observedAt ?? null,",
+          "    freshness: result.freshness ?? null, next: result.pagination?.next ?? data.nextCursor ?? data.nextPage ?? null,",
+          "    unavailable: data.unavailable ?? data.failures ?? [], complete: data.complete ?? null,",
+          "    providers: data.providers ?? [] }",
+          "",
+          "  if (source.resource === 'hyperliquid.book') {",
+          "    check(data.market === 'perp:0' && data.coin === 'BTC', 'unexpected book identity')",
+          "    check(data.levels?.length === 2, 'missing side')",
+          "    const rows = []",
+          "    for (const [index, side] of ['bid', 'ask'].entries()) {",
+          "      const levels = data.levels[index]",
+          "      check(Array.isArray(levels) && levels.length, 'empty ' + side)",
+          "      levels.forEach((v, i) => {",
+          "        for (const value of [v.px, v.sz]) check(typeof value === 'string' &&",
+          "          /^\\d+(?:\\.\\d+)?$/.test(value) && /[1-9]/.test(value), 'unexpected level')",
+          "        rows.push({ id: 'perp:0/' + side + '/' + i, label: 'BTC ' + side, page: source.page,",
+          "          fields: { market: data.market, side, level: i, px: v.px, sz: v.sz, time: data.time } })",
+          "      })",
+          "    }",
+          "    return { ...meta, rows }",
+          "  }",
+          "",
+          "  const items = source.list ? data[source.list] : [data]",
+          "  check(Array.isArray(items) && items.length, 'empty page')",
+          "  const rows = items.map(item => {",
+          "    const id = item[source.key]",
+          "    check((typeof id === 'string' && id.trim()) || Number.isSafeInteger(id), 'missing identifier')",
+          "    const fields = {}",
+          "    for (const field of source.fields) if (Object.hasOwn(item, field)) fields[field] = item[field]",
+          "    return { id: String(id), label: String(item[source.label] ?? id), page: source.page, fields }",
+          "  })",
+          "  check(new Set(rows.map(r => r.id)).size === rows.length, 'duplicate identifier')",
+          "  return { ...meta, rows }",
+          "}",
+          "pm.test('Returns a matching Bitpont resource with identifiable rows', function () {",
+          "  pm.response.to.have.status(200)",
+          "  const source = Object.values(sources).find(s => s.title === pm.info.requestName)",
+          "  const data = readPage(source, pm.response.text())",
+          "  pm.expect(data.rows.length).to.be.above(0)",
+          "  console.log(data.source, data.rows.length, 'rows in this response', data.page, 'observed at', data.observedAt, 'next page', !!data.next)",
+          "})"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Hyperliquid perps",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/hyperliquid.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/perps/hyperliquid/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Hyperliquid BTC book",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/hyperliquid.book?market=perp%3A0",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/perps/hyperliquid/btc/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phoenix on Solana",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/perps/markets/phoenix/index.md",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/perps/markets/phoenix/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/markdown"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ostium",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/ostium.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/perps/ostium/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Boros",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/boros.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/derivatives/boros/markets/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Derive options",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/options.contracts?currency=BTC&limit=5",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/options/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jupiter Lend vaults",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/jupiter-lending.vaults",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/solana/borrow/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Solana Earn",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/solana-earn.products",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/solana/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Marinade",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/marinade.state",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/solana/marinade/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Aave on Ethereum",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/aave.reserve?network=ethereum",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/ethereum/aave/usdc/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Morpho on Base",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/morpho.markets?network=base",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/base/borrow/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pendle on Ethereum",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/pendle/markets/ethereum/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SparkLend",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/sparklend.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/ethereum/sparklend/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Fluid Credit",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/fluid-credit.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/ethereum/fluid-credit/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Curve LlamaLend",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/llamalend.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/earn/ethereum/llamalend/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GMX on Arbitrum",
+      "request": {
+        "method": "GET",
+        "url": "https://www.bitpont.com/api/v1/read/gmx.markets",
+        "description": "Open on Bitpont.com — https://www.bitpont.com/perps/arbitrum/",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    }
+  ]
+}
