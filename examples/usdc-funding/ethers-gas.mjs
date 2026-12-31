@@ -57,12 +57,13 @@ export function mountEthersGas(root, options) {
   }
   const { to, accountId } = terms;
   const targetId = Number(to.network.slice('eip155:'.length));
+  if (gas.chainId !== undefined && gas.chainId !== targetId) return;
 
-  const shared = ['network', 'amount', 'accountId', 'payer', 'reviewId', 'expiresAt'];
+  const shared = ['network', 'chainId', 'amount', 'accountId', 'payer', 'reviewId', 'expiresAt'];
   const sameOrder = unchanged(order, [...shared, 'asset', 'recipient', 'status', 'decimals']);
   const sameGas = unchanged(gas, [...shared, 'paidBy', 'requiredWei', 'recipient', 'decimals']);
   const sameSource = unchanged(source, [
-    ...shared, 'provider', 'chainId', 'token', 'asset', 'decimals', 'reserveWei', 'focusSourceToken'
+    ...shared, 'provider', 'token', 'asset', 'decimals', 'reserveWei', 'focusSourceToken'
   ]);
   let disposed = false;
   function isCurrent() {

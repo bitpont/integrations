@@ -192,3 +192,27 @@ test('the gas review compares USDC in millionths and native ETH in wei', () => {
   data.snapshot.source.accountId = 'previous-session';
   assert.equal(check(data).state, 'check-source');
 });
+
+test('gas funding checks the chain of the payment and each required source read independently', () => {
+  const data = fixture(base, ethereum, ethereum.asset);
+  const { order, snapshot } = data;
+  const { usdc, gas, source } = snapshot;
+  const expected = check(data);
+  assert.equal(expected.state, 'shortfall');
+  for (const [entry, chain, state] of [
+    [order, 8453, 'unsupported'], [usdc, 8453, 'unknown'], [gas, 8453, 'unknown'],
+    [source, 1, 'check-source'], [source.gas, 1, 'check-source'], [source.usdc, 1, 'check-source']
+  ]) {
+    entry.chainId = chain === 1 ? 8453 : 1;
+    const result = check(data);
+    assert.equal(result.state, state);
+    assert.equal(result.url, undefined);
+    entry.chainId = chain;
+    assert.deepEqual(check(data), expected);
+  }
+  gas.units = gas.requiredWei;
+  source.chainId = 8453;
+  assert.equal(check(data).state, 'covered');
+  gas.chainId = 1;
+  assert.equal(check(data).state, 'unknown');
+});

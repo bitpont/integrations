@@ -231,3 +231,39 @@ test('both Binance-Peg markets require consistent source identity and BNB units'
     assert.equal(check(data).state, 'shortfall');
   }
 });
+
+test('a conflicting chain cannot establish USDC coverage or a payment shortfall', () => {
+  for (const to of markets) {
+    const data = fixture(to, to === base ? ethereum : base);
+    const { order, snapshot } = data;
+    const chainId = to === base ? 1 : 8453;
+    for (const units of ['0', order.amount]) {
+      const expected = units === '0' ? 'shortfall' : 'covered';
+      snapshot.usdc.units = units;
+      assert.equal(check(data).state, expected);
+      assert.deepEqual(reviewUsdcSource({...order, chainId}, snapshot), {state: 'unsupported'});
+      const usdc = {...snapshot.usdc, chainId};
+      assert.deepEqual(reviewUsdcSource(order, {...snapshot, usdc}), {state: 'unknown'});
+    }
+  }
+});
+
+test('each token input and its native gas reserve belong to the selected source chain', () => {
+  for (const [data, chainId] of [[fixture(), 1], [fixture(base, solana), undefined],
+    [fromBnb(), 56], [fromBnb(solana), 56]]) {
+    const {source} = data.snapshot;
+    const expected = check(data);
+    assert.equal(expected.state, 'shortfall');
+    for (const read of [source, source.gas, source.usdc]) {
+      read.chainId = 8453;
+      assert.deepEqual(check(data), {state: 'check-source', validUntil: data.snapshot.validUntil});
+      read.chainId = chainId;
+      assert.deepEqual(check(data), expected);
+    }
+  }
+  const swap = fixture(base, base, evmNative);
+  swap.snapshot.source.gas.chainId = 1;
+  assert.equal(check(swap).state, 'check-source');
+  swap.snapshot.source.gas.chainId = 8453;
+  assert.equal(check(swap).url, 'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace');
+});
