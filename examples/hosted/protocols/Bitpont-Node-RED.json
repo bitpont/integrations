@@ -1,0 +1,507 @@
+[
+  {
+    "id": "b170000000000000",
+    "type": "tab",
+    "label": "Bitpont markets",
+    "disabled": false,
+    "info": "Press one button at a time. Each makes one public read on Bitpont.com. See Debug for rows and coverage. Phoenix lists contracts only."
+  },
+  {
+    "id": "b17000000000000a",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Hyperliquid perps",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "hyperliquid",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 60,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b17000000000000b",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Hyperliquid BTC book",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "btc-book",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 104,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b17000000000000c",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Phoenix on Solana",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "phoenix",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 148,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b17000000000000d",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Ostium",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "ostium",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 192,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b17000000000000e",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Boros",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "boros",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 236,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b17000000000000f",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Derive options",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "derive",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 280,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000010",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Jupiter Lend vaults",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "jupiter",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 324,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000011",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Solana Earn",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "solana",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 368,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000012",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Marinade",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "marinade",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 412,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000013",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Aave on Ethereum",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "aave",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 456,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000014",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Morpho on Base",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "morpho",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 500,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000015",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Pendle on Ethereum",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "pendle",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 544,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000016",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "SparkLend",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "spark",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 588,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000017",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Fluid Credit",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "fluid",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 632,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000018",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "Curve LlamaLend",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "llamalend",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 676,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000019",
+    "type": "inject",
+    "z": "b170000000000000",
+    "name": "GMX on Arbitrum",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "payloadType": "str",
+    "payload": "gmx",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "x": 150,
+    "y": 720,
+    "wires": [
+      [
+        "b170000000000001"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000001",
+    "z": "b170000000000000",
+    "type": "function",
+    "name": "Select public read",
+    "outputs": 1,
+    "func": "const sources = {\n  \"hyperliquid\": {\n    \"title\": \"Hyperliquid perps\",\n    \"resource\": \"hyperliquid.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/hyperliquid.markets\",\n    \"page\": \"https://www.bitpont.com/perps/hyperliquid/\",\n    \"list\": \"markets\",\n    \"key\": \"key\",\n    \"label\": \"label\",\n    \"fields\": [\n      \"coin\",\n      \"kind\",\n      \"dex\",\n      \"mark\",\n      \"funding\",\n      \"stale\",\n      \"delisted\"\n    ]\n  },\n  \"btc-book\": {\n    \"title\": \"Hyperliquid BTC book\",\n    \"resource\": \"hyperliquid.book\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/hyperliquid.book?market=perp%3A0\",\n    \"page\": \"https://www.bitpont.com/perps/hyperliquid/btc/\",\n    \"list\": \"levels\",\n    \"key\": \"market\",\n    \"label\": \"coin\",\n    \"fields\": []\n  },\n  \"phoenix\": {\n    \"title\": \"Phoenix on Solana\",\n    \"page\": \"https://www.bitpont.com/perps/markets/phoenix/\",\n    \"url\": \"https://www.bitpont.com/perps/markets/phoenix/index.md\",\n    \"resource\": null\n  },\n  \"ostium\": {\n    \"title\": \"Ostium\",\n    \"resource\": \"ostium.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/ostium.markets\",\n    \"page\": \"https://www.bitpont.com/perps/ostium/\",\n    \"list\": \"rows\",\n    \"key\": \"pairId\",\n    \"label\": \"from\",\n    \"fields\": [\n      \"from\",\n      \"to\",\n      \"feed\",\n      \"listed\"\n    ]\n  },\n  \"boros\": {\n    \"title\": \"Boros\",\n    \"resource\": \"boros.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/boros.markets\",\n    \"page\": \"https://www.bitpont.com/derivatives/boros/markets/\",\n    \"list\": \"markets\",\n    \"key\": \"marketId\",\n    \"label\": \"name\",\n    \"fields\": [\n      \"address\",\n      \"maturity\",\n      \"isolatedOnly\"\n    ]\n  },\n  \"derive\": {\n    \"title\": \"Derive options\",\n    \"resource\": \"options.contracts\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/options.contracts?currency=BTC&limit=5\",\n    \"page\": \"https://www.bitpont.com/options/\",\n    \"list\": \"items\",\n    \"key\": \"instrument_name\",\n    \"label\": \"instrument_name\",\n    \"fields\": [\n      \"tick_size\",\n      \"is_active\",\n      \"scheduled_deactivation\"\n    ]\n  },\n  \"jupiter\": {\n    \"title\": \"Jupiter Lend vaults\",\n    \"resource\": \"jupiter-lending.vaults\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/jupiter-lending.vaults\",\n    \"page\": \"https://www.bitpont.com/earn/solana/borrow/\",\n    \"list\": \"vaults\",\n    \"key\": \"id\",\n    \"label\": \"collateral\",\n    \"fields\": [\n      \"debt\",\n      \"vaultAddress\",\n      \"registeredMarket\"\n    ]\n  },\n  \"solana\": {\n    \"title\": \"Solana Earn\",\n    \"resource\": \"solana-earn.products\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/solana-earn.products\",\n    \"page\": \"https://www.bitpont.com/earn/solana/\",\n    \"list\": \"products\",\n    \"key\": \"id\",\n    \"label\": \"name\",\n    \"fields\": [\n      \"provider\",\n      \"providerName\",\n      \"asset\",\n      \"symbol\",\n      \"rate\"\n    ]\n  },\n  \"marinade\": {\n    \"title\": \"Marinade\",\n    \"resource\": \"marinade.state\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/marinade.state\",\n    \"page\": \"https://www.bitpont.com/earn/solana/marinade/\",\n    \"list\": null,\n    \"key\": \"mint\",\n    \"label\": \"provider\",\n    \"fields\": [\n      \"program\",\n      \"supply\",\n      \"paused\"\n    ]\n  },\n  \"aave\": {\n    \"title\": \"Aave on Ethereum\",\n    \"resource\": \"aave.reserve\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/aave.reserve?network=ethereum\",\n    \"page\": \"https://www.bitpont.com/earn/ethereum/aave/usdc/\",\n    \"list\": null,\n    \"key\": \"asset\",\n    \"label\": \"symbol\",\n    \"fields\": [\n      \"chainId\",\n      \"pool\",\n      \"apy\",\n      \"decimals\"\n    ]\n  },\n  \"morpho\": {\n    \"title\": \"Morpho on Base\",\n    \"resource\": \"morpho.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/morpho.markets?network=base\",\n    \"page\": \"https://www.bitpont.com/earn/base/borrow/\",\n    \"list\": \"markets\",\n    \"key\": \"id\",\n    \"label\": \"id\",\n    \"fields\": [\n      \"network\",\n      \"params\",\n      \"loan\",\n      \"collateral\"\n    ]\n  },\n  \"pendle\": {\n    \"title\": \"Pendle on Ethereum\",\n    \"resource\": \"pendle.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum\",\n    \"page\": \"https://www.bitpont.com/earn/pendle/markets/ethereum/\",\n    \"list\": \"markets\",\n    \"key\": \"address\",\n    \"label\": \"name\",\n    \"fields\": [\n      \"protocol\",\n      \"expiry\",\n      \"impliedApy\"\n    ]\n  },\n  \"spark\": {\n    \"title\": \"SparkLend\",\n    \"resource\": \"sparklend.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/sparklend.markets\",\n    \"page\": \"https://www.bitpont.com/earn/ethereum/sparklend/\",\n    \"list\": \"rows\",\n    \"key\": \"asset\",\n    \"label\": \"symbol\",\n    \"fields\": [\n      \"decimals\",\n      \"receipt\"\n    ]\n  },\n  \"fluid\": {\n    \"title\": \"Fluid Credit\",\n    \"resource\": \"fluid-credit.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/fluid-credit.markets\",\n    \"page\": \"https://www.bitpont.com/earn/ethereum/fluid-credit/\",\n    \"list\": \"rows\",\n    \"key\": \"vault\",\n    \"label\": \"vaultId\",\n    \"fields\": [\n      \"supported\",\n      \"reason\",\n      \"collateral\",\n      \"debt\"\n    ]\n  },\n  \"llamalend\": {\n    \"title\": \"Curve LlamaLend\",\n    \"resource\": \"llamalend.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/llamalend.markets\",\n    \"page\": \"https://www.bitpont.com/earn/ethereum/llamalend/\",\n    \"list\": \"rows\",\n    \"key\": \"vault\",\n    \"label\": \"index\",\n    \"fields\": [\n      \"asset\",\n      \"collateral\",\n      \"controller\"\n    ]\n  },\n  \"gmx\": {\n    \"title\": \"GMX on Arbitrum\",\n    \"resource\": \"gmx.markets\",\n    \"url\": \"https://www.bitpont.com/api/v1/read/gmx.markets\",\n    \"page\": \"https://www.bitpont.com/perps/arbitrum/\",\n    \"list\": \"markets\",\n    \"key\": \"address\",\n    \"label\": \"symbol\",\n    \"fields\": [\n      \"id\",\n      \"index\",\n      \"long\",\n      \"short\"\n    ]\n  }\n}\nif (!Object.hasOwn(sources, msg.payload)) throw new Error('Choose a listed read')\nconst s = sources[msg.payload]\nreturn { url: s.url, source: s, requestTimeout: 26000, followRedirects: false,\n  headers: { Accept: s.resource ? 'application/json' : 'text/markdown', 'User-Agent': 'Bitpont-public-integrations/1.0' } }",
+    "x": 440,
+    "y": 390,
+    "wires": [
+      [
+        "b170000000000002"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000002",
+    "z": "b170000000000000",
+    "type": "http request",
+    "method": "GET",
+    "ret": "txt",
+    "url": "",
+    "name": "Read Bitpont.com",
+    "senderr": false,
+    "persist": false,
+    "authType": "",
+    "x": 690,
+    "y": 390,
+    "wires": [
+      [
+        "b170000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000003",
+    "z": "b170000000000000",
+    "type": "function",
+    "name": "Check identity and coverage",
+    "outputs": 1,
+    "func": "function readPage(source, text) {\n  const check = (v, message) => { if (!v) throw new Error(source.title + ': ' + message) }\n  const base = { source: source.title, url: source.url, page: source.page, fetchedAt: new Date().toISOString() }\n  if (source.resource === null) {\n    // Phoenix is published in Bitpont's Markdown directory. Never infer the venue\n    // of a different resource, or interpret rounded directory prices as quotes.\n    const expected = text.match(/Browse ([0-9]+) contracts/)\n    const rows = []\n    for (const line of text.split('\\n')) {\n      if (!/^\\|\\s*\\d+\\s*\\|/.test(line)) continue\n      const match = line.match(/^\\|\\s*\\d+\\s*\\|\\s*\\[([^\\]\\n]+)\\]\\(<(https:\\/\\/www\\.bitpont\\.com\\/perps\\/markets\\/[a-z0-9-]+\\/)>\\)\\s*\\|\\s*Phoenix Solana\\s*\\|/)\n      check(match, 'unexpected Phoenix contract or link')\n      rows.push({ id: match[2], label: match[1], page: match[2], fields: { venue: 'Phoenix', network: 'Solana' } })\n    }\n    check(expected && rows.length > 0 && rows.length === Number(expected[1]) &&\n      new Set(rows.map(r => r.id)).size === rows.length, 'incomplete or changed directory')\n    return { ...base, kind: 'directory', observedAt: null, next: null, rows }\n  }\n\n  const result = JSON.parse(text)\n  check(result.resource === source.resource && result.state === 'available', 'wrong or unavailable resource')\n  const data = result.data\n  check(data && data.stale !== true && result.freshness !== 'stale', 'missing or stale response')\n  const meta = { ...base, kind: 'api', observedAt: result.observedAt ?? null,\n    freshness: result.freshness ?? null, next: result.pagination?.next ?? data.nextCursor ?? data.nextPage ?? null,\n    unavailable: data.unavailable ?? data.failures ?? [], complete: data.complete ?? null,\n    providers: data.providers ?? [] }\n\n  if (source.resource === 'hyperliquid.book') {\n    check(data.market === 'perp:0' && data.coin === 'BTC', 'unexpected book identity')\n    check(data.levels?.length === 2, 'missing side')\n    const rows = []\n    for (const [index, side] of ['bid', 'ask'].entries()) {\n      const levels = data.levels[index]\n      check(Array.isArray(levels) && levels.length, 'empty ' + side)\n      levels.forEach((v, i) => {\n        for (const value of [v.px, v.sz]) check(typeof value === 'string' &&\n          /^\\d+(?:\\.\\d+)?$/.test(value) && /[1-9]/.test(value), 'unexpected level')\n        rows.push({ id: 'perp:0/' + side + '/' + i, label: 'BTC ' + side, page: source.page,\n          fields: { market: data.market, side, level: i, px: v.px, sz: v.sz, time: data.time } })\n      })\n    }\n    return { ...meta, rows }\n  }\n\n  const items = source.list ? data[source.list] : [data]\n  check(Array.isArray(items) && items.length, 'empty page')\n  const rows = items.map(item => {\n    const id = item[source.key]\n    check((typeof id === 'string' && id.trim()) || Number.isSafeInteger(id), 'missing identifier')\n    const fields = {}\n    for (const field of source.fields) if (Object.hasOwn(item, field)) fields[field] = item[field]\n    return { id: String(id), label: String(item[source.label] ?? id), page: source.page, fields }\n  })\n  check(new Set(rows.map(r => r.id)).size === rows.length, 'duplicate identifier')\n  return { ...meta, rows }\n}\nif (msg.statusCode !== 200) throw new Error('Read failed, HTTP ' + msg.statusCode)\nreturn { payload: readPage(msg.source, msg.payload) }",
+    "x": 970,
+    "y": 390,
+    "wires": [
+      [
+        "b170000000000004"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000004",
+    "z": "b170000000000000",
+    "type": "debug",
+    "name": "Markets and source links",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1260,
+    "y": 390,
+    "wires": []
+  },
+  {
+    "id": "b170000000000005",
+    "z": "b170000000000000",
+    "type": "catch",
+    "name": "Read failed",
+    "scope": [
+      "b170000000000001",
+      "b170000000000002",
+      "b170000000000003"
+    ],
+    "uncaught": false,
+    "x": 930,
+    "y": 480,
+    "wires": [
+      [
+        "b170000000000006"
+      ]
+    ]
+  },
+  {
+    "id": "b170000000000006",
+    "z": "b170000000000000",
+    "type": "debug",
+    "name": "Read error",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "error.message",
+    "targetType": "msg",
+    "x": 1220,
+    "y": 480,
+    "wires": []
+  }
+]
