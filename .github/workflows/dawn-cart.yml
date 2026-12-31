@@ -1,0 +1,46 @@
+name: Dawn cart preview
+on:
+  pull_request:
+    paths:
+      - 'examples/shopify/**'
+      - 'tests/shopify/**'
+      - 'LICENSE'
+      - '.github/workflows/dawn-cart.yml'
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.repository == 'bitpont/integrations' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compare the extracted download with the manual Dawn setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/shopify/package.test.mjs
+          archive="$RUNNER_TEMP/Bitpont-Dawn-Cart.zip"
+          python3 -I -B examples/shopify/package_dawn.py "$archive"
+          unzip -q "$archive" -d "$RUNNER_TEMP/extracted"
+          pair="$RUNNER_TEMP/extracted/bitpont-dawn"
+          (cd "$pair" && sha256sum --strict -c SHA256SUMS)
+          mkdir "$RUNNER_TEMP/manual"
+          cd "$RUNNER_TEMP/manual"
+          node "$GITHUB_WORKSPACE/examples/shopify/prepare-dawn.mjs"
+          cmp bitpont-dawn/sections/bitpont-usdc.liquid "$pair/sections/bitpont-usdc.liquid"
+          cmp bitpont-dawn/assets/bitpont-dawn.js "$pair/assets/bitpont-dawn.js"
+      - name: Share the matched pair for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/Bitpont-Dawn-Cart.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
