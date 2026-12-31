@@ -121,6 +121,7 @@ function catalogue(kind) {
     'Get USDC: /bitpont usdc solana',
     'USDC destinations: ' + usdcDestinations,
     'One Base route: /bitpont usdc base polygon',
+    'One Solana route: /bitpont usdc solana arbitrum',
     '/bitpont MARKET AMOUNT [BPS]',
     'Use a Widget Studio ID or one of the shortcuts below.',
     '/bitpont find swap base USDC',
@@ -197,19 +198,47 @@ function baseUsdcMenu(options, source) {
   };
 }
 
+// The same ticker can mean a local swap or a different asset on BNB Chain.
+function solanaUsdcChoice(options, source) {
+  const choices = options.filter(({from}) => {
+    if (from.network === 'bnb') return source === 'bnb-' + from.symbol.toLowerCase();
+    if (from.network === 'solana') return (source === 'sol' && from.symbol === 'SOL') ||
+      (source === 'solana-usdt' && from.symbol === 'USDT');
+    return from.symbol === 'USDC' && from.decimals === 6 && from.network === source;
+  });
+  if (choices.length !== 1) {
+    return {text:'Choose a source with /bitpont usdc solana. For USDT specify solana-usdt or bnb-usdt. ' + PRIVACY};
+  }
+  const [{from, to, kind, url}] = choices;
+  const swap = kind === 'swap';
+  const asset = (from.network === 'bnb' ? 'Binance-Peg ' : '') + from.symbol;
+  const label = (swap ? 'Swap ' : 'Bridge ') + asset + (swap ? ' on ' : ' from ') + from.name;
+  return {
+    text: 'Receive USDC on Solana\nUSDC mint\n' + to.address + '\n\n' + label +
+      '\nSource token ID\n' + from.address + '\nNever send funds to either token identifier.' +
+      '\nCheck the source token, recipient, fees, gas and fresh minimum. Bitpont may earn a fee. ' +
+      'Confirm USDC arrived on Solana before paying separately.\n' + PRIVACY,
+    keyboard: [[{text:label, url:url + (swap ? '#swap-workspace' : '#sourceToken')}]]
+  };
+}
+
 // Show only reviewed shortcuts. Building the menu never contacts a quote or wallet service.
 function usdcMenu(args) {
   const destination = args[1]?.toLowerCase();
   const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
-  const validLength = args.length === 2 || (destination === 'base' && args.length === 3);
+  const validLength = args.length === 2 || (['base','solana'].includes(destination) && args.length === 3);
   if (!validLength || !options.length || options.some(r => r.to !== options[0].to)) {
     return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by one of these networks: ' +
       usdcDestinations + '. ' + PRIVACY };
   }
   if (destination === 'base') return baseUsdcMenu(options, args[2]);
+  if (destination === 'solana' && args[2]) return solanaUsdcChoice(options, args[2].toLowerCase());
   const target = options[0].to;
   return {
     text: 'Receive USDC on ' + target.name + '\n' + target.address +
+      (destination === 'solana' ? '\nThis is the token mint. Never use it as a payment address.' +
+        '\nFor one route, try /bitpont usdc solana polygon. ' +
+        'Use solana-usdt for a local swap or bnb-usdt for a bridge from BNB Chain.' : '') +
       '\n\nChoose the asset you have. Each button opens Bitpont for a fresh quote. ' +
       'Check the token, recipient, fees and minimum before signing.\n' + PRIVACY,
     keyboard: options.map(({kind, from, url}) => [{

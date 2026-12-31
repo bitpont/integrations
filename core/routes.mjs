@@ -52,7 +52,9 @@ export const routes=Object.freeze([
   market(bnbWrapped,baseUsd),market(ethUsd,solUsd),
   ...roundTrip(solUsdt,solUsd), ...roundTrip(solUsdt,solAsset),
   ...roundTrip(suiAsset,suiUsd),
-  market(bnbUsdc,solUsd),market(bnbUsdt,solUsd),market(bnbUsdt,arbUsd)
+  market(bnbUsdc,solUsd),market(bnbUsdt,solUsd),market(bnbUsdt,arbUsd),
+  market(arbUsd,solUsd),market(optimismUsd,solUsd),
+  market(polygonUsd,solUsd),market(avalancheUsd,solUsd)
 ]);
 
 // Only a confirmed single credit on the same chain, token contract and precision can suggest a market.

@@ -12,8 +12,8 @@ const reply=data=>async()=>({ok:true,json:async()=>({data})});
 
 test('one distinct Bitpont pair URL per direction, no trackers or wallet information',()=>{
   assert.equal(routes.filter(r=>r.kind==='swap').length,22);
-  assert.equal(routes.filter(r=>r.kind==='bridge').length,17);
-  assert.equal(new Set(routes.map(r=>r.url)).size,39);
+  assert.equal(routes.filter(r=>r.kind==='bridge').length,21);
+  assert.equal(new Set(routes.map(r=>r.url)).size,43);
   for(const r of routes){
     const u=new URL(r.url);
     assert.equal(u.origin,'https://www.bitpont.com');
