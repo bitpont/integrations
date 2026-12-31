@@ -4,6 +4,7 @@ const messages = {
   idle: 'Check the current balances and gas estimate.',
   checking: 'Checking balances and gas…',
   expired: 'The estimate or transfer expired. Refresh the terms before continuing.',
+  checkout: 'This review is no longer current. Return to checkout and check the payment status before funding.',
   changed: 'Funding details changed. Check the source, balances and fees again.',
   unsupported: 'Check the account, transfer amount, network and USDC contract.',
   unknown: 'Could not verify balances and gas. Try again.',
@@ -117,11 +118,6 @@ export function mountUsdcReview(root, order, read, options) {
 }
 
 function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCurrent } = {}) {
-  // A checkout can change after the balance read and before a link is used.
-  function active() {
-    if (isCurrent === undefined) return true;
-    try { return isCurrent() === true; } catch { return false; }
-  }
   const terms = { ...order };
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
@@ -147,6 +143,19 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     const tick = performance.now();
     offset = Math.max(offset, now - tick);
     return until - (offset + tick);
+  }
+
+  // The host can withdraw a review while a read is pending or the tab is
+  // hidden. Only a deadline tells us that the terms actually expired.
+  function reviewWindow(until = terms.expiresAt) {
+    let current = isCurrent === undefined;
+    try {
+      if (!current) current = isCurrent() === true;
+    } catch { /* Leave the checkout unconfirmed. */ }
+    // Read the clocks after the host callback, including on link activation.
+    const left = Number.isSafeInteger(until) ? remaining(until) : 0;
+    if (left <= 0) return { left, reason: 'expired' };
+    return { left, reason: current ? undefined : 'checkout' };
   }
 
   // Themes can duplicate the whole panel. A copy has the URL but no listeners.
@@ -237,10 +246,10 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
         remember(link);
         function open(event) {
           if (destroyed || !review.contains(link)) return event.preventDefault();
-          const expired = !active() || remaining(until) <= 0;
-          if (expired || !intact()) {
+          const { reason } = reviewWindow(until);
+          if (reason || !intact()) {
             event.preventDefault();
-            reset(expired ? 'expired' : 'changed');
+            reset(reason ?? 'changed');
             return;
           }
           // Inspecting a link must not consume the review. Some browsers
@@ -265,9 +274,13 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
       track(fees);
       function inspectFees(event) {
         if (destroyed || !review.contains(note)) return event.preventDefault();
+        const { reason } = reviewWindow(until);
         if (!intact()) {
           event.preventDefault();
           reset('changed');
+        } else if (reason) {
+          // Remove the stale offer without blocking the public fees page.
+          reset(reason);
         }
       }
       for (const type of actions) fees.addEventListener(type, inspectFees);
@@ -296,8 +309,8 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
   async function refresh() {
     if (destroyed) return;
     reset('checking');
-    const delay = Number.isSafeInteger(terms.expiresAt) ? remaining(terms.expiresAt) : 0;
-    if (delay <= 0 || !active()) return reset('expired');
+    const { left: delay, reason } = reviewWindow();
+    if (reason || destroyed) return reset(reason);
     if (!parseFundingOrder(terms, config.mode)) return reset('unsupported');
     const current = pending = new AbortController();
     // A wallet RPC may never settle. Let the shopper retry after the
@@ -305,28 +318,28 @@ function mountReview(root, order, read, config, { mobileWallet, onDestroy, isCur
     const limit = config.mode === 'usdc' ? 15000 : 2147483647;
     function stopRead() {
       if (current !== pending) return;
-      const retry = delay > limit && config.mode === 'usdc' &&
-        active() && remaining(terms.expiresAt) > 0;
-      reset(retry ? 'timeout' : 'expired');
+      const retry = delay > limit && config.mode === 'usdc';
+      reset(reviewWindow().reason ?? (retry ? 'timeout' : 'expired'));
     }
     timer = setTimeout(stopRead, Math.min(delay, limit));
     try {
       const snapshot = await read(current.signal);
       if (current !== pending) return;
       clearTimeout(timer);
-      const left = remaining(terms.expiresAt);
-      if (!active() || left <= 0) return reset('expired');
+      const { left, reason: stopped } = reviewWindow();
+      if (current !== pending) return;
+      if (stopped) return reset(stopped);
       if (delay - left >= limit) return stopRead();
       const result = config.inspect(terms, snapshot);
       show(result, result.validUntil, snapshot?.source);
     } catch {
-      if (current === pending) reset('unknown');
+      if (current === pending) reset(reviewWindow().reason ?? 'unknown');
     } finally {
       if (current === pending) pending = undefined;
     }
   }
 
-  function hide() { reset('returned'); }
+  function hide() { reset(reviewWindow().reason ?? 'returned'); }
   function destroy() {
     if (destroyed) return;
     reset();
