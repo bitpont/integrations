@@ -264,3 +264,69 @@ test('the USDC token contract itself cannot be the merchant recipient', async ()
   const result = await invoiceCheckout(() => record).check(read('0'), () => offer);
   assert.deepEqual(result, { state: 'invoice-unknown', options: [] });
 });
+
+test('a stale or contradictory Base read cannot prove a shortfall or coverage', async () => {
+  const record = priced();
+  for (const session of [checkout(), invoiceCheckout(() => record)]) {
+    for (const units of ['18000000', '25000000']) {
+      for (const expiresAt of [0, Date.now(), NaN, Infinity, null, String(record.terms.expiresAt), 2 ** 53]) {
+        const result = await session.check(read(units, { expiresAt }), request);
+        assert.equal(result.state, 'balance-unknown');
+        assert.deepEqual(result.options, []);
+      }
+      for (const change of [{ chainId: 1 }, { chainId: '8453' }, { decimals: 18 }, { decimals: null }]) {
+        const result = await session.check(read(units, change), request);
+        assert.equal(result.state, 'balance-unknown');
+        assert.deepEqual(result.options, []);
+      }
+      const result = await session.check(read(units, { chainId: 8453, decimals: 6 }), request);
+      assert.equal(result.state, units === '18000000' ? 'shortfall' : 'covered');
+    }
+  }
+});
+
+test('the earlier of the invoice and balance deadlines limits both shortfall and coverage', async () => {
+  const record = priced();
+  for (const session of [checkout(), invoiceCheckout(() => invoice()), invoiceCheckout(() => record)]) {
+    for (const units of ['18000000', '25000000']) {
+      const expiresAt = record.terms.expiresAt - 10000;
+      const result = await session.check(read(units, { expiresAt }), request);
+      assert.equal(result.expiresAt, expiresAt);
+      assert.equal(result.state, units === '18000000' ? 'shortfall' : 'covered');
+    }
+  }
+  const session = invoiceCheckout(() => record);
+  const later = await session.check(read('0', { expiresAt: record.terms.expiresAt + 1 }), request);
+  assert.equal(later.expiresAt, record.terms.expiresAt);
+  assert.equal((await checkout().check(read('0'), request)).expiresAt, undefined);
+});
+
+test('the last invoice read can outlive a previously fresh balance', async t => {
+  const record = priced();
+  let time = Date.now(), reads = 0;
+  t.mock.method(Date, 'now', () => time);
+  const session = invoiceCheckout(() => {
+    if (++reads === 2) time += 1000;
+    return record;
+  });
+  const result = await session.check(read('0', { expiresAt: time + 1000 }), request);
+  assert.equal(result.state, 'balance-unknown');
+  assert.deepEqual(result.options, []);
+  assert.equal((await session.check(read('25000000', { expiresAt: time + 1000 }), request)).state, 'covered');
+});
+
+test('a host mutating the balance in place must supply another fresh read', async () => {
+  const record = priced();
+  const session = invoiceCheckout(() => record);
+  for (const change of [{ network: 'eip155:1' }, { asset: 'USDC' }, { units: '25000000' },
+    { decimals: 18 }, { chainId: 1 }, { expiresAt: Date.now() + 60000 }]) {
+    const balance = read('18000000', { expiresAt: Date.now() + 10000 })();
+    const result = await session.check(() => balance, () => {
+      Object.assign(balance, change);
+      return request();
+    });
+    assert.equal(result.state, 'balance-unknown');
+    assert.deepEqual(result.options, []);
+  }
+  assert.equal((await session.check(read('18000000'), request)).missingUnits, '7000000');
+});
