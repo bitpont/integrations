@@ -374,3 +374,31 @@ test('MPP rejects a different local account or a stale wallet before reading bal
   assert.equal(state.calls.length, 0);
   assert.equal(root.childElementCount, 0);
 });
+
+test('skip RPC and bridge reads after the host withdraws a Solana Pay review', async () => {
+  for (const check of [() => false, () => 'yes', () => { throw Error('Checkout unavailable'); }]) {
+    const { state, options, review } = fixture();
+    let genesisReads = 0;
+    options.rpc.getGenesisHash = () => ({ send: async () => { genesisReads++; return state.genesis; } });
+    options.isCurrent = check;
+    await assert.rejects(review());
+    assert.equal(genesisReads, 0);
+    assert.equal(state.calls.length, 0);
+  }
+  for (const stage of ['balance', 'bridge']) {
+    const { state, options, review } = fixture();
+    let current = true;
+    let bridgeReads = 0;
+    const expiresAt = options.order.expiresAt;
+    options.isCurrent = () => current;
+    state.afterRead = () => { if (stage === 'balance') current = false; };
+    options.source = { kind: 'bridge', expiresAt, readBridgeInput: async () => {
+      bridgeReads++;
+      current = false;
+      return { network: 'eip155:137', expiresAt };
+    } };
+    await assert.rejects(review(), /Refresh the invoice/);
+    assert.equal(state.calls.length, 1);
+    assert.equal(bridgeReads, stage === 'balance' ? 0 : 1);
+  }
+});
