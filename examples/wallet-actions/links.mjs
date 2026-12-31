@@ -5,14 +5,14 @@ const SOURCE = 'https://github.com/bitpont/integrations/tree/main/examples/walle
 const markets = new Map([
   ['solana', {
     name: 'Solana', wallet: 'Phantom', native: 'SOL', review: 'SOL or SPL · Check the mint and token accounts',
-    buy: '/swap/sol/usdc/', sell: '/swap/usdc/sol/', batch: '/treasury/solana-bulk-payments/',
+    buy: '/swap/sol/usdc/', sell: '/swap/usdc/sol/', batch: '/treasury/solana-workspace/',
   }],
   ['base', {
-    name: 'Base', wallet: 'Rainbow', native: 'ETH', review: 'USDC · Requires a Base Safe',
+    name: 'Base', wallet: 'Rainbow', native: 'ETH', review: 'Local USDC draft · Use the Base Safe workspace to sign',
     buy: '/swap/base/eth/usdc/', sell: '/swap/base/usdc/eth/', batch: '/treasury/base/bulk-payments/',
   }],
   ['bnb', {
-    name: 'BNB Chain', wallet: 'Rainbow', native: 'BNB', review: 'Bridged USDC · Review each wallet call',
+    name: 'BNB Chain', wallet: 'Rainbow', native: 'BNB', review: 'Local bridged USDC draft · No transfers on this page',
     buy: '/swap/bnb/bnb/usdc/', sell: '/swap/bnb/usdc/bnb/', batch: '/treasury/bnb/bulk-payments/',
   }],
 ]);
@@ -52,6 +52,6 @@ export function walletAction(network, action, wallet = markets.get(network)?.wal
   const mobile = network === 'solana'
     ? solanaBrowsers.get(wallet) + encoded + '?ref=' + encodeURIComponent(SOURCE)
     : 'https://rainbow.me/dapp?url=' + encoded;
-  const title = pair ? pair.join(' → ') : action === 'batch' ? 'Mass send' : action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
+  const title = pair ? pair.join(' → ') : action === 'batch' ? (network === 'solana' ? 'Mass send' : 'Payment draft') : action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
   return {network, name, action, title, wallet, mobile, url, review};
 }
