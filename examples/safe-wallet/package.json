@@ -1,0 +1,17 @@
+{
+  "name": "bitpont-safe-wallet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test batch.test.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@safe-global/safe-apps-sdk": "9.1.0",
+    "viem": "2.58.18"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

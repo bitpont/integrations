@@ -60,6 +60,13 @@ function totals(batch, owner) {
   return { count: payouts.length, total, payouts };
 }
 
+// Read the same direct USDC transfers used by the balance check, in file order.
+// The caller must independently verify the intended Safe and beneficiaries.
+export function basePayoutRows(batch, safeAddress) {
+  return totals(batch, safeAddress)?.payouts.map(({ recipient, amount }) =>
+    ({ recipient, units: amount.toString() }));
+}
+
 function samePayouts(before, after) {
   return !!before && before.count === after?.count &&
     before.payouts.every(({ recipient, amount }, i) =>

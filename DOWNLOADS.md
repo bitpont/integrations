@@ -1,5 +1,7 @@
 # Choose a Bitpont integration
 
+**Safe Wallet** · [Download the Base payout reviewer](https://raw.githubusercontent.com/bitpont/integrations/main/examples/safe-wallet/Bitpont-Safe-Wallet.zip) and [add it as a custom app](examples/safe-wallet/README.md). Requires Node.js. The app reads your approved CSV or Transaction Builder file locally.
+
 [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Open the API explorer](https://www.bitpont.com/developers/api-reference/) · [Preview a widget](https://www.bitpont.com/developers/widgets/)
 
 **New on main** · [Read 16 Bitpont sources with Node-RED, Postman or DuckDB](examples/hosted/protocols/README.md). Start with [Hyperliquid markets](https://www.bitpont.com/perps/hyperliquid/) or [Phoenix on Solana](https://www.bitpont.com/perps/markets/phoenix/). Use the [latest examples ZIP](https://raw.githubusercontent.com/bitpont/integrations/main/examples/Bitpont-Hosted-Examples.zip) for these additions. The versioned downloads below retain their original contents.

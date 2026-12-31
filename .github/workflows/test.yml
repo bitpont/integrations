@@ -21,6 +21,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - name: Test the Safe Wallet app and reproduce the downloadable ZIP
+        working-directory: examples/safe-wallet
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run build
+          python3 pack.py --check
       - name: Render the Shopify cart section with synthetic carts
         working-directory: tests/shopify
         run: |

@@ -1,0 +1,7 @@
+{
+  "name": "Bitpont · Base payouts",
+  "description": "Review a Base Safe's USDC payout batch and funding gap locally before opening Bitpont.",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}],
+  "iconPath": "icon.svg",
+  "safe_apps_permissions": []
+}
