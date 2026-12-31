@@ -163,6 +163,8 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
     ['eth', 'Swap ETH on Base', 'base', 'eth', '0x0000000000000000000000000000000000000000'],
     ['weth', 'Swap WETH on Base', 'base', 'weth', '0x4200000000000000000000000000000000000006'],
     ['wbnb', 'Bridge WBNB from BNB Chain', 'evm-56', 'wbnb', '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c'],
+    ['bnb-usdc', 'Bridge Binance-Peg USDC from BNB Chain', 'evm-56', 'usdc', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'],
+    ['bnb-usdt', 'Bridge Binance-Peg USDT from BNB Chain', 'evm-56', 'usdt', '0x55d398326f99059ff775485246999027b3197955'],
     ['ethereum', 'Bridge USDC from Ethereum', 'ethereum', 'usdc', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
     ['solana', 'Bridge USDC from Solana', 'solana', 'usdc', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'],
     ['arbitrum', 'Bridge USDC from Arbitrum', 'arbitrum', 'usdc', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
@@ -184,7 +186,7 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
     const to = (await tokensFor(kind, 'base')).find(t => t.address === target);
     assert.ok([from, to].every(t => t?.reviewed && !t.flagged));
     assert.equal(from.symbol.toLowerCase(), symbol);
-    assert.equal(from.decimals, symbol === 'usdc' ? 6 : 18);
+    assert.equal(from.decimals, src === 'evm-56' || symbol !== 'usdc' ? 18 : 6);
     assert.equal(to.chain, 'evm:8453');
     assert.equal(to.decimals, 6);
     const market = await resolveMarket(marketId(from, to));
@@ -195,6 +197,7 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
     assert.ok(one.options.link_preview_options.is_disabled && one.text.includes(target));
     assert.ok(one.text.includes(key === 'eth' ? 'Native ETH' : address));
     if (key === 'polygon') assert.match(one.text, /POL.*extra source charge/);
+    if (key.startsWith('bnb-')) assert.match(one.text, /18-decimal Binance-Peg token.*BNB for gas/);
     assert.match(one.text, /minimum/i);
     assert.match(one.text, /Bitpont may earn/i);
   }

@@ -146,16 +146,18 @@ const extraBaseBridges = [
 ];
 
 function baseUsdcMenu(options, source) {
-  const choices = [
-    { key:'eth', text:'Swap ETH on Base', asset:'Native ETH',
-      url:'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' },
-    ...options.map(({kind, from, url}) => ({
-      key:from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
-      text:(kind === 'swap' ? 'Swap ' + from.symbol + ' on ' : 'Bridge ' + from.symbol + ' from ') + from.name,
-      asset:from.address,
+  const choices = options.map(({kind, from, url}) => {
+    const pegged = from.network === 'bnb' && ['USDC','USDT'].includes(from.symbol);
+    const nativeEth = kind === 'swap' && from.network === 'base' && from.symbol === 'ETH' &&
+      from.address === '0x0000000000000000000000000000000000000000';
+    const symbol = (pegged ? 'Binance-Peg ' : '') + from.symbol;
+    return {
+      key:pegged ? 'bnb-' + from.symbol.toLowerCase() : from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
+      text:(kind === 'swap' ? 'Swap ' + symbol + ' on ' : 'Bridge ' + symbol + ' from ') + from.name,
+      asset:nativeEth ? 'Native ETH' : from.address,
       url:url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken')
-    }))
-  ];
+    };
+  });
   // A newer catalogue may already contain some or all of these bridges.
   // Never offer two buttons for one source or substitute a different token.
   const conflict = { text:'Check the Base USDC catalogue before continuing. ' + PRIVACY };
@@ -182,11 +184,12 @@ function baseUsdcMenu(options, source) {
   const intro = source === undefined
     ? 'Choose what you have. For one route, try /bitpont usdc base polygon.'
     : selected[0].text + '\n' + selected[0].asset;
-  let caution = 'Use native USDC for USDC bridges. USDC.e is unsupported. ';
+  let caution = 'Match the exact source token. BNB Chain stablecoin choices are Binance-Peg. USDC.e is unsupported. ';
   if (source !== undefined) {
     const key = selected[0].key;
     if (key === 'polygon') caution = 'Use native USDC. Check POL for gas and any extra source charge. ';
     if (key === 'eth' || key === 'weth') caution = 'Keep enough native ETH on Base for gas. ';
+    if (key === 'bnb-usdc' || key === 'bnb-usdt') caution = 'Check that you hold the named 18-decimal Binance-Peg token and have BNB for gas. ';
     if (key === 'wbnb') caution = 'Check that you hold wrapped BNB and have BNB for gas. ';
   }
   return {
