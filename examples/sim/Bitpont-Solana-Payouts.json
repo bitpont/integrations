@@ -1,0 +1,202 @@
+{
+  "metadata": {
+    "name": "Bitpont Solana USDC payout review",
+    "description": "Check a two-column CSV against an unsigned Solana USDC payment plan. No transfer or signing step."
+  },
+  "blocks": {
+    "f9dfd5c7-e230-4f64-81d6-32e1be46d0f3": {
+      "id": "f9dfd5c7-e230-4f64-81d6-32e1be46d0f3",
+      "type": "start_trigger",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "subBlocks": {
+        "inputFormat": {
+          "id": "inputFormat",
+          "type": "input-format",
+          "value": [
+            {
+              "name": "wallet",
+              "type": "string",
+              "description": "Public sending address on Solana",
+              "value": ""
+            },
+            {
+              "name": "csv",
+              "type": "string",
+              "description": "Plain CSV, address,amount header and 1 to 500 USDC payments",
+              "value": ""
+            },
+            {
+              "name": "runid",
+              "type": "string",
+              "description": "Unique review ID, 16 to 64 lowercase letters, digits or hyphens",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "triggerMode": true
+    },
+    "eebe1c98-59ce-490e-9afe-633719c32e99": {
+      "id": "eebe1c98-59ce-490e-9afe-633719c32e99",
+      "type": "function",
+      "name": "Validate",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "subBlocks": {
+        "language": {
+          "id": "language",
+          "type": "dropdown",
+          "value": "javascript"
+        },
+        "code": {
+          "id": "code",
+          "type": "code",
+          "value": "const wallet = <start.wallet>\nconst csv = <start.csv>\nconst runId = <start.runid>\nfunction checkAddress(address) {\n  if (typeof address !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) throw new Error('Invalid Solana address')\n  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'\n  let n = 0n\n  for (const c of address) n = n*58n + BigInt(alphabet.indexOf(c))\n  const bytes = address.match(/^1*/)[0].length + Math.ceil(n.toString(16).length/2)\n  if (n === 0n || bytes !== 32) throw new Error('Invalid Solana address length or system address')\n}\nfunction units(value,places) {\n  if (typeof value !== 'string' || !/^(?:0|[1-9]\\d{0,19})(?:\\.\\d{1,9})?$/.test(value)) throw new Error('Use a positive decimal amount')\n  const [whole,fraction=''] = value.split('.')\n  if (fraction.length > places) throw new Error('Too many decimal places')\n  const raw = BigInt(whole + fraction.padEnd(places,'0'))\n  if (raw === 0n || raw > 18446744073709551615n) throw new Error('Amount out of range')\n  return raw.toString()\n}\ncheckAddress(wallet)\nif (typeof runId !== 'string' || !/^[a-z0-9-]{16,64}$/.test(runId)) throw new Error('Invalid review ID')\nif (typeof csv !== 'string' || csv.length > 50000) throw new Error('Expected a two-column CSV')\nconst lines = csv.trim().split(/\\r?\\n/)\nif (lines.shift() !== 'address,amount' || !lines.length || lines.length > 500) throw new Error('Use address,amount and 1 to 500 recipients')\nconst seen = new Set([wallet])\nlet total = 0n\nconst payments = lines.map(line => {\n  const fields = line.split(',')\n  if (fields.length !== 2) throw new Error('Expected two fields per row')\n  const [to,value] = fields\n  checkAddress(to)\n  if (seen.has(to)) throw new Error('Duplicate recipient or sender')\n  seen.add(to)\n  const amount = units(value,6)\n  total += BigInt(amount)\n  return { to,amount }\n})\nif (total > 18446744073709551615n) throw new Error('Total out of range')\nreturn { wallet, mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6, payments, runId }"
+        },
+        "secretScope": {
+          "id": "secretScope",
+          "type": "dropdown",
+          "value": "selected"
+        },
+        "mountedSecrets": {
+          "id": "mountedSecrets",
+          "type": "dropdown",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true
+    },
+    "8bc507e1-0324-4e62-8923-74d328825111": {
+      "id": "8bc507e1-0324-4e62-8923-74d328825111",
+      "type": "api",
+      "name": "bitpont",
+      "position": {
+        "x": 960,
+        "y": 0
+      },
+      "subBlocks": {
+        "url": {
+          "id": "url",
+          "type": "short-input",
+          "value": "https://www.bitpont.com/api/v1/agent/treasury/solana/plan"
+        },
+        "method": {
+          "id": "method",
+          "type": "dropdown",
+          "value": "POST"
+        },
+        "params": {
+          "id": "params",
+          "type": "table",
+          "value": []
+        },
+        "headers": {
+          "id": "headers",
+          "type": "table",
+          "value": []
+        },
+        "timeout": {
+          "id": "timeout",
+          "type": "short-input",
+          "value": "15000"
+        },
+        "retries": {
+          "id": "retries",
+          "type": "short-input",
+          "value": "0"
+        },
+        "redirectPolicyVersion": {
+          "id": "redirectPolicyVersion",
+          "type": "short-input",
+          "value": "standard-v1"
+        },
+        "sendCredentialsOnCrossOriginRedirect": {
+          "id": "sendCredentialsOnCrossOriginRedirect",
+          "type": "switch",
+          "value": false
+        },
+        "body": {
+          "id": "body",
+          "type": "code",
+          "value": "<validate.result>"
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "advancedMode": true
+    },
+    "cc4ca40d-87ab-470e-b512-0ccaadf29af4": {
+      "id": "cc4ca40d-87ab-470e-b512-0ccaadf29af4",
+      "type": "function",
+      "name": "Review",
+      "position": {
+        "x": 1440,
+        "y": 0
+      },
+      "subBlocks": {
+        "language": {
+          "id": "language",
+          "type": "dropdown",
+          "value": "javascript"
+        },
+        "code": {
+          "id": "code",
+          "type": "code",
+          "value": "const status = <bitpont.status>\nif (status !== 200) throw new Error('Bitpont request failed. Check HTTP status and Retry-After.')\nconst result = <bitpont.data>\nconst sent = <validate.result>\nconst data = result?.data\nif (result?.resource !== 'agent.solPaymentPlan' || result.state !== 'available' || data?.submitted !== false || !Number.isSafeInteger(result.servedAt) || result.servedAt <= 0) throw new Error('No available review')\nconst servedAt = new Date(result.servedAt).toISOString()\nfunction decimal(raw,places) {\n  if (typeof raw !== 'string' || !/^(0|[1-9]\\d{0,19})$/.test(raw) || BigInt(raw) > 18446744073709551615n) throw new Error('Invalid base units')\n  const s = raw.padStart(places+1,'0')\n  return s.slice(0,-places)+'.'+s.slice(-places)\n}\nif (data.runId !== sent.runId || data.asset !== sent.mint || data.recipients !== sent.payments.length || !Array.isArray(data.batches) || !data.batches.length) throw new Error('Mismatched payment plan')\nconst remaining = new Map(sent.payments.map(p => [p.to,p.amount]))\nlet total = 0n\nconst batches = data.batches.map((batch,i) => {\n  const body = batch?.prepare?.body\n  if (batch?.index !== i || body?.wallet !== sent.wallet || body.mint !== sent.mint || body.decimals !== 6 || !Array.isArray(body.payments) || !body.payments.length || body.payments.length !== batch.recipients) throw new Error('Invalid batch')\n  let sum = 0n\n  for (const p of body.payments) {\n    if (!remaining.has(p.to) || remaining.get(p.to) !== p.amount) throw new Error('Payment mismatch')\n    remaining.delete(p.to)\n    sum += BigInt(p.amount)\n  }\n  if (batch.total !== sum.toString()) throw new Error('Batch total mismatch')\n  total += sum\n  return { batch: i+1, recipients: batch.recipients, usdc: decimal(batch.total,6) }\n})\nif (remaining.size || total.toString() !== data.total) throw new Error('Incomplete payment plan')\nreturn { servedAt, network: 'Solana', asset: 'USDC', mint: sent.mint, recipients: data.recipients, totalUsdc: decimal(data.total,6), batches, submitted: false, reviewUrl: 'https://www.bitpont.com/treasury/solana-bulk-payments/' }"
+        },
+        "secretScope": {
+          "id": "secretScope",
+          "type": "dropdown",
+          "value": "selected"
+        },
+        "mountedSecrets": {
+          "id": "mountedSecrets",
+          "type": "dropdown",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true
+    }
+  },
+  "edges": [
+    {
+      "id": "b9cc5ce1-8043-43e1-8561-2b5f0740a5d7",
+      "source": "f9dfd5c7-e230-4f64-81d6-32e1be46d0f3",
+      "target": "eebe1c98-59ce-490e-9afe-633719c32e99",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "f83e4593-5f91-498f-b299-02848eee24b7",
+      "source": "eebe1c98-59ce-490e-9afe-633719c32e99",
+      "target": "8bc507e1-0324-4e62-8923-74d328825111",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "cc4bad69-f8ad-4975-8a2c-08397ef39539",
+      "source": "8bc507e1-0324-4e62-8923-74d328825111",
+      "target": "cc4ca40d-87ab-470e-b512-0ccaadf29af4",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    }
+  ],
+  "loops": {},
+  "parallels": {},
+  "variables": {},
+  "isDeployed": false
+}

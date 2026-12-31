@@ -1,0 +1,196 @@
+{
+  "metadata": {
+    "name": "Bitpont SOL and USDC quote",
+    "description": "Review one Solana swap estimate, including the minimum output and fee. No transaction is submitted."
+  },
+  "blocks": {
+    "319e3c85-71d5-474b-aa84-69ff0d92769e": {
+      "id": "319e3c85-71d5-474b-aa84-69ff0d92769e",
+      "type": "start_trigger",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "subBlocks": {
+        "inputFormat": {
+          "id": "inputFormat",
+          "type": "input-format",
+          "value": [
+            {
+              "name": "asset",
+              "type": "string",
+              "description": "Asset to sell, SOL or USDC",
+              "value": "SOL"
+            },
+            {
+              "name": "amount",
+              "type": "string",
+              "description": "Decimal amount to sell",
+              "value": "0.1"
+            }
+          ]
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "triggerMode": true
+    },
+    "f4f1ad9f-ce06-4577-b5d7-503f1a938864": {
+      "id": "f4f1ad9f-ce06-4577-b5d7-503f1a938864",
+      "type": "function",
+      "name": "Validate",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "subBlocks": {
+        "language": {
+          "id": "language",
+          "type": "dropdown",
+          "value": "javascript"
+        },
+        "code": {
+          "id": "code",
+          "type": "code",
+          "value": "const asset = <start.asset>\nconst amount = <start.amount>\nconst sol = 'So11111111111111111111111111111111111111112'\nconst usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'\nfunction units(value,places) {\n  if (typeof value !== 'string' || !/^(?:0|[1-9]\\d{0,19})(?:\\.\\d{1,9})?$/.test(value)) throw new Error('Use a positive decimal amount')\n  const [whole,fraction=''] = value.split('.')\n  if (fraction.length > places) throw new Error('Too many decimal places')\n  const raw = BigInt(whole + fraction.padEnd(places,'0'))\n  if (raw === 0n || raw > 18446744073709551615n) throw new Error('Amount out of range')\n  return raw.toString()\n}\nif (asset !== 'SOL' && asset !== 'USDC') throw new Error('Choose SOL or USDC')\nconst sellSol = asset === 'SOL'\nreturn { inputMint: sellSol ? sol : usdc, outputMint: sellSol ? usdc : sol, amount: units(amount, sellSol ? 9 : 6), slippageBps: 50 }"
+        },
+        "secretScope": {
+          "id": "secretScope",
+          "type": "dropdown",
+          "value": "selected"
+        },
+        "mountedSecrets": {
+          "id": "mountedSecrets",
+          "type": "dropdown",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true
+    },
+    "da4173ee-79e3-4f05-baa9-fbbb224ce31b": {
+      "id": "da4173ee-79e3-4f05-baa9-fbbb224ce31b",
+      "type": "api",
+      "name": "bitpont",
+      "position": {
+        "x": 960,
+        "y": 0
+      },
+      "subBlocks": {
+        "url": {
+          "id": "url",
+          "type": "short-input",
+          "value": "https://www.bitpont.com/api/v1/agent/swap/solana/quote"
+        },
+        "method": {
+          "id": "method",
+          "type": "dropdown",
+          "value": "POST"
+        },
+        "params": {
+          "id": "params",
+          "type": "table",
+          "value": []
+        },
+        "headers": {
+          "id": "headers",
+          "type": "table",
+          "value": []
+        },
+        "timeout": {
+          "id": "timeout",
+          "type": "short-input",
+          "value": "15000"
+        },
+        "retries": {
+          "id": "retries",
+          "type": "short-input",
+          "value": "0"
+        },
+        "redirectPolicyVersion": {
+          "id": "redirectPolicyVersion",
+          "type": "short-input",
+          "value": "standard-v1"
+        },
+        "sendCredentialsOnCrossOriginRedirect": {
+          "id": "sendCredentialsOnCrossOriginRedirect",
+          "type": "switch",
+          "value": false
+        },
+        "body": {
+          "id": "body",
+          "type": "code",
+          "value": "<validate.result>"
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true,
+      "advancedMode": true
+    },
+    "f1bb50e3-bb0a-411e-b44e-a61c2a8d7aac": {
+      "id": "f1bb50e3-bb0a-411e-b44e-a61c2a8d7aac",
+      "type": "function",
+      "name": "Review",
+      "position": {
+        "x": 1440,
+        "y": 0
+      },
+      "subBlocks": {
+        "language": {
+          "id": "language",
+          "type": "dropdown",
+          "value": "javascript"
+        },
+        "code": {
+          "id": "code",
+          "type": "code",
+          "value": "const status = <bitpont.status>\nif (status !== 200) throw new Error('Bitpont request failed. Check HTTP status and Retry-After.')\nconst result = <bitpont.data>\nconst sent = <validate.result>\nconst data = result?.data\nif (result?.resource !== 'agent.solQuote' || result.state !== 'available' || data?.submitted !== false || !Number.isSafeInteger(result.servedAt) || result.servedAt <= 0) throw new Error('No available review')\nconst servedAt = new Date(result.servedAt).toISOString()\nfunction decimal(raw,places) {\n  if (typeof raw !== 'string' || !/^(0|[1-9]\\d{0,19})$/.test(raw) || BigInt(raw) > 18446744073709551615n) throw new Error('Invalid base units')\n  const s = raw.padStart(places+1,'0')\n  return s.slice(0,-places)+'.'+s.slice(-places)\n}\nconst sellSol = sent.inputMint === 'So11111111111111111111111111111111111111112'\nconst places = sellSol ? 6 : 9\nif (['inputMint','outputMint','amount','slippageBps'].some(k => data[k] !== sent[k])) throw new Error('Mismatched quote')\nconst fee = data.fee\nif (data.feeReady !== true || fee?.side !== 'output' || fee.mint !== sent.outputMint || !Number.isInteger(fee.bps) || fee.bps < 0 || fee.bps > 10000) throw new Error('Unconfirmed output fee')\nconst estimated = decimal(data.outAmount,places)\nconst minimum = decimal(data.minOut,places)\nif (BigInt(data.minOut) === 0n || BigInt(data.minOut) > BigInt(data.outAmount)) throw new Error('Invalid minimum')\nreturn { servedAt, network: 'Solana', inputAsset: sellSol ? 'SOL' : 'USDC', inputAmount: decimal(sent.amount,sellSol ? 9 : 6), outputAsset: sellSol ? 'USDC' : 'SOL', estimated, minimum, slippageBps: sent.slippageBps, outputFee: decimal(fee.amount,places), feeBps: fee.bps, submitted: false, reviewUrl: sellSol ? 'https://www.bitpont.com/swap/sol/usdc/' : 'https://www.bitpont.com/swap/usdc/sol/' }"
+        },
+        "secretScope": {
+          "id": "secretScope",
+          "type": "dropdown",
+          "value": "selected"
+        },
+        "mountedSecrets": {
+          "id": "mountedSecrets",
+          "type": "dropdown",
+          "value": []
+        }
+      },
+      "outputs": {},
+      "enabled": true,
+      "horizontalHandles": true
+    }
+  },
+  "edges": [
+    {
+      "id": "afec32c3-9c77-4868-9326-96f1ee112b4e",
+      "source": "319e3c85-71d5-474b-aa84-69ff0d92769e",
+      "target": "f4f1ad9f-ce06-4577-b5d7-503f1a938864",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "609a7a79-1f8c-4ede-ae9d-c8efa1309e1e",
+      "source": "f4f1ad9f-ce06-4577-b5d7-503f1a938864",
+      "target": "da4173ee-79e3-4f05-baa9-fbbb224ce31b",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "a0539f4d-dc0a-4281-8bd8-b9dcbd318723",
+      "source": "da4173ee-79e3-4f05-baa9-fbbb224ce31b",
+      "target": "f1bb50e3-bb0a-411e-b44e-a61c2a8d7aac",
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    }
+  ],
+  "loops": {},
+  "parallels": {},
+  "variables": {},
+  "isDeployed": false
+}
