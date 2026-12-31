@@ -31,6 +31,7 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | `/bitpont swap-base-usdc-weth` | Pair link without an API call |
 | `/bitpont bridge-base-usdc-ethereum-usdc 100` | Estimate for 100 USDC on Base to USDC on Ethereum |
 | `/bitpont swap-sol-usdc 0.1 25` | SOL to USDC at 25 basis points of requested slippage |
+| `/bitpont swap-sui-sui-usdc 1` | Compare providers for 1 SUI on Sui. Use `/bitpont swap-sui-usdc-sui 1` for the reverse direction. Neither estimate needs a wallet address. |
 
 **Getting USDC on Base.** In a private chat, type `/bitpont usdc base` to see the available sources. Append the asset or network you have to see just one market. The reply identifies native USDC on Base and the exact source token. Swap buttons open the swap form. Bridge buttons open at the source token so the sending network, amount, receiving address and route comparison are visible together on mobile. Opening the menu requests no quote or wallet address.
 

@@ -11,9 +11,9 @@ const bridge='bridge-base-usdc-ethereum-usdc',sol='swap-sol-usdc',evm='swap-base
 const reply=data=>async()=>({ok:true,json:async()=>({data})});
 
 test('one distinct Bitpont pair URL per direction, no trackers or wallet information',()=>{
-  assert.equal(routes.filter(r=>r.kind==='swap').length,20);
+  assert.equal(routes.filter(r=>r.kind==='swap').length,22);
   assert.equal(routes.filter(r=>r.kind==='bridge').length,17);
-  assert.equal(new Set(routes.map(r=>r.url)).size,37);
+  assert.equal(new Set(routes.map(r=>r.url)).size,39);
   for(const r of routes){
     const u=new URL(r.url);
     assert.equal(u.origin,'https://www.bitpont.com');
@@ -27,13 +27,23 @@ for(const r of routes){
     const q=makeQuote(r.id,'1',50,demoWallet),p=q.body;
     assert.equal(q.market,r.url);
     assert.equal(p.amount,(10n**BigInt(r.from.decimals)).toString());
-    assert.equal(p.from??p.inputMint,r.from.address);
-    assert.equal(p.to??p.outputMint,r.to.address);
+    if(r.from.network==='sui') {
+      assert.equal(p.from,r.from.symbol.toLowerCase());
+      assert.equal(p.to,r.to.symbol.toLowerCase());
+      assert.match(r.from.address,/::/); assert.match(r.to.address,/::/);
+    } else {
+      assert.equal(p.from??p.inputMint,r.from.address);
+      assert.equal(p.to??p.outputMint,r.to.address);
+    }
     assert.equal(p.slippageBps,50);
     if(r.kind==='bridge'){
       assert.equal(p.sourceChain,r.from.chain);assert.equal(p.destinationChain,r.to.chain);
       assert.ok(!('wallet' in p || 'recipient' in p || 'sourceWallet' in p));
     }else if (r.from.network==='solana')assert.ok(!('wallet' in p));
+    else if (r.from.network==='sui') {
+      assert.deepEqual({from:p.from,to:p.to},{from:r.from.symbol.toLowerCase(),to:r.to.symbol.toLowerCase()});
+      assert.ok(!('wallet' in p));
+    }
     else {assert.equal(p.network,r.from.network);assert.equal(p.wallet,demoWallet);}
   });
 }
@@ -88,6 +98,16 @@ test('base units retain precision and cannot silently round to zero',()=>{
   for(const amount of ['0','1.0000001','-1','1e2',1,'0x12',''])assert.throws(()=>makeQuote(bridge,amount,50));
   for(const bps of [0,301,4.2,'1'])assert.throws(()=>makeQuote(bridge,'1',bps));
   assert.throws(()=>makeQuote(sol,'18446744074',50));
+  assert.throws(()=>makeQuote('swap-sui-sui-usdc','18446744074',50));
+});
+test('Sui native SUI and native USDC use the hosted Sui quote contract',()=>{
+  const forward=makeQuote('swap-sui-sui-usdc','1.000000001',50);
+  assert.equal(forward.endpoint,'https://www.bitpont.com/api/v1/agent/swap/sui/quote');
+  assert.deepEqual(forward.body,{from:'sui',to:'usdc',amount:'1000000001',slippageBps:50});
+  const reverse=makeQuote('swap-sui-usdc-sui','1.000001',50);
+  assert.deepEqual(reverse.body,{from:'usdc',to:'sui',amount:'1000001',slippageBps:50});
+  for(const wallet of [undefined,'0x'+'1'.repeat(40)])
+    assert.deepEqual(makeQuote('swap-sui-sui-usdc','1',50,wallet).body.from,'sui');
 });
 test('only allowlisted markets and valid EVM wallet forms',()=>{
   assert.throws(()=>makeQuote('https://example.com','1',50));
