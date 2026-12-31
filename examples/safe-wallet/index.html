@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Base payouts · Bitpont</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><span class="logo"><img src="/icon.svg" width="32" height="32" alt=""> Bitpont</span><span class="network">Base · USDC</span></header>
+    <h1>Review a payout batch</h1>
+    <p class="lead">Check up to 50 transfers. Your file stays in this browser.</p>
+    <aside id="install" hidden>
+      <strong>Use inside Safe Wallet</strong>
+      <p>Keep this server running. In your Base Safe, go to <b>Apps → My custom apps → Add custom app</b> and enter <code>http://localhost:43851</code>. Review the app before adding it. Outside Safe, only file review and export are available.</p>
+      <p>Chrome may ask to allow local network access. Remove this custom app when finished, then stop the server with Ctrl+C.</p>
+    </aside>
+    <div class="columns">
+      <section>
+        <h2>Payment details</h2>
+        <form id="batchForm" autocomplete="off">
+          <label for="owner">Expected Base Safe</label>
+          <input required id="owner" type="text" spellcheck="false" placeholder="0x… from your treasury records">
+          <label for="reserve">USDC to keep in reserve</label>
+          <input required id="reserve" type="text" inputmode="decimal" placeholder="0">
+          <small>Include pending payments and other commitments. Enter 0 if none.</small>
+          <label for="file">Approved payment file</label>
+          <input id="file" required type="file" accept=".csv,.json">
+          <small>CashClaw or Bitpont CSV with <code>address,amount</code>, or Safe Transaction Builder JSON v1.0. Only direct transfers of native Base USDC are supported.</small>
+          <div class="buttons"><button type="submit">Review file</button><button id="clear" type="reset" class="plain">Clear</button></div>
+        </form>
+        <div id="error" role="alert"></div>
+      </section>
+      <section class="summary">
+        <h2>Batch total</h2>
+        <div class="total"><span id="amount">—</span> <span>USDC</span></div>
+        <div class="stat">Recipients <b id="count">—</b></div>
+        <div class="stat">Reserve <b id="kept">—</b></div>
+        <div class="stat">Gap before fees <b id="gap">—</b></div>
+        <p id="status" role="status">Review your payment file to begin.</p>
+        <button id="check" disabled>Check Safe balance</button>
+        <div id="action" hidden>
+          <a id="open" target="_blank" rel="noopener noreferrer"></a>
+          <small id="hint"></small>
+        </div>
+      </section>
+    </div>
+    <section id="review" hidden>
+      <h2>Confirm the payout list</h2>
+      <p>Expected Safe <code id="account"></code></p>
+      <table><thead><tr><th>Recipient on Base</th><th>USDC</th></tr></thead><tbody id="rows"></tbody></table>
+      <p>Compare every address and amount with the approved record. A valid file does not establish ownership or show whether these transfers have already been paid.</p>
+      <button id="save">Download Bitpont CSV</button>
+    </section>
+    <footer>Read-only · No signing or transaction requests. Bitpont is a LiMiT product and can earn <a href="https://www.bitpont.com/fees/" target="_blank" rel="noopener noreferrer">fees</a>. <span>USDC contract <code>0x833589fcd6edb6e08f4c7c32d4f71b54bda02913</code></span></footer>
+  </main>
+</body>
+</html>
