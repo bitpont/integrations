@@ -15,7 +15,7 @@ files = {
                               'solana-pay.mjs', 'solana-wallet.mjs', 'source-panel.mjs'),
     'examples/wordpress/coinbase': ('README.md', 'bitpont-base-help.php', 'package.php', 'test.php'),
     'core': ('catalogue.mjs', 'market-data.mjs', 'market-quote.mjs', 'quote.mjs',
-             'display.mjs', 'routes.mjs', 'check.mjs', 'routes.test.mjs'),
+             'display.mjs', 'routes.mjs', 'check.mjs', 'routes.test.mjs', 'amount-bounds.test.mjs'),
     'core/cases': ('base.json', 'bsc.json'),
     'dist': ('studio.html', 'studio.css', 'studio.js', 'bitpont.js'),
     'bot': ('README.md', 'frameworks.check.mjs', 'index.mjs', 'index.test.mjs'),
@@ -35,5 +35,6 @@ with zipfile.ZipFile(base / f'Bitpont-Partner-Kit-{version}.zip', 'w', zipfile.Z
     for name in paths:
         target = 'README.md' if name == 'PARTNERS.md' else name
         entry = zipfile.ZipInfo('Bitpont-Partner-Kit/' + target, (2026, 12, 19, 0, 0, 0))
+        entry.create_system = 3  # Identical ZIP metadata on Windows and Linux.
         entry.external_attr = 0o100644 << 16
         z.writestr(entry, (base / name).read_bytes(), compress_type=zipfile.ZIP_DEFLATED)

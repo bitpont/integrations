@@ -8,6 +8,8 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 
 **Looking for a connector?** [Find an example by tool](examples/hosted/README.md) or [run a public market lookup](https://www.bitpont.com/api/v1/read/gmx.markets). The examples include configuration files, notebooks and data connectors. Start without a wallet.
 
+**Use a ready-made integration** · [Choose a download](DOWNLOADS.md) · [Try Widget Studio](https://www.bitpont.com/developers/widgets/) · [Open the API explorer](https://www.bitpont.com/developers/api-reference/)
+
 ## Connect an AI agent to Bitpont
 
 [Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
@@ -86,7 +88,7 @@ The integrations do not receive private keys, sign transactions or execute trade
 
 [Get the latest Partner Kit](https://github.com/bitpont/integrations/releases/latest) · [Upgrade notes](CHANGELOG.md)
 
-Version 1.3.0 includes [Safe payout reviews](PARTNERS.md#safe-treasury) and [classic WooCommerce checkout help](examples/wordpress/coinbase/README.md) for USDC on Base. For a Solana USDC payment, see the [Wallet Standard example](examples/usdc-funding/SOLANA-WALLET.md). All three examples are optional. The Partner Kit is a source archive. Build the WordPress plugin separately for staging.
+Version 1.3.0 includes [Safe payout reviews](PARTNERS.md#safe-treasury) and [classic WooCommerce checkout help](examples/wordpress/coinbase/README.md) for USDC on Base. For a Solana USDC payment, see the [Wallet Standard example](examples/usdc-funding/SOLANA-WALLET.md). The Partner Kit is a source archive. For a staging store, choose the [classic or Checkout Blocks plugin](DOWNLOADS.md#checkout-and-wallets) that matches your checkout.
 
 Verify the ZIP against the [release checksum](#verify-a-release), upgrade the widget and relay together and clear cached scripts. Copy the full embed again from the bundled Studio to keep a direct market link visible if the widget script cannot load.
 

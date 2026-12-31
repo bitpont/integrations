@@ -2,12 +2,15 @@
 
 ## 1.3.0
 
-- Review a Safe batch offline against available USDC on Base. Choose a funding source only when there is a shortfall. Check the destination credit before approving the batch separately.
-- Offer optional Base USDC links at classic WooCommerce checkout for USD stores using the CoderPress Coinbase Business gateway 2.0.0. Payment stays with the merchant. Checkout Blocks are unsupported.
-- Check a Solana Pay shortfall using the Wallet Standard example. For a bridge from BNB Smart Chain, verify the 18-decimal Binance-Peg USDC input and the minimum received in 6-decimal native USDC on Solana.
-- Keep a direct link to the selected swap or bridge form if an embedded widget fails to load. Market links omit wallet addresses, amounts and order details. Bitpont may earn fees on eligible routes.
+[Connect an AI client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a widget](https://www.bitpont.com/developers/widgets/) · [Choose your download](https://github.com/bitpont/integrations/blob/v1.3.0/DOWNLOADS.md)
 
-**Upgrade** · Replace the widget and relay together, clear cached scripts and recopy each embed from the bundled Studio to add the fallback link. For WooCommerce, build the plugin separately from the extracted kit and test it on staging. Only the plugin ZIP belongs in WordPress. Neither financial example activates on download.
+- Use the Partner Kit for widgets, the quote relay, Safe payout reviews and Solana Pay wallet examples. The widget keeps a direct market link if its script fails to load. Quote checks now reject outputs outside the destination token’s range.
+- Try the hosted examples or nine agent settings. Use the Postman collection for one network lookup or import an n8n workflow to check a USDC contract or request a SOL quote.
+- Review optional funding steps for Stripe, BTCPay, Coinbase Business, Shopify Dawn and Safe using the individual downloads. For WooCommerce staging, choose the matching Classic or Checkout Blocks ZIP.
+
+Bitpont is a LiMiT product and can earn [fees](https://www.bitpont.com/fees/). Use Bitpont.com to check current quotes and review wallet actions. Funding a wallet and paying a merchant are separate steps. These examples do not confirm payment.
+
+**Upgrade** · Replace the widget and relay together, clear cached scripts and copy the embed again from Studio to get the fallback link. Install only the matching plugin ZIP in WordPress. Check the downloaded files against `SHA256SUMS`.
 
 ## 1.2.0
 

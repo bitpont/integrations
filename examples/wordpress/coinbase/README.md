@@ -27,6 +27,8 @@ The selector has no name or ID. Its value stays out of checkout form data and Wo
 
 ### Download a tested build for review
 
+For version 1.3.0, [download bitpont-base-help.zip](https://github.com/bitpont/integrations/releases/download/v1.3.0/bitpont-base-help.zip) and verify its SHA-256 against [SHA256SUMS](https://github.com/bitpont/integrations/releases/download/v1.3.0/SHA256SUMS) before uploading it on staging. Use only one add-on per checkout type.
+
 For a Bitpont pull request that changes the Classic add-on or packager, sign in to GitHub and open the successful **Check integrations** pull request run for that revision. Under **Artifacts**, download **bitpont-base-help.zip** within seven days. The file is ready for WordPress. Compare its SHA-256 with the value in **Identify Classic checkout changes for merchant review** in the same run.
 
 Confirm merchant approval, a working gateway and a classic shortcode checkout with PHP 8.2 or newer. On an isolated store, choose **Plugins → Add New Plugin → Upload Plugin** and select that ZIP. Activate **Bitpont Base USDC help for classic checkout**. Keep the existing payment settings and use the [offline checks](#offline-check) for sandbox setups. Deactivate the add-on to remove it.
