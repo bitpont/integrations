@@ -4,7 +4,7 @@
 
 Use a market link to send the customer to Bitpont.com for a fresh quote and wallet review. No installation or quote relay is required for these links. Check the destination, minimum received and [route fees](https://www.bitpont.com/fees/).
 
-**On a phone?** [Open swaps and mass send in Phantom or Rainbow](examples/wallet-actions/README.md). Choose Solana, Base or BNB Chain. Base bulk payments require a Safe.
+**On a phone?** [Swap SOL, USDC or USDT in Phantom, Solflare or Backpack](examples/wallet-actions/README.md). The same picker opens Base and BNB Chain in Rainbow. Base bulk payments require a Safe.
 
 **Using a Base Safe?** [Review USDC payments in Safe Wallet](examples/safe-wallet/README.md). Check a batch against the Safe balance and your reserve before opening a swap or mass send.
 
