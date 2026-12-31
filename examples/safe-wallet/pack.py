@@ -26,11 +26,16 @@ def notices():
     return b"\n\n".join(parts) + b"\n"
 
 
-def bundle():
+def bundle(site=False):
     files = {path: read(HERE / path) for path in (
-        "README.md", "serve.mjs", "index.html", "style.css", "icon.svg",
+        "index.html", "style.css", "icon.svg",
         "manifest.json", "dist/app.js",
     )}
+    if site:
+        files["app.js"] = files.pop("dist/app.js")
+    else:
+        for path in ("README.md", "serve.mjs"):
+            files[path] = read(HERE / path)
     files["LICENSE"] = read(HERE.parents[1] / "LICENSE")
     files["THIRD-PARTY-NOTICES.txt"] = notices()
     stream = io.BytesIO()
@@ -46,8 +51,11 @@ def bundle():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--site", action="store_true", help="Package only the public static site and notices")
     args = parser.parse_args()
-    data = bundle()
+    data = bundle(args.site)
+    if args.site:
+        DEST = HERE / "dist" / "Bitpont-Safe-HTTPS.zip"
     if args.check:
         if data != DEST.read_bytes():
             raise SystemExit("Rebuild the Safe app and run pack.py to update the ZIP.")

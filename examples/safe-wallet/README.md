@@ -7,7 +7,7 @@ This independent custom app runs on your computer inside [Safe Wallet](https://a
 1. [Download the ready-to-run ZIP](https://raw.githubusercontent.com/bitpont/integrations/main/examples/safe-wallet/Bitpont-Safe-Wallet.zip) and extract it. Use Node.js 22.14 or newer. From the directory containing `serve.mjs`, run `node serve.mjs`. No package install is needed for the ZIP.
 2. Open `http://localhost:43851` in your browser to check the app. In this view you can review a file and export CSV. Balance checks require Safe Wallet.
 3. In your Base Safe at [app.safe.global](https://app.safe.global/), select **Apps → My custom apps → Add custom app**. Enter `http://localhost:43851` and review the app before adding it. Chrome may ask for local network access. Only proceed on the correct site with the local server you started.
-4. Open **Bitpont · Base payouts**. Enter the expected Safe address from an independent record and the USDC you need to keep available for pending payments and other commitments. Enter 0 if none.
+4. Open **Bitpont · Base payouts**. The app detects the selected Base Safe automatically. Confirm it against your records by entering the expected Safe address independently. Specify the USDC you need to keep available for pending payments and other commitments. Enter 0 if none.
 5. Choose an approved file, select **Review file** and compare every recipient and amount against your records. Download the CSV if needed and select **Check Safe balance**.
 6. When finished, remove the custom app and press Ctrl+C in the terminal. Another process can reuse a local address later.
 
@@ -26,7 +26,7 @@ For example, 25 USDC in payments plus a 2 USDC reserve requires 27 USDC before f
 
 ## Privacy and scope
 
-The local server listens on IPv4 loopback and accepts the host `localhost:43851`. It serves static files. Payment files are processed in the browser. The app uses the Safe Apps SDK to request account, chain, block and token balance information through the Safe host when you click the balance button. The Bitpont links contain no wallet address, payment amount or recipient list. A manual import on Bitpont is a separate step.
+The local server listens on IPv4 loopback and accepts the host `localhost:43851`. It serves static files. Payment files are processed in the browser. Inside Safe the SDK reads the connected account and chain on open. The balance button rechecks the account and network, then requests block and token balance data. The only supported source tag is `utm_source=SafeWallet`. The Bitpont links contain no wallet address, payment amount or recipient list. A manual import on Bitpont is a separate step.
 
 Bitpont is a LiMiT product and can earn [fees](https://www.bitpont.com/fees/). This custom app is distributed independently of Safe's app directory. The [source](https://github.com/bitpont/integrations/tree/main/examples/safe-wallet) and ZIP are available in the Bitpont integrations repository.
 
@@ -44,3 +44,5 @@ node serve.mjs
 ```
 
 Use `python3 pack.py` after rebuilding to regenerate the ZIP. Python 3 is only needed to package or verify the archive. The archive includes first-party terms and third-party notices.
+
+For static hosting, run `python3 pack.py --site` and follow the [hosting and QA plan](REVIEW.md). The build step does not publish a site or request a directory listing.

@@ -3,6 +3,27 @@ import {basePayoutRows} from '../usdc-funding/safe-payouts.mjs';
 
 export const token = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 
+export function selectedSafe(info) {
+  const address = info?.safeAddress;
+  if (info?.chainId !== 8453 || typeof address !== 'string' || !isAddress(address) ||
+      /^0x0{40}$/.test(address) || address.toLowerCase() === token) return;
+  return getAddress(address);
+}
+
+// Only forward Safe's documented source value. Discard arbitrary referral data.
+export function bitpontUrl(base, search) {
+  const url = new URL(base);
+  if (url.origin !== 'https://www.bitpont.com' || url.username || url.password ||
+      !['/swap/base/eth/usdc/', '/treasury/base/bulk-payments/'].includes(url.pathname)) {
+    throw Error('Unsupported Bitpont destination.');
+  }
+  url.search = '';
+  if (url.hash !== '#swap-workspace') url.hash = '';
+  const source = new URLSearchParams(search).getAll('utm_source');
+  if (source.length === 1 && source[0] === 'SafeWallet') url.searchParams.set('utm_source', 'SafeWallet');
+  return url.href;
+}
+
 export function toUnits(text) {
   if (typeof text !== 'string' || !/^(?:0|[1-9]\d{0,17})(?:\.\d{1,6})?$/.test(text)) {
     throw Error('Use up to six decimal places and no commas or currency symbols.');
