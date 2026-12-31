@@ -1,0 +1,181 @@
+[
+  {
+    "id": "f629ab1243080000",
+    "type": "tab",
+    "label": "MCP to GMX markets",
+    "disabled": false,
+    "info": "Click Find GMX markets once and inspect the Debug sidebar. This example uses public read-only calls. See [Bitpont MCP setup](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)."
+  },
+  {
+    "id": "f629ab1243080001",
+    "type": "inject",
+    "z": "f629ab1243080000",
+    "name": "Find GMX markets",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "headers",
+        "v": "{\"Content-Type\":\"application/json\",\"Accept\":\"application/json, text/event-stream\"}",
+        "vt": "json"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"bitpont_discoverTools\",\"arguments\":{\"q\":\"GMX markets\",\"limit\":1}}}",
+    "payloadType": "json",
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "f629ab1243080002"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080002",
+    "type": "http request",
+    "z": "f629ab1243080000",
+    "name": "POST discovery",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://www.bitpont.com/api/v1/mcp",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 390,
+    "y": 100,
+    "wires": [
+      [
+        "f629ab1243080003"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080003",
+    "type": "function",
+    "z": "f629ab1243080000",
+    "name": "Check read-only path",
+    "func": "if (msg.statusCode !== 200 || msg.payload?.error || msg.payload?.result?.isError) {\n    node.error(\"Discovery failed (HTTP \" + msg.statusCode + \")\", msg);\n    return;\n}\nconst t = msg.payload?.result?.structuredContent?.tools?.[0];\nif (t?.method !== \"GET\" || t.path !== \"/api/v1/read/gmx.markets\" ||\n    t.access !== \"read-only\" || t.walletRequired !== false) {\n    node.error(\"Expected the public GMX markets read. Skipping GET.\", msg);\n    return;\n}\n// A fresh message leaves response headers and cookies behind.\nreturn { topic: t.name };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 630,
+    "y": 100,
+    "wires": [
+      [
+        "f629ab1243080004"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080004",
+    "type": "http request",
+    "z": "f629ab1243080000",
+    "name": "GET markets",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://www.bitpont.com/api/v1/read/gmx.markets",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 620,
+    "y": 200,
+    "wires": [
+      [
+        "f629ab1243080005"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080005",
+    "type": "function",
+    "z": "f629ab1243080000",
+    "name": "Select IDs and pairs",
+    "func": "const data = msg.payload?.data;\nif (msg.statusCode !== 200 || !Array.isArray(data?.markets)) {\n    node.error(\"No market list (HTTP \" + msg.statusCode + \")\", msg);\n    return;\n}\nmsg.payload = {\n    network: data.network,\n    markets: data.markets.map(({ id, symbol }) => ({ id, symbol }))\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 200,
+    "wires": [
+      [
+        "f629ab1243080006"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080006",
+    "type": "debug",
+    "z": "f629ab1243080000",
+    "name": "Market list",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1060,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "f629ab1243080007",
+    "type": "catch",
+    "z": "f629ab1243080000",
+    "name": "Request or validation error",
+    "scope": [
+      "f629ab1243080002",
+      "f629ab1243080003",
+      "f629ab1243080004",
+      "f629ab1243080005"
+    ],
+    "uncaught": false,
+    "x": 200,
+    "y": 300,
+    "wires": [
+      [
+        "f629ab1243080008"
+      ]
+    ]
+  },
+  {
+    "id": "f629ab1243080008",
+    "type": "debug",
+    "z": "f629ab1243080000",
+    "name": "Reason",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "error.message",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 460,
+    "y": 300,
+    "wires": []
+  }
+]

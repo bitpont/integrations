@@ -6,20 +6,19 @@ import { fileURLToPath } from 'node:url'
 
 const directory = new URL('../examples/agent-connections/', import.meta.url)
 const read = name => readFileSync(new URL(name, directory), 'utf8')
-const full = 'https://www.bitpont.com/api/v1/mcp?catalog=full'
-const compact = 'https://www.bitpont.com/api/v1/mcp?catalog=compact'
-const allowed = ['bitpont_searchTools', 'bitpont_getTool']
+const endpoint = 'https://www.bitpont.com/api/v1/mcp'
+const allowed = ['bitpont_discoverTools', 'bitpont_getToolSchema']
 const server = bitpont => ({mcpServers: {bitpont}})
-const connector = {type: 'mcp', server_label: 'bitpont', server_url: compact, allowed_tools: allowed}
+const connector = {type: 'mcp', server_label: 'bitpont', server_url: endpoint, allowed_tools: allowed}
 const configs = {
-  'cursor.json': server({url: full}),
-  'claude-code.json': server({type: 'http', url: full}),
-  'copilot.json': server({type: 'http', url: compact, tools: allowed}),
-  'gemini-cli.json': server({httpUrl: compact, includeTools: allowed, trust: false}),
+  'cursor.json': server({url: endpoint}),
+  'claude-code.json': server({type: 'http', url: endpoint}),
+  'copilot.json': server({type: 'http', url: endpoint, tools: allowed}),
+  'gemini-cli.json': server({httpUrl: endpoint, includeTools: allowed, trust: false}),
   'openai-responses.json': {tools: [{...connector, require_approval: 'always'}]},
   'grok-responses.json': {tools: [connector]},
   'claude-messages.json': {
-    mcp_servers: [{type: 'url', url: compact, name: 'bitpont'}],
+    mcp_servers: [{type: 'url', url: endpoint, name: 'bitpont'}],
     tools: [{
       type: 'mcp_toolset', mcp_server_name: 'bitpont', default_config: {enabled: false},
       configs: Object.fromEntries(allowed.map(name => [name, {enabled: true}]))
@@ -29,8 +28,8 @@ const configs = {
 const toml = url => '[mcp_servers.bitpont]\nurl = "' + url + '"\n'
 const files = {
   ...Object.fromEntries(Object.entries(configs).map(([k, v]) => [k, JSON.stringify(v, null, 2) + '\n'])),
-  'grok-build.toml': toml(full),
-  'codex.toml': toml(compact) + 'enabled_tools = ' + JSON.stringify(allowed).replace(',', ', ') +
+  'grok-build.toml': toml(endpoint),
+  'codex.toml': toml(endpoint) + 'enabled_tools = ' + JSON.stringify(allowed).replace(',', ', ') +
     '\ndefault_tools_approval_mode = "prompt"\n'
 }
 
@@ -43,8 +42,8 @@ for (const [file, settings] of Object.entries(files)) {
   })
 }
 
-test('the setup guide covers both catalogues and the compact permission boundary', () => {
-  assert.ok(guide.includes(full) && guide.includes(compact))
+test('the setup guide covers the hosted URL and the discovery permission boundary', () => {
+  assert.ok(guide.includes(endpoint) && !guide.includes('/mcp?catalog='))
   for (const name of [...allowed, 'bitpont_callTool', 'bitpont_read_bridge_tokens']) {
     assert.ok(guide.includes(name))
   }

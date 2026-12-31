@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-MCP = "/api/v1/mcp?catalog=compact"
+MCP = "/api/v1/mcp"
 API = "/api/v1/read/bridge.networks"
 NAME = "bitpont_read_bridge_networks"
 PROTOCOL = "2025-11-25"
@@ -16,7 +16,7 @@ PROTOCOL = "2025-11-25"
 def sample():
     return {
         "init": {"protocolVersion": PROTOCOL, "serverInfo": {"name": "bitpont"}},
-        "tools": [{"name": "bitpont_callTool"}, {"name": "bitpont_getTool"}],
+        "tools": [{"name": "bitpont_callTool"}, {"name": "bitpont_getToolSchema"}],
         "schema": {
             "name": NAME, "id": "bridge.networks", "method": "GET", "publicAccess": True,
             "scope": "discovery:read", "inputSchema": {"required": []},
@@ -65,7 +65,7 @@ class Mock(BaseHTTPRequestHandler):
         elif method == "tools/list":
             result = {"tools": case["tools"]}
         elif method == "tools/call" and request["params"] == {
-            "name": "bitpont_getTool", "arguments": {"name": NAME}
+            "name": "bitpont_getToolSchema", "arguments": {"name": NAME}
         }:
             result = {"structuredContent": case["schema"]}
             if case.get("error"):
@@ -76,7 +76,7 @@ class Mock(BaseHTTPRequestHandler):
 
 
 def cases():
-    tool = "$.result.tools[?(@.name == 'bitpont_getTool')].name"
+    tool = "$.result.tools[?(@.name == 'bitpont_getToolSchema')].name"
     schema = "$.result.structuredContent"
     base = "$.data.chains[?(@.id == 'evm:8453')]"
     solana = "$.data.chains[?(@.id == 'solana:mainnet')]"

@@ -1,0 +1,11 @@
+import {externalUSDC} from './externalUSDC.ts';
+import assert from 'node:assert/strict';
+const pair={sourceChain:'Base',destinationChain:'Arbitrum',sourceToken:'USDC',destinationToken:'USDC',userAddress:'PRIVATE',amount:'12345'};
+const req={state:'success',id:1,currentId:1,quotes:[],nativeUsdcVerified:true};
+const link=externalUSDC(pair,req);
+assert.equal(link.href,'https://www.bitpont.com/bridge/base/usdc/arbitrum/usdc/');
+assert.equal(link.referrerPolicy,'no-referrer');
+assert.deepEqual(externalUSDC({...pair,sourceChain:'8453',destinationChain:'42161'},req),link);
+for(const change of [{state:'pending'},{state:'idle'},{state:'error'},{currentId:2},{quotes:[{}]},{quotes:null},{nativeUsdcVerified:false}]) assert.equal(externalUSDC(pair,{...req,...change}),null);
+for(const change of [{sourceChain:'Ethereum'},{destinationChain:'Base'},{sourceToken:'USDC.e'},{destinationToken:'USDT'}]) assert.equal(externalUSDC({...pair,...change},req),null);
+console.log('Two eligible cases and eleven exclusions passed');

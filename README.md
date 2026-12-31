@@ -6,6 +6,8 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 
 **Building a wallet or an x402 checkout?** When a customer needs USDC on Base, offer a [swap from ETH on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) or a [USDC bridge from Solana](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket). [Choose a route for a confirmed shortfall](examples/usdc-funding/README.md#review-funding-on-bitpont) or [explore partner checkout options](https://www.bitpont.com/business/wallets/).
 
+**Looking for a connector?** [Find an example by tool](examples/hosted/README.md) or [run a public market lookup](https://www.bitpont.com/api/v1/read/gmx.markets). The examples include configuration files, notebooks and data connectors. Start without a wallet.
+
 ## Connect an AI agent to Bitpont
 
 [Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
@@ -13,14 +15,14 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
 
 ```text
-https://www.bitpont.com/api/v1/mcp?catalog=full
+https://www.bitpont.com/api/v1/mcp
 ```
 
 Check for an existing Bitpont entry before adding one. Keep individual tool approvals enabled. Public discovery needs no wallet, API key, local server or widget relay. For clients that accept `mcpServers` with a `url`, see [the hosted configuration](plugins/mcp.example.json).
 
-**Test the connection** by inspecting `bitpont_bridgeQuote` in the full catalogue. Follow the tool list across pages. Check for `sourceChain` and `destinationChain` among its required inputs. Stop before calling the tool. The reviewed catalogue has 1,253 distinct names across 32 pages, including operations that can change state.
+**Test the connection** with a schema lookup. Call `bitpont_getToolSchema` with `{"name":"bitpont_bridgeQuote"}` and inspect the source and destination fields. Stop before requesting a quote.
 
-**For discovery helpers** use `https://www.bitpont.com/api/v1/mcp?catalog=compact` with an allowlist for `bitpont_searchTools` and `bitpont_getTool`. Leave `bitpont_callTool` disabled. These helpers use different names from the full catalogue. Keep your existing permissions when updating a URL. See [the client settings](examples/agent-connections/README.md) or [try a lookup in the browser](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/#field-example).
+**For discovery only**, allow `bitpont_discoverTools` and `bitpont_getToolSchema`. Keep `bitpont_callTool` disabled. Use [client settings](examples/agent-connections/README.md) or [try a lookup in your browser](https://www.bitpont.com/help/ai-agents/#agent-try).
 
 Already using the six local tools? [Review the local setup before switching](plugins/README.md#local-adapter). If your client reads the example file directly, save a separate copy of your current settings before updating the checkout.
 
@@ -38,6 +40,10 @@ Already using the six local tools? [Review the local setup before switching](plu
 
 | Use case | Guide |
 | --- | --- |
+| AI clients and gateways | [Continue, RAGFlow, LibreChat, LiteLLM, Deno, LangChain, LlamaIndex and more](examples/hosted/README.md#ai-clients-and-gateways) |
+| Dashboards and data pipelines | [Airbyte, Node-RED, Appsmith, QuestDB and chart examples](examples/hosted/README.md#dashboards-and-data-pipelines) |
+| Market research | [Solana, Pendle, Hyperliquid, token identity and USDC checks](examples/hosted/README.md#market-research) |
+| Stripe Payment Element | [Show optional market links for an eligible checkout](examples/usdc-funding/STRIPE.md) |
 | Swap and bridge widgets | [Embedding and market IDs](PARTNERS.md) |
 | Sui wallet preview | [Decode a synthetic SUI to USDC example and catch recipient and minimum changes](examples/sui-preview/README.md) |
 | Sui route catalogue | [Swap SUI for USDC](https://www.bitpont.com/swap/sui/sui/usdc/) or [USDC for SUI](https://www.bitpont.com/swap/sui/usdc/sui/) on Bitpont. Preview either direction with the [bot commands](bot/README.md). |
@@ -61,7 +67,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | Earn dashboard | [Explore Earn markets](https://www.bitpont.com/earn/explore/) · [Inspect five Base results](https://www.bitpont.com/api/v1/read/earn.opportunities?network=base&limit=5) · [Compare yield after costs](https://www.bitpont.com/help/ai-agents/compare-earn-yield-and-costs/) |
 | Market data analysis | [SparkLend reserve changes in DuckDB](examples/duckdb/README.md) or [Pendle rates in Grafana](examples/grafana/README.md) |
 | Quantcept terminal | [Install the hosted MCP plugin or connect manually](quantcept/README.md) |
-| Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp?catalog=full` |
+| Hosted MCP | [Connect to Bitpont.com](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) over Streamable HTTP at `https://www.bitpont.com/api/v1/mcp` |
 | Market discovery | [Check current networks](https://www.bitpont.com/swap/networks/) · [Snapshot sources](DATA.md) |
 
 Route availability depends on liquidity, amount and network support. Confirm the full contract address or mint on the selected network before trading.
@@ -82,7 +88,7 @@ The integrations do not receive private keys, sign transactions or execute trade
 
 Upgrade the widget and relay together. Version 1.2.0 accepts Bitpont API 1.37.0 quotes, checks provider fee disclosures and keeps a market link available after a quote expires. Verify the ZIP against the [release checksum](#verify-a-release) and refresh cached scripts.
 
-**Moving from v1.1.3** · The example in `plugins/mcp.example.json` now connects to the hosted full catalogue. If a client loads that file directly, save its existing settings before upgrading. The [local adapter](plugins/README.md#local-adapter) remains available for workflows that use the six local tool names.
+**Moving from v1.1.3** · The example in `plugins/mcp.example.json` connects to hosted discovery. If a client loads that file directly, save its existing settings before upgrading. The [local adapter](plugins/README.md#local-adapter) remains available for workflows that use the six local tool names.
 
 If an embed still references 1.1.1, update both components and clear caches before requesting Ethereum bridge estimates. See the [precision correction](DATA.md) for bTSLA, bMSTR and bNVDA.
 
@@ -149,13 +155,13 @@ See the plugin README in `dify/` for the network choices and response fields. Th
 First check that the name `bitpont` is unused in your Cline MCP settings. The command below saves the hosted connection without a Bitpont key. It skips the setup wizard. Run model sessions with approvals enabled and inspect each call before accepting it.
 
 ```sh
-cline mcp install bitpont --transport http --yes "https://www.bitpont.com/api/v1/mcp?catalog=full"
+cline mcp install bitpont --transport http --yes "https://www.bitpont.com/api/v1/mcp"
 cline --auto-approve false
 ```
 
 Try this request in a configured Cline session.
 
-> Inspect `bitpont_read_bridge_tokens` in the tool list. After confirming public read access and approving this lookup, call that tool with `chainId` set to `evm:480` and `q` set to `USDC`. Report the addresses, decimals, coverage and freshness. Stop before requesting a quote.
+> Use bitpont_getToolSchema to inspect bitpont_read_bridge_tokens. Show the method and required fields. Stop after the schema lookup.
 
 Compare the result with [World Chain tokens on Bitpont](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A480&q=USDC). The [MCP guide](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) covers client setup and approvals. To remove the connection, run `cline mcp uninstall bitpont`. Check the configured URL and approval settings before opening a session.
 
@@ -360,4 +366,4 @@ Download the ZIP from [GitHub Releases](https://github.com/bitpont/integrations/
 
 For maintainers, build and test the ZIP twice from clean checkouts. Add the matching digest to the verification workflow and the upgrade notes to the changelog. When a version change reaches `main`, CI checks the digest and tests the archive before attaching it to a new GitHub release. The release job includes the checksum in the notes and triggers a second check of the published download. To repeat a check, run **Verify published Partner Kit** from the main branch and select the tag.
 
-[Connect an AI agent to Bitpont](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) using Streamable HTTP at `https://www.bitpont.com/api/v1/mcp?catalog=full`. For API integrations, start with the [developer documentation](https://www.bitpont.com/developers/) or see the [JavaScript SDK](https://github.com/bitpont/sdk-js) and [Python SDK](https://github.com/bitpont/sdk-python).
+[Connect an AI agent to Bitpont](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) using Streamable HTTP at `https://www.bitpont.com/api/v1/mcp`. For API integrations, start with the [developer documentation](https://www.bitpont.com/developers/) or see the [JavaScript SDK](https://github.com/bitpont/sdk-js) and [Python SDK](https://github.com/bitpont/sdk-python).

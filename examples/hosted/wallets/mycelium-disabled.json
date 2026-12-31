@@ -1,0 +1,31 @@
+{
+  "buy-sell-buttons": [
+    {
+      "name": "Bitpont · Swap USDC for ETH · Fees may apply",
+      "link": "https://www.bitpont.com/swap/ethereum/usdc/eth/",
+      "iconUrl": null,
+      "parentId": "bitpont",
+      "index": 1,
+      "filter": {
+        "currency": [
+          "ETH"
+        ]
+      },
+      "isEnabled": false
+    },
+    {
+      "name": "Bitpont · Bridge Solana USDC to ETH · Fees may apply",
+      "link": "https://www.bitpont.com/bridge/solana/usdc/ethereum/eth/",
+      "iconUrl": null,
+      "parentId": "bitpont",
+      "index": 2,
+      "filter": {
+        "currency": [
+          "ETH"
+        ]
+      },
+      "isEnabled": false
+    }
+  ],
+  "buy-sell-quads": []
+}

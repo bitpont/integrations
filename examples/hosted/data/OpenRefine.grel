@@ -1,0 +1,1 @@
+"https://www.bitpont.com/api/v1/read/site.search?q=" + escape(value, "urlform") + "&limit=1"
