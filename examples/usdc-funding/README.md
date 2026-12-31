@@ -305,6 +305,10 @@ Use the [Wagmi balance check](WAGMI.md#preview-an-x402-v2-payment) to review one
 
 In your app, use the original `onBeforePaymentCreation` context. Supply a fresh spendable balance for the payer as `{network, asset, units}`, with units as an unsigned decimal string. One USDC is `"1000000"`. Keep your existing request validation, recipient review, spending limits and user approval.
 
+If your balance reader supplies an `expiresAt` deadline, pass it through unchanged as an integer Unix timestamp in milliseconds. The preview rejects an expired or invalid read. For a shortfall or a covered balance, it returns the same deadline. Clear the result and disable any links at the earlier of that deadline and your invoice expiry. Check again before opening a link or resuming payment. Without a deadline, your app is responsible for expiring the read.
+
+Optional top-level `decimals` and `chainId` fields on the balance or selected offer must agree with the USDC market. Use the number `6` for decimals. Use a numeric EVM chain ID such as `8453` for Base and omit it on Solana. Keep the original `network` and `asset` in all cases. A conflict on the offer returns `unsupported`. A conflict on the balance returns `balance-unknown`.
+
 | Result from `reviewX402(context, balance)` | What your app should do |
 | --- | --- |
 | `shortfall` | Pause payment. Show `missingUnits` and let the user choose from `options` or cancel. |

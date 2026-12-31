@@ -57,11 +57,22 @@ function units(value, market) {
   if (n < (1n << (market.native === 'SOL' ? 64n : 256n))) return n;
 }
 
+// The CAIP-2 network and USDC contract or mint are authoritative. Optional
+// wallet metadata can rule out a match but cannot substitute for either field.
+function x402Market(token) {
+  if (!token) return;
+  const { network, asset, chainId, decimals } = token;
+  if (decimals !== undefined && decimals !== 6) return;
+  if (chainId !== undefined && (!Number.isSafeInteger(chainId) || network !== 'eip155:' + chainId)) return;
+  return identify({ network, asset });
+}
+
 // Pass the original v2 client context. This projects the selected funding need
 // only. The payment client remains responsible for validating the whole request.
 export function reviewX402(context, balance, settings) {
   const {paymentRequired, selectedRequirements: selected} = context ?? {};
-  const market = identify(selected);
+  let market;
+  try { market = x402Market(selected); } catch { return {state: 'unsupported', options: []}; }
   const amount = market && units(selected.amount, market);
   if (paymentRequired?.x402Version !== 2 || !Array.isArray(paymentRequired.accepts) ||
       !paymentRequired.accepts.includes(selected) || selected?.scheme !== 'exact' || !amount ||
@@ -69,13 +80,22 @@ export function reviewX402(context, balance, settings) {
       !Number.isSafeInteger(selected.maxTimeoutSeconds) || selected.maxTimeoutSeconds <= 0) {
     return {state: 'unsupported', options: []};
   }
-  const available = identify(balance) === market ? units(balance.units, market) : undefined;
-  if (available === undefined) return {state: 'balance-unknown', market, options: []};
-  if (available >= amount) return {state: 'covered', market, options: []};
-  return {
+  const unknown = {state: 'balance-unknown', market, options: []};
+  let available, expiresAt;
+  try {
+    if (x402Market(balance) !== market) return unknown;
+    available = units(balance.units, market);
+    expiresAt = balance.expiresAt;
+  } catch { return unknown; }
+  const fresh = () => expiresAt === undefined || (Number.isSafeInteger(expiresAt) && expiresAt > Date.now());
+  if (available === undefined || !fresh()) return unknown;
+  const result = available >= amount ? {state: 'covered', market, options: []} : {
     state: 'shortfall', market, missingUnits: String(amount - available),
     options: fundingOptions(market, settings)
   };
+  // Preserve the host's deadline for both states. A review never renews it.
+  if (expiresAt === undefined) return result;
+  return fresh() ? {...result, expiresAt} : unknown;
 }
 
 // Bitpont bridge identifiers for native balances. A wrapped token cannot pay gas.
