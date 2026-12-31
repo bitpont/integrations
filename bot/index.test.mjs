@@ -84,7 +84,7 @@ test('USDC buttons show the correct source assets for each destination, without 
     ['Bridge USDC on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/'],
     ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/']
   ]);
-  for (const network of ['solana','arbitrum','ethereum','base']) {
+  for (const network of ['solana','arbitrum','ethereum']) {
     const r = await ask('usdc ' + network);
     const buttons = r.options.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.length && r.options.link_preview_options.is_disabled);
@@ -104,6 +104,66 @@ test('USDC buttons show the correct source assets for each destination, without 
   assert.equal(group.options, undefined);
   assert.match(group.text,/private chat/);
   assert.equal(calls,0);
+});
+
+test('Base USDC offers the exact swap or bridge for each source and verifies both assets offline', async () => {
+  const { tokensFor, marketId, resolveMarket } = await import('../core/catalogue.mjs');
+  const target = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+  const choices = [
+    ['eth', 'Swap ETH on Base', 'base', 'eth', '0x0000000000000000000000000000000000000000'],
+    ['weth', 'Swap WETH on Base', 'base', 'weth', '0x4200000000000000000000000000000000000006'],
+    ['wbnb', 'Bridge WBNB from BNB Chain', 'evm-56', 'wbnb', '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c'],
+    ['ethereum', 'Bridge USDC from Ethereum', 'ethereum', 'usdc', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
+    ['solana', 'Bridge USDC from Solana', 'solana', 'usdc', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'],
+    ['arbitrum', 'Bridge USDC from Arbitrum', 'arbitrum', 'usdc', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
+    ['avalanche', 'Bridge USDC from Avalanche', 'avalanche', 'usdc', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+    ['polygon', 'Bridge USDC from Polygon', 'polygon', 'usdc', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+    ['optimism', 'Bridge USDC from Optimism', 'optimism', 'usdc', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+  ];
+  let calls = 0;
+  const unexpected = () => { calls++; };
+  const ask = telegram(createBitpontBot({transport:unexpected, evmAddress:unexpected}));
+  const menu = await ask('usdc Base');
+  assert.equal(menu.options.link_preview_options.is_disabled, true);
+  assert.ok(menu.text.includes(target));
+  const buttons = menu.options.reply_markup.inline_keyboard.flat();
+  assert.equal(buttons.length, choices.length);
+  for (const [key, text, src, symbol, address] of choices) {
+    const kind = src === 'base' ? 'swap' : 'bridge';
+    const from = (await tokensFor(kind, src)).find(t => t.address === address);
+    const to = (await tokensFor(kind, 'base')).find(t => t.address === target);
+    assert.ok([from, to].every(t => t?.reviewed && !t.flagged));
+    assert.equal(from.symbol.toLowerCase(), symbol);
+    assert.equal(from.decimals, symbol === 'usdc' ? 6 : 18);
+    assert.equal(to.chain, 'evm:8453');
+    assert.equal(to.decimals, 6);
+    const market = await resolveMarket(marketId(from, to));
+    const url = market.url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken');
+    assert.ok(buttons.some(b => b.text === text && b.url === url), key);
+    const one = await ask('USDC BASE ' + key.toUpperCase());
+    assert.deepEqual(one.options.reply_markup.inline_keyboard, [[{text, url}]]);
+    assert.ok(one.options.link_preview_options.is_disabled && one.text.includes(target));
+    assert.ok(one.text.includes(key === 'eth' ? 'Native ETH' : address));
+    if (key === 'polygon') assert.match(one.text, /POL.*extra source charge/);
+    assert.match(one.text, /minimum/i);
+    assert.match(one.text, /Bitpont may earn/i);
+  }
+  assert.equal(calls, 0);
+});
+
+test('an invalid or non-private Base funding request never falls back to another market', async () => {
+  let calls = 0;
+  const unexpected = () => { calls++; };
+  const ask = telegram(createBitpontBot({transport:unexpected, evmAddress:unexpected}));
+  for (const arg of ['bnb', 'usdc.e', 'polygon 5', 'sol', 'base', 'polygon?to=x', 'constructor',
+    '__proto__', 'https://example.com', evm]) {
+    const r = await ask('usdc base ' + arg);
+    assert.equal(r.options.reply_markup, undefined);
+    assert.doesNotMatch(r.text, /https?:|0x[0-9a-f]{40}/i);
+  }
+  assert.equal((await ask('usdc base polygon', 1, 'group')).options, undefined);
+  assert.equal((await ask('usdc solana eth')).options.reply_markup, undefined);
+  assert.equal(calls, 0);
 });
 
 test('Telegram group and malformed commands never resolve, forward or echo addresses', async () => {
