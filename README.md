@@ -14,6 +14,8 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 
 ## Connect an AI agent to Bitpont
 
+**Only need a Solana quote?** [Install the DeerFlow skill or Open WebUI tool](examples/quote-tools/README.md) to estimate SOL to USDC or the reverse. It returns the minimum, fee and market link without requesting a wallet.
+
 [Connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Download agent settings](https://raw.githubusercontent.com/bitpont/integrations/main/examples/agent-connections/Bitpont-Agent-Connections.zip) · [Choose an AI client](examples/agent-connections/README.md) · [Explore all 13 API products](examples/agent-connections/README.md#product-guides) · [Get the Bitpont SDK](https://www.bitpont.com/developers/sdk/)
 
 Choose **Streamable HTTP**, name the connection `bitpont` and enter the server URL.
