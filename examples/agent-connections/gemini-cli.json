@@ -1,10 +1,10 @@
 {
   "mcpServers": {
     "bitpont": {
-      "httpUrl": "https://www.bitpont.com/api/v1/mcp?catalog=compact",
+      "httpUrl": "https://www.bitpont.com/api/v1/mcp",
       "includeTools": [
-        "bitpont_searchTools",
-        "bitpont_getTool"
+        "bitpont_discoverTools",
+        "bitpont_getToolSchema"
       ],
       "trust": false
     }

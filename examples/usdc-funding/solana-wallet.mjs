@@ -10,7 +10,7 @@ const genesis = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 const system = '11111111111111111111111111111111';
 const lamports = n => typeof n === 'bigint' && n > 0n && n < (1n << 64n);
 
-export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source }) {
+export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source, isCurrent }) {
   const terms = parseFundingOrder(order, 'usdc');
   const { kind, amount, swapReserve, accountRent, readBridgeInput, expiresAt } = source ?? {};
   if (terms?.to.native !== 'SOL' || !Number.isSafeInteger(expiresAt) || !lamports(paymentReserve) ||
@@ -24,6 +24,7 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
   return async function read(signal) {
     const validUntil = Math.min(deadline, Date.now() + 15000);
     function check() {
+      if (isCurrent !== undefined && isCurrent() !== true) throw new Error('Refresh the invoice');
       const account = selected();
       if (signal?.aborted || Date.now() >= validUntil || !payer || account?.address !== payer ||
           !wallet.accounts.includes(account) || !account.chains.includes('solana:mainnet') ||
@@ -74,6 +75,7 @@ export function solanaWalletReader({ order, wallet, selected, rpc, paymentReserv
     if (available >= terms.amount) return { validUntil, usdc };
 
     if (kind === 'bridge') {
+      check();
       const input = await readBridgeInput(signal);
       await checkNetwork();
       if (!input?.network?.startsWith('eip155:') || !Number.isSafeInteger(input.expiresAt) ||

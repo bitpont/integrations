@@ -156,7 +156,7 @@ for (const gas of [false, true]) {
   for (const [index, type] of [[0, 'click'], [3, 'auxclick'], [3, 'contextmenu']]) {
     test(market + ' rejects ' + type + ' after the checkout changed', async t => {
       let active = true;
-      const { check, output } = panel(t, gas, () => active);
+      const { check, output, status } = panel(t, gas, () => active);
       await check();
       const link = output.children[index];
       assert.ok(link.href);
@@ -164,6 +164,7 @@ for (const gas of [false, true]) {
       const event = Object.assign(new Event(type, { cancelable: true }), { button: 1 });
       assert.equal(link.dispatchEvent(event), false);
       assert.equal(output.children.length, 0);
+      assert.match(status.textContent, /check the payment status/);
       assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
     });
   }
@@ -229,7 +230,7 @@ test('checkout validation must succeed before and after the balance read', async
   phase = 'replaced';
   await pending;
   assert.equal(review.output.children.length, 0);
-  assert.match(review.status.textContent, /expired/);
+  assert.match(review.status.textContent, /check the payment status/);
   phase = 'ready';
   await review.check();
   const link = review.output.children[0];
@@ -237,7 +238,7 @@ test('checkout validation must succeed before and after the balance read', async
   assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
   assert.equal(review.output.children.length, 0);
   await review.check();
-  assert.match(review.status.textContent, /expired/);
+  assert.match(review.status.textContent, /check the payment status/);
 });
 
 for (const gas of [false, true]) {
@@ -377,5 +378,112 @@ for (const gas of [false, true]) {
     await cancelled;
     assert.equal(moves.length, 1);
     assert.equal(output.children.length, 0);
+  });
+}
+
+for (const gas of [false, true]) {
+  const mode = gas ? 'gas' : 'USDC';
+  test(mode + ' failure only offers a retry for a current checkout', async t => {
+    let current = true;
+    let calls = 0;
+    const { clock, check, status, output } = panel(t, gas, () => current, async () => {
+      calls++;
+      throw new Error('RPC unavailable');
+    });
+    await check();
+    assert.match(status.textContent, /Try again/);
+    const pending = check();
+    current = false;
+    await pending;
+    assert.match(status.textContent, /check the payment status/);
+    assert.doesNotMatch(status.textContent, /expired|try again/i);
+    await check();
+    assert.equal(calls, 2);
+    current = true;
+    const late = check();
+    clock.wall = clock.elapsed = 30000;
+    await late;
+    assert.match(status.textContent, /expired/);
+    assert.equal(output.children.length, 0);
+  });
+
+  test(mode + ' return checks the payment state before suggesting new balances', async t => {
+    let current = true;
+    const { check, status, output } = panel(t, gas, () => current);
+    const doc = status.ownerDocument;
+    await check();
+    doc.defaultView.dispatchEvent(new Event('focus'));
+    assert.match(status.textContent, /Recheck balances/);
+    assert.equal(output.children.length, 0);
+    for (const [target, event] of [[doc, 'visibilitychange'], [doc.defaultView, 'pagehide'],
+      [doc.defaultView, 'focus']]) {
+      current = true;
+      await check();
+      assert.ok(output.children[0].href);
+      current = false;
+      target.dispatchEvent(new Event(event));
+      assert.equal(output.children.length, 0);
+      assert.match(status.textContent, /check the payment status/);
+    }
+  });
+}
+
+test('a checkout change during a stalled read takes precedence over a retry', async t => {
+  let current = true;
+  let signal;
+  const { clock, check, status, output } = panel(t, false, () => current, abort => {
+    signal = abort;
+    return new Promise(() => {});
+  });
+  await check();
+  current = false;
+  clock.wall = clock.elapsed = 15000;
+  clock.fire();
+  assert.equal(signal.aborted, true);
+  assert.match(status.textContent, /check the payment status/);
+  assert.equal(output.children.length, 0);
+});
+
+test('a checkout callback cannot carry a market past the source deadline', async t => {
+  let advance = false;
+  const { clock, check, status, output } = panel(t, false, () => {
+    if (advance) clock.elapsed = 5000;
+    return true;
+  });
+  await check();
+  advance = true;
+  const event = new Event('click', { cancelable: true });
+  assert.equal(output.children[0].dispatchEvent(event), false);
+  assert.match(status.textContent, /expired/);
+  assert.equal(output.children.length, 0);
+});
+
+for (const gas of [false, true]) {
+  test((gas ? 'gas' : 'USDC') + ' fee inspection clears a withdrawn or expired offer', async t => {
+    let current = true;
+    const { clock, check, status, output } = panel(t, gas, () => current);
+    const fees = () => output.children[1].children[0];
+    const inspect = (link, type) => link.dispatchEvent(new Event(type, { cancelable: true }));
+    for (const type of ['click', 'auxclick', 'contextmenu', 'dragstart']) {
+      current = true;
+      await check();
+      const link = fees();
+      assert.equal(inspect(link, type), true);
+      assert.equal(fees(), link);
+      current = false;
+      assert.equal(inspect(link, type), true);
+      assert.equal(output.children.length, 0);
+      assert.match(status.textContent, /check the payment status/);
+    }
+    current = true;
+    await check();
+    fees().href = 'https://other.invalid/';
+    assert.equal(inspect(fees(), 'click'), false);
+    assert.equal(output.children.length, 0);
+    await check();
+    clock.elapsed = 5000;
+    assert.equal(inspect(fees(), 'click'), true);
+    assert.equal(output.children.length, 0);
+    assert.match(status.textContent, /expired/);
   });
 }

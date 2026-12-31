@@ -4,11 +4,11 @@
   "author": {
     "name": "Bitpont"
   },
-  "description": "Connect Quantcept to Bitpont’s full hosted MCP catalogue. Keep approvals enabled for individual tools, including actions that can change state.",
+  "description": "Connect Quantcept to Bitpont’s hosted MCP server. Keep approvals enabled for individual tools, including actions that can change state.",
   "mcpServers": {
     "bitpont": {
       "type": "http",
-      "url": "https://www.bitpont.com/api/v1/mcp?catalog=full"
+      "url": "https://www.bitpont.com/api/v1/mcp"
     }
   }
 }

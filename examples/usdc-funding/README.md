@@ -24,6 +24,8 @@ For a browser with multiple extensions, [check the wallet chosen in a mipd picke
 
 For a Coinbase Business checkout, [recheck the invoice before and after the wallet read](COINBASE.md) to suppress funding once payment starts. [Try the wallet checkout offline](#try-the-wallet-checkout-offline) with a Base ETH swap or one of six bridges, including [Binance-Peg USDC from BNB Smart Chain](MIPD.md#bridge-binance-peg-usdc-from-bnb-smart-chain).
 
+For the Stripe Payment Element, [offer Base or Solana USDC markets after a shopper selects crypto](STRIPE.md).
+
 Using a thirdweb wallet or an EIP-681 payment request? [Check the invoice and selected wallet balances](THIRDWEB.md) before offering a hosted market.
 
 ## Try the wallet checkout offline
@@ -59,6 +61,45 @@ For a treasury preparing vendor payments, compare a proposed [Safe Transaction B
 
 Use [safe-payouts.mjs](safe-payouts.mjs) beside [funding.mjs](funding.mjs). In an existing Safe App with a trusted parent, pass its [Safe Apps SDK](https://github.com/safe-global/safe-apps-sdk) instance. Restrict allowed domains to the exact trusted origin, such as `/^https:\/\/app\.safe\.global$/`. Read only after the user requests a check. Obtain the expected Safe address from an independent treasury record. Treat the parsed batch and reservations as an immutable snapshot.
 
+### Try the payout review without a wallet
+
+Open the [offline Safe example](safe-demo/README.md) for a synthetic batch,
+a standalone browser simulator and optional command-line checks. On a
+successful **Safe payout preview** run in this repository, sign in to GitHub
+and download **Bitpont-Safe-Review.zip** from the run summary within seven
+days. Extract it and open **Bitpont-Safe-Simulator.html** in a browser.
+Use the build instructions in the example when the download has expired.
+
+Select **USDC on Solana** and check the sample balance to see a bridge
+for the 7 USDC shortfall. Leave the external link closed. Select **27 USDC**
+and check again to see the action disappear. The simulator checks a mock
+destination balance only. Confirm the beneficiary Safe, actual destination
+credit and payout approval separately in a real integration.
+
+### Show a shortfall inside a Safe App
+
+Use a dedicated empty element with `aria-live="polite"` for the result. The host supplies the SDK, a button with `type="button"`, and a picker with an empty default and the optional source values below. The check runs only on request.
+
+```js
+import { mountSafePayoutReview } from './safe-payouts.mjs';
+
+const review = mountSafePayoutReview(output, sdk);
+checkButton.onclick = () => review.check(batch, {
+  safeAddress: treasuryAddress,
+  reservedUnits: '2000000',  // other obligations, in millionths of USDC
+  source: sourcePicker.value
+});
+sourcePicker.onchange = review.invalidate;
+```
+
+Call `review.invalidate()` on any edit or change of batch, reservation, account or network. Call `review.destroy()` on unmount and remove your own handlers. Both cancel pending reads and clear the result. A new check supersedes the last one. The view clears when the page becomes hidden, freezes or navigates away. After returning, ask for a new check.
+
+For the sample shortfall the view shows **7 USDC needed on Base**. This is the net gap. Choose the input amount using a fresh quote. Only a recognized source adds a link. A covered balance, invalid batch or failed read offers no funding action. The view checks expiry again on activation and when opening the link menu. An already opened menu or copied URL cannot be recalled.
+
+**Check the destination before funding.** The Base swap has no separate receiving address. Use it only when the connected wallet is the intended Safe. For a bridge, check the receiving address on Base against the independently verified Safe address. The browser view opens at the source token so the receiving field is easier to find on a phone. No address is inserted into the link.
+
+### Use the balance reader with a custom UI
+
 ```js
 import { readSafePayouts } from './safe-payouts.mjs';
 
@@ -80,11 +121,17 @@ Choose a source you control. Use `base-eth` for a [Base swap](https://www.bitpon
 
 On Polygon PoS, confirm [Circle's native USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses) on both chains. USDC.e is unsupported. Budget for [POL gas](https://docs.polygon.technology/pos/concepts/tokens/pol), any token approval and any separate POL charge shown in the quote. Verify the destination Safe and compare the fresh minimum received with the shortfall. Confirm the actual Base credit before reviewing the payout separately.
 
+For a treasury that holds **Binance-Peg USDC on BNB Smart Chain**, add an optional `bnb-usdc` choice for the [bridge to Base](https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken). Verify the [Binance-Peg contract](https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d) on chain 56 and its 18 decimals. This asset differs from Circle’s native USDC. The payout batch still requires native USDC on Base, chain 8453, with six decimals. Check the source balance independently and keep BNB for approvals, gas and any extra provider charge.
+
+For the sample 7 USDC gap, verify that a fresh quote delivers at least 7 USDC after all costs. The planner cannot confirm that a provider supports the receiving Safe contract. Check that the route accepts smart contract recipients and match the receiving address to the intended Safe on Base. Skip the route if either check fails. Verify the actual credit with a fresh Base balance check before asking signers to approve the payout separately.
+
 Bitpont is optional. Fees may apply and Bitpont may earn a fee. Check fresh route availability and all costs before deciding. Only the market appears in the URL. No batch, address or amount goes to Bitpont. The SDK asks the Safe host for account and chain details, the current block and the Safe's USDC balance at that block.
 
 Clear previous output before each read. Call `controller.abort()` and discard pending results on edits, account or network changes, navigation and unmount. The helper rechecks the supplied batch and options after the SDK replies. If the ordered recipients, amounts, Safe, network, reservations, source or signal differ, or the clock moves backwards between checks, it returns `unavailable`. Ask the user to check again. Always abort when replacing a batch or options object in your app. The helper only sees the objects passed to it.
 
-Remove the link at `validUntil`, on return from Bitpont and whenever the result is stale. An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
+The reader allows up to 15 seconds for the SDK and rejects a block at 30 seconds old. It uses both wall time and elapsed time. Treat `validUntil` as an upper bound in Unix milliseconds. Clear both the funding link and any coverage message on expiry, `pagehide`, `freeze` or loss of visibility. Abort the pending read too. Recheck on return because timers and clocks may pause during device sleep.
+
+An unknown balance, invalid reserve, unsupported batch or covered amount must leave no funding action. For local planning, `reviewPayouts(batch, { safeAddress, balanceUnits, source })` accepts an independently checked spendable balance after reservations. This offline calculation cannot establish freshness.
 
 The supported subset is 1–500 direct transfers of [Base USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses) in a version 1.0 export with chain ID string 8453 and matching Safe origin. Each transaction must carry zero native value and specify an ERC-20 transfer using raw data, decoded address and uint256 fields, or both. Safe’s [Custom data view](https://github.com/safe-global/safe-react-apps/blob/be715a554110b76302ebd056b063b877b04b9783/apps/tx-builder/src/components/forms/SolidityForm.tsx#L199-L236) can retain both forms. The check counts that row once if the recipient and amount agree and rejects the whole batch if they disagree. Mixed assets, approvals, nested calls, self-transfers and ambiguous rows invalidate the whole review. Repeated payments count separately. Verify duplicates, beneficiaries, batch authenticity, checksum, pending obligations and approvals independently.
 
@@ -100,6 +147,7 @@ From the repository root, run `python3 -m http.server 8080 --bind 127.0.0.1 --di
    Select **Discounted to 18 USDC** with the same balance. Recheck to confirm the shortfall disappears. With **No ETH on Base**, only gas routes should remain. Restore the original order and gas balance before continuing.
 2. Select **Payment pending**, **Already paid** or **Status unavailable**. The market choices disappear even if the customer also lacks ETH. Switching back to **Open for payment** requires another check.
 3. Select a missing balance or another network and recheck. Both cases hide all funding links.
+   Try **18 USDC expired** and **25 USDC expired**. Both show **Unable to verify**, even with no ETH for gas. Select **18 USDC valid for 3 seconds**, check again and wait for **Check again**. Repeat with the discount to see the coverage message expire too.
 4. Select 25 USDC on Base and recheck. The balance covers the order. The demo stops before payment.
 5. Keep 25 USDC and select **No ETH on Base**. Recheck to see six incoming ETH markets. Change the ETH balance to **0.0001 ETH available** and recheck. The routes disappear. The gas reserve is synthetic.
 6. With the original sample balances, choose the [Solana USDC bridge to Base](https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken). Check again. The same bridge should appear after the new review. Switch tabs and return. The action stays hidden until you recheck. You can test all of this without opening a market.
@@ -115,6 +163,12 @@ Keep the sample controls, selected token label, shortfall and fee notice visible
 Move the original review for a mobile layout. If a sticky summary copies the market, the simulator clears marked copies in the document on a source change, recheck or cancellation. A copy inserted later is blocked when used. After discounting the order to 18 USDC, verify that neither layout offers funding with the original balances.
 
 When a customer leaves checkout, hide the links and cancel pending reads. On return, let them request another check. Confirm actual destination credit before resuming the separate payment. Run `node --test tests/checkout-routes.test.mjs` to exercise the page with synthetic controls.
+
+### Keep the balance current while the merchant refreshes the invoice
+
+For `checkout()` and `invoiceCheckout(readInvoice)`, have the trusted payer balance reader return a fresh object with `network`, `asset` and `units`. Pass the provider's original `expiresAt` in Unix milliseconds when available. For example, an 18 USDC balance valid for three seconds can support a review for at most three seconds, even if the merchant allows a full minute. Never extend the balance deadline on a cache hit.
+
+Optional numeric `chainId` and `decimals` must match Base (8453) and native USDC (6). If any of these balance fields changes during the check or the balance expires, discard the result and read again. Use the earlier returned `expiresAt` to clear both funding actions and covered messages. When the provider gives no deadline, the host still needs to enforce freshness. Cancel the session on a payer change and start a new one.
 
 The simulator uses `invoiceCheckout(readInvoice)`. The reader returns the merchant’s current `{ id, status }` for one invoice. Keep those fields out of the x402 offer and the market URL. A balance shortfall alone cannot tell you whether another payment attempt is pending.
 
@@ -205,17 +259,23 @@ A customer owes 25 USDC and has 18 USDC on Solana. If they choose SOL as the sou
 Use [solana-pay.mjs](solana-pay.mjs) **before payment**, after your wallet has validated a [Solana Pay transfer request](https://solana.com/developers/docs/tools/solana-pay/quickstart/transfer-requests) and confirmed the merchant. Supply the original URI and independent checkout terms from your app. Never derive the trusted terms from the QR code. This example supports mainnet USDC transfers only. It cannot authenticate a merchant or process transaction request URLs.
 
 ```js
-import { solanaPayOrder } from './solana-pay.mjs';
+import { solanaPayReview } from './solana-pay.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 export function offerFunding(root, previousPanel, verifiedUri, checkout, readSnapshot) {
   previousPanel?.destroy();
-  const order = solanaPayOrder(verifiedUri, checkout);
-  if (order) return mountUsdcReview(root, order, readSnapshot);
+  const review = solanaPayReview(verifiedUri, checkout);
+  if (!review) return;
+  const { order, isCurrent } = review;
+  return mountUsdcReview(root, order, readSnapshot, { isCurrent });
 }
 ```
 
 Pass the checkout's verified `recipient`, mainnet `network` (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), USDC `asset` (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), `amount` in base units (`'25000000'` for 25 USDC), local `accountId` and `expiresAt` in Unix milliseconds. The helper checks the amount as decimal text, rejects duplicate funding fields and leaves the recipient, references, memo and labels out of the funding order. Keep the URI and account ID local.
+
+Use the original invoice throughout the review. When supplied, `status` must be `'open'`, `pending` must be `false` and `decimals` must be `6`. Omit the EVM `chainId` field. Verify that payment is still due independently of the QR code. Refresh the invoice outside the callback. Destroy the panel before replacing the record or starting payment.
+
+The local `isCurrent` check compares the invoice and its ordered references before and after the balance read and when a link is used. It also checks expiry and any scalar `id`, `revision` and `reviewId`. Start a fresh review after a failed check. The older `solanaPayOrder` returns only a snapshot for immediate use.
 
 If two invoices have the same merchant and amount, use the references from your verified invoice to distinguish them. Pass `checkout.references` as an ordered array of Base58 strings, for example `[invoice.paymentReference]`. The entire list must match the scanned request, including the number and order of entries. Pass `[]` when the invoice requires no references. If the property is absent, the helper only checks each reference's encoding. Never copy the expected list from the scanned request.
 
@@ -251,6 +311,10 @@ Use the [Wagmi balance check](WAGMI.md#preview-an-x402-v2-payment) to review one
 
 In your app, use the original `onBeforePaymentCreation` context. Supply a fresh spendable balance for the payer as `{network, asset, units}`, with units as an unsigned decimal string. One USDC is `"1000000"`. Keep your existing request validation, recipient review, spending limits and user approval.
 
+If your balance reader supplies an `expiresAt` deadline, pass it through unchanged as an integer Unix timestamp in milliseconds. The preview rejects an expired or invalid read. For a shortfall or a covered balance, it returns the same deadline. Clear the result and disable any links at the earlier of that deadline and your invoice expiry. Check again before opening a link or resuming payment. Without a deadline, your app is responsible for expiring the read.
+
+Optional top-level `decimals` and `chainId` fields on the balance or selected offer must agree with the USDC market. Use the number `6` for decimals. Use a numeric EVM chain ID such as `8453` for Base and omit it on Solana. Keep the original `network` and `asset` in all cases. A conflict on the offer returns `unsupported`. A conflict on the balance returns `balance-unknown`.
+
 | Result from `reviewX402(context, balance)` | What your app should do |
 | --- | --- |
 | `shortfall` | Pause payment. Show `missingUnits` and let the user choose from `options` or cancel. |
@@ -278,6 +342,8 @@ if (gas.state === 'shortfall') console.log(gas.missingUnits, gas.options);
 ```
 
 Supply an opaque local account identifier. Use decimal strings for atomic units and Unix milliseconds for expiry. For the six supported EVM networks the native bridge identifier is the zero address. For Solana use `11111111111111111111111111111111` and lamports. Wrapped tokens, tickers and USDC addresses do not identify native balances. A missing, expired or mismatched balance returns `balance-unknown`. Invalid or expired estimates return `unsupported`. A sufficient balance returns `covered`. All three results have no links.
+
+If an estimate or balance carries `decimals`, use the number `18` for native EVM gas or `9` for SOL. If a reader also returns `chainId`, it must match that row’s EVM network as a number. Omit it on Solana. Keep the required network and exact native asset identifier even when these optional fields are present.
 
 On a confirmed shortfall, offer only incoming bridges from another network. A local swap can itself require gas. Check source gas, minimum output, any destination claim requirements and [fees](https://www.bitpont.com/fees/) before proceeding. A directory entry cannot guarantee a quote or delivery without destination gas. Costs may exceed the shortfall. No payer, balance or order data goes into the links.
 
@@ -338,6 +404,8 @@ Opening the market, changing tabs or returning to the window clears the result. 
 Run `node --test tests/gas-source.test.mjs` for offline checks. With Python Playwright and Chromium installed, run `python3 tests/gas_source_browser.py` for the browser checks. Set `CHROMIUM_PATH` to use an existing executable.
 
 ## Verify one source for a USDC shortfall
+
+Check each chain independently for both USDC and gas funding. For example, when bridging Arbitrum USDC to Base, any supplied `chainId` on the order or destination balances must be `8453`. On the selected input, its USDC balance and its gas balance it must be `42161`. A conflicting order is unsupported. Refresh inconsistent destination reads before reporting coverage. If a required source read disagrees, hide the link and check the source again.
 
 Use `reviewUsdcSource` or `mountUsdcReview` when a checkout can verify a chosen input before offering a market. The review takes the same local order fields as the gas review. Pass a confirmed spendable USDC balance on the payment network. If that balance falls short, the source must have enough of the selected asset and native gas. For a same-network swap the selected input is native. An incoming bridge can use native currency or native USDC from another supported network. For Solana payments, a wallet that verifies the 18-decimal token and BNB balance can also offer [Binance-Peg USDC as a bridge input](SOLANA-WALLET.md#bridge-binance-peg-usdc-to-solana).
 

@@ -2,13 +2,13 @@
 
 ## Connect an AI assistant
 
-Use [hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) for new connections. Choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp?catalog=full`. Keep tool approvals enabled. Public discovery works without a wallet, API key, local process or quote relay.
+Use [hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) for new connections. Choose **Streamable HTTP** and enter `https://www.bitpont.com/api/v1/mcp`. Keep tool approvals enabled. Public discovery works without a wallet, API key, local process or quote relay.
 
-For clients that accept a server URL in `mcpServers`, review [the hosted example](plugins/mcp.example.json). Update an existing entry in place. Use `tools/list` after initialization and pass each `nextCursor` as `params.cursor` until it disappears. The full catalogue contains 1,253 tools across 32 pages. A client may display fewer. Try a discovery request first.
+For clients that accept a server URL in `mcpServers`, review the [hosted example](plugins/mcp.example.json). Update an existing entry in place. Check for `bitpont_discoverTools` and `bitpont_getToolSchema` in the tool list.
 
-> Find `bitpont_bridgeQuote` in the listed schemas. Show its required fields without invoking it.
+> Use bitpont_getToolSchema to look up bitpont_bridgeQuote. Show its required fields without requesting a quote.
 
-For a workflow that requires `bitpont_searchTools`, use `https://www.bitpont.com/api/v1/mcp?catalog=compact` with just `bitpont_searchTools` and `bitpont_getTool` allowed. Keep the dispatcher disabled.
+For discovery only, allow just `bitpont_discoverTools` and `bitpont_getToolSchema`. Keep `bitpont_callTool` disabled.
 
 The [published v1.1.3 ZIP](https://github.com/bitpont/integrations/releases/tag/v1.1.3) shipped with a local Node.js example under the same filename. If your client reads the example file directly, save its current settings separately before replacing the kit. See [local compatibility and migration](plugins/README.md#local-adapter) if you use the six local tools.
 

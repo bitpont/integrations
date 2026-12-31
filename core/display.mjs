@@ -3,12 +3,19 @@ const evmFee='0x4a0f8dbdf1118dcf9c69baf1cb486599d6dbc677';
 const bridgeFee='0x780f073c511c72fd49ead763f75e89a68b3075d9';
 const solBridge='CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A';
 const solSwap='Dy1rNjNSqYNtdCj2YqKFLp4uytBXEUW712PGatynn74H';
+const suiSwap='0x5ce1dab0abb58d703c7b03986f3b6b8cb07c6a8bbd557a657d87ebca12e9a419';
 // Treasury associated token accounts for wrapped SOL, USDC and USDT on Solana mainnet.
 export function jupiterCollector(mint){
   if(mint==='So11111111111111111111111111111111111111112')return 'B3HiHN6tDz2frTVYCn29fcS8n1qV1jmR3Q27PPhvqrzh';
   if(mint==='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')return '3jxYbKdyyVvnucTBMnUEXGiK6BCJvFHuDUcJx9qUCptA';
   if(mint==='Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB')return '8q8gzXCvY6des5nJitf44W7hNuWeWSrB7eGo9H293e2X';
 }
+// Additional bridge costs are denominated in the source chain's native asset.
+// Keep this synchronous allowlist in step with the reviewed bridge catalogue.
+const bridgeGas=new Map([
+  ['evm:1',['ETH',18]],['evm:10',['ETH',18]],['evm:42161',['ETH',18]],['evm:8453',['ETH',18]],
+  ['evm:56',['BNB',18]],['evm:137',['POL',18]],['evm:43114',['AVAX',18]],['solana:mainnet',['SOL',9]]
+]);
 const labels=new Map([['velora','Velora'],['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
 const units=n=>typeof n==='string' && /^[1-9][0-9]{0,77}$/.test(n);
@@ -76,7 +83,9 @@ export function describeQuote(route,q,now=Date.now()){
     result.rows.push(row('deBridge',q.outAmount,q.minOut,b,40,expected,a));
     const extra=q.additionalSourceFee;
     if(extra!=null){
-      const [symbol,decimals]=a.network==='solana'?['SOL',9]:a.network==='bnb'?['BNB',18]:['ETH',18];
+      const gas=bridgeGas.get(a.chain);
+      requireValue(gas);
+      const [symbol,decimals]=gas;
       requireValue(extra.symbol===symbol && extra.decimals===decimals);
       result.notes.push('Additional source fee '+decimal(extra.amount,decimals)+' '+symbol+'.');
     }
@@ -88,6 +97,16 @@ export function describeQuote(route,q,now=Date.now()){
     const token=f.side==='input'?a:b;
     requireValue(f.mint===token.address && (f.side!=='input'||f.amount===expected));
     result.rows.push(row('Jupiter',q.outAmount,q.minOut,b,40,f.amount,token));
+    result.notes.push('Indicative only. Refresh on Bitpont.');
+  }else if(a.network==='sui'){
+    requireValue(Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=5);
+    const seen=new Set(), expected=(BigInt(q.amount)*40n/10000n).toString();
+    for(const option of q.routes){
+      requireValue(typeof option.providerName==='string'&&!seen.has(option.providerName)); seen.add(option.providerName);
+      requireValue(option.feeBps===40&&option.expectedFeeBaseUnits===expected&&
+        option.feeRecipient===suiSwap&&units(option.amountOut)&&units(option.minOut));
+      result.rows.push(row(option.providerName,option.amountOut,option.minOut,b,40,expected,a));
+    }
     result.notes.push('Indicative only. Refresh on Bitpont.');
   }else{
     requireValue(Array.isArray(q.routes)&&q.routes.length>0&&q.routes.length<=5);

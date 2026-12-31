@@ -79,6 +79,25 @@ jobs:
           grep -Fxq "## $version" CHANGELOG.md
           printf '%s  %s\n' "$digest" "Bitpont-Partner-Kit-$version.zip" | sha256sum --strict -c -
           printf 'version=%s\ndigest=%s\n' "$version" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Identify Classic checkout changes for merchant review
+        id: classic
+        if: github.event_name == 'pull_request' && github.repository == 'bitpont/integrations' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only HEAD^1 HEAD -- examples/wordpress/coinbase/bitpont-base-help.php examples/wordpress/coinbase/package.php)
+          [[ -n "$changed" ]] || exit 0
+          cd "$RUNNER_TEMP"
+          sha256sum bitpont-base-help.zip
+          echo 'staging=true' >> "$GITHUB_OUTPUT"
+      - name: Share the tested Classic ZIP for staging
+        if: steps.classic.outputs.staging == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/bitpont-base-help.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
       - name: Stage the tested ZIP on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'bitpont/integrations' && steps.kit.outputs.version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -87,6 +106,32 @@ jobs:
           path: Bitpont-Partner-Kit-${{ steps.kit.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 1
+      - name: Build and verify Checkout Blocks for staging
+        id: blocks
+        if: github.event_name == 'pull_request' && github.repository == 'bitpont/integrations' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          plugin=examples/wordpress/coinbase-blocks
+          changed=$(git diff --name-only HEAD^1 HEAD -- "$plugin/bitpont-base-blocks.php" "$plugin/checkout.js" "$plugin/package.py")
+          [[ -n "$changed" ]] || exit 0
+          addon="$RUNNER_TEMP/bitpont-base-blocks.zip"
+          python3 -I -S -B "$plugin/package.py" "$addon"
+          printf '%s\n' bitpont-base-blocks/{LICENSE,bitpont-base-blocks.php,checkout.js} > "$RUNNER_TEMP/blocks-files"
+          unzip -Z1 "$addon" | LC_ALL=C sort | diff -u "$RUNNER_TEMP/blocks-files" -
+          unzip -p "$addon" bitpont-base-blocks/LICENSE | cmp LICENSE -
+          for file in bitpont-base-blocks.php checkout.js; do
+            unzip -p "$addon" "bitpont-base-blocks/$file" | cmp "$plugin/$file" -
+          done
+          echo 'staging=true' >> "$GITHUB_OUTPUT"
+      - name: Share the tested Checkout Blocks ZIP for staging
+        if: steps.blocks.outputs.staging == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/bitpont-base-blocks.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     needs: verify

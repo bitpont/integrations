@@ -8,7 +8,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from coinbase_agentkit import Action, ActionProvider
 from pydantic import BaseModel, ConfigDict
 
-MCP = "https://www.bitpont.com/api/v1/mcp?catalog=compact"
+MCP = "https://www.bitpont.com/api/v1/mcp"
 VERSION = "2025-11-25"
 TOOL = "bitpont_read_bridge_tokens"
 # Circle mainnet USDC ERC-20 references, checked 2026-12-19.
@@ -66,7 +66,7 @@ def read_tokens(chain):
     headers["MCP-Protocol-Version"] = VERSION
     rpc(None, "notifications/initialized", {})
     tool = rpc(2, "tools/call", {
-        "name": "bitpont_getTool", "arguments": {"name": TOOL},
+        "name": "bitpont_getToolSchema", "arguments": {"name": TOOL},
     })["structuredContent"]
     flags = tool.get("annotations", {})
     if (tool.get("name") != TOOL or tool.get("id") != "bridge.tokens"

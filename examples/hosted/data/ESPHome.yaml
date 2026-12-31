@@ -1,0 +1,27 @@
+button:
+  - platform: template
+    name: "Look up market"
+    on_press:
+      - http_request.get:
+          url: https://www.bitpont.com/api/v1/read/gmx.markets
+          capture_response: true
+          max_response_buffer_size: 4kB
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code != 200) {
+                    ESP_LOGW("market", "HTTP status %d", response->status_code);
+                    return;
+                  }
+                  bool found = json::parse_json(body, [](JsonObject root) -> bool {
+                    for (JsonObject market : root["data"]["markets"].as<JsonArray>()) {
+                      if (market["id"] == "eth" && market["symbol"].is<const char *>()) {
+                        ESP_LOGI("market", "Symbol: %s", market["symbol"].as<const char *>());
+                        return true;
+                      }
+                    }
+                    return false;
+                  });
+                  if (!found) {
+                    ESP_LOGW("market", "Invalid JSON or missing market symbol");
+                  }

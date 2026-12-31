@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markets, reviewUsdcSource } from '../examples/usdc-funding/funding.mjs';
-import { solanaPayOrder } from '../examples/usdc-funding/solana-pay.mjs';
+import { solanaPayOrder, solanaPayReview } from '../examples/usdc-funding/solana-pay.mjs';
 
 const sol = markets.find(m => m.native === 'SOL');
 const polygon = markets.find(m => m.name === 'Polygon');
@@ -168,4 +168,67 @@ test('distinguish an omitted reference policy from an empty or malformed list', 
   for (const references of [undefined, null, ref, { 0: ref, length: 1 }, Array(1), [null], ['']]) {
     assert.equal(solanaPayOrder(request, { ...terms, references }), undefined);
   }
+});
+
+test('skip pending, non-open or conflicting Solana Pay invoices before funding', () => {
+  const valid = { ...checkout(), status: 'open', pending: false, decimals: 6 };
+  assert.deepEqual(solanaPayReview(uri(), valid).order, solanaPayOrder(uri(), valid));
+  assert.ok(solanaPayOrder(uri(), valid));
+  for (const change of [{ pending: true }, { pending: 'false' }, { pending: null },
+    { status: 'pending' }, { status: 'cancelled' }, { status: 'paid' }, { status: 'settled' },
+    { status: 'expired' }, { status: null }, { status: '' }, { decimals: 18 }, { decimals: '6' },
+    { chainId: 8453 }, { chainId: 'solana:devnet' }, { chainId: null }]) {
+    assert.equal(solanaPayOrder(uri(), { ...valid, ...change }), undefined);
+  }
+  const unreadable = { ...valid, get references() { throw Error('Checkout unavailable'); } };
+  assert.equal(solanaPayOrder(uri(), unreadable), undefined);
+});
+
+test('recheck trusted references by value and preserve the original reference policy', () => {
+  const a = '7'.repeat(44);
+  const b = '8'.repeat(44);
+  const pair = uri() + '&reference=' + a + '&%72eference=' + b;
+  for (const change of [
+    f => { f.references[0] = b; }, f => f.references.reverse(), f => f.references.pop(),
+    f => f.references.push(a), f => { delete f.references; }, f => { f.references = undefined; },
+    f => { Object.defineProperty(f, 'references', { get() { throw Error(); } }); }
+  ]) {
+    const terms = { ...checkout(), references: [a, b] };
+    const review = solanaPayReview(pair, terms);
+    terms.references = [a, b];
+    assert.equal(review.isCurrent(), true);
+    change(terms);
+    assert.equal(review.isCurrent(), false);
+  }
+  const terms = checkout();
+  const omitted = solanaPayReview(uri(), terms);
+  terms.references = [];
+  assert.equal(omitted.isCurrent(), false);
+  const empty = solanaPayReview(uri(), terms);
+  delete terms.references;
+  assert.equal(empty.isCurrent(), false);
+  assert.equal(omitted.isCurrent(), false);
+  assert.equal(solanaPayReview(pair, terms).isCurrent(), true);
+});
+
+test('a stale Solana Pay review stays closed until a new check, including at the deadline', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const verified = { ...checkout(), status: 'open', pending: false, revision: 1 };
+  for (const change of [{ pending: true }, { status: 'paid' }, { revision: 2 }, { id: 'other' },
+    { reviewId: 'other' }, { recipient: '7'.repeat(44) }, { accountId: 'other' }, { payer: 'other' },
+    { amount: '18000000' }, { decimals: 18 }, { asset: polygon.asset }, { network: polygon.network },
+    { chainId: 1 }, { expiresAt: verified.expiresAt + 1 }]) {
+    const live = { ...verified };
+    const { order, isCurrent } = solanaPayReview(uri(), live);
+    assert.deepEqual(order, solanaPayOrder(uri(), verified));
+    Object.assign(live, change);
+    assert.equal(isCurrent(), false);
+    for (const key of Object.keys(change)) live[key] = verified[key];
+    assert.equal(isCurrent(), false);
+    assert.equal(solanaPayReview(uri(), live).isCurrent(), true);
+  }
+  const review = solanaPayReview(uri(), verified);
+  t.mock.timers.tick(60000);
+  assert.equal(review.isCurrent(), false);
+  assert.equal(solanaPayReview(uri(), verified), undefined);
 });

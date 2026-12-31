@@ -28,7 +28,10 @@ if ( true !== $archive->open( $argv[1], ZipArchive::CREATE | ZipArchive::EXCL ) 
     throw new RuntimeException( 'Use a new ZIP path in a writable directory.' );
 }
 foreach ( $contents as $name => $data ) {
-    if ( ! $archive->addFromString( $name, $data ) || ! $archive->setMtimeName( $name, 946684800 ) ) {
+    if ( ! $archive->addFromString( $name, $data )
+        || ! $archive->setExternalAttributesName( $name, ZipArchive::OPSYS_UNIX, 0100644 << 16 )
+        || ! $archive->setCompressionName( $name, ZipArchive::CM_STORE )
+        || ! $archive->setMtimeName( $name, 946684800 ) ) {
         throw new RuntimeException( "Could not package $name" );
     }
 }

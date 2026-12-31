@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { markets, reviewUsdcSource } from '../examples/usdc-funding/funding.mjs';
-import { erc20PaymentOrder } from '../examples/usdc-funding/erc20-request.mjs';
+import { erc20PaymentOrder, erc20PaymentReview } from '../examples/usdc-funding/erc20-request.mjs';
 import { thirdwebFundingReader, mountThirdwebFunding } from '../examples/usdc-funding/thirdweb.mjs';
 
 const base = markets.find(m => m.name === 'Base');
@@ -42,6 +42,25 @@ test('rejects native requests, duplicate fields and mismatched or expired orders
   for (const change of [{ expiresAt: Date.now() }, { amount: '24999999' }, { amount: 25000000 },
     { network: arb.network }, { accountId: '' }, { recipient: undefined }]) {
     assert.equal(erc20PaymentOrder(request, { ...invoice(), ...change }), undefined);
+  }
+});
+
+test('honor merchant status, pending transfers and destination chain on every EVM invoice', () => {
+  for (const market of markets.filter(m => m.network.startsWith('eip155:'))) {
+    const { network, asset } = market;
+    const chainId = Number(network.split(':')[1]);
+    const checkout = { ...invoice(), network, asset, chainId, pending: false, status: 'open' };
+    const link = uri(market);
+    assert.deepEqual(erc20PaymentOrder(link, checkout),
+      { network, asset, amount: checkout.amount, accountId: 'session', expiresAt: checkout.expiresAt });
+    for (const status of ['pending', 'paid', 'settled', 'cancelled', 'refunded', 'expired', '', null, true]) {
+      assert.equal(erc20PaymentOrder(link, { ...checkout, status }), undefined);
+    }
+    for (const change of [{ pending: true }, { pending: 'false' }, { pending: null },
+      { chainId: chainId + 1 }, { chainId: String(chainId) }, { chainId: null }]) {
+      assert.equal(erc20PaymentOrder(link, { ...checkout, ...change }), undefined);
+    }
+    assert.equal(erc20PaymentOrder(link, { ...checkout, get status() { throw Error(); } }), undefined);
   }
 });
 
@@ -342,6 +361,72 @@ test('mobile funding is opt-in and shares only the reviewed swap or bridge marke
       for (const link of [direct, mobile]) {
         assert.equal(link.dispatchEvent(new Event('click', { cancelable: true })), false);
       }
+    }
+  }
+});
+
+test('discard a changed, unreadable or expired merchant review until freshly validated', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const checkout = { ...invoice(), id: 'one', revision: 1, status: 'open', pending: false };
+  for (const change of [{ id: 'two' }, { revision: 2 }, { reviewId: 'replacement' },
+    { payer: recipient }, { accountId: 'other' }, { amount: '18000000' }, { recipient: payer },
+    { chainId: 1 }, { network: arb.network }, { asset: arb.asset }, { decimals: 18 },
+    { status: 'paid' }, { pending: true }, { expiresAt: checkout.expiresAt + 1 }]) {
+    const live = { ...checkout };
+    const review = erc20PaymentReview(uri(), live);
+    assert.equal(review.isCurrent(), true);
+    Object.assign(live, change);
+    assert.equal(review.isCurrent(), false);
+    for (const key of Object.keys(change)) live[key] = checkout[key];
+    assert.equal(review.isCurrent(), false);
+  }
+  const live = { ...checkout };
+  const unreadable = erc20PaymentReview(uri(), live);
+  Object.defineProperty(live, 'status', { get() { throw Error(); } });
+  assert.equal(unreadable.isCurrent(), false);
+  const review = erc20PaymentReview(uri(), checkout);
+  t.mock.timers.tick(60000);
+  assert.equal(review.isCurrent(), false);
+  assert.equal(erc20PaymentReview(uri(), checkout), undefined);
+});
+
+test('stop both funding paths when the original EIP-681 invoice changes', async t => {
+  for (const swap of [true, false]) {
+    for (const when of ['before', 'during', 'after']) {
+      const checkout = { ...invoice(), status: 'open', pending: false };
+      const { options, calls, listeners, root, mount, check } = fundingChoice(t, swap, 'trust');
+      const review = erc20PaymentReview(uri(), checkout);
+      options.order = review.order;
+      options.isCurrent = review.isCurrent;
+      if (when === 'before') {
+        checkout.pending = true;
+        assert.equal(mount(), undefined);
+        assert.equal(calls.length, 0);
+      } else if (when === 'during') {
+        const read = options.getWalletBalance;
+        options.getWalletBalance = request => {
+          checkout.status = 'paid';
+          return read(request);
+        };
+        const panel = mount();
+        assert.ok(panel);
+        assert.equal(await check(), undefined);
+        checkout.status = 'open';
+        assert.equal(await check(), undefined);
+        assert.equal(calls.length, 1);
+        panel.destroy();
+      } else {
+        assert.ok(mount());
+        const direct = await check();
+        const link = swap ? direct : root.children[2].children[3];
+        assert.ok(link.href);
+        checkout.pending = true;
+        const event = new Event('contextmenu', { cancelable: true });
+        Object.defineProperty(event, 'target', { value: { closest: () => link } });
+        assert.equal(root.dispatchEvent(event), false);
+        assert.deepEqual(root.children, []);
+      }
+      assert.equal(listeners.size, 0);
     }
   }
 });

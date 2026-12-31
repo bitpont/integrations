@@ -475,7 +475,7 @@ test('rejects source estimates for another payer before reading either network',
 
 test('stops a swap or bridge if its estimate or invoice changes during a balance read', async t => {
   for (const chosen of [local, input]) {
-    for (const field of ['accountId', 'payer', 'amount', 'invoice']) {
+    for (const field of ['accountId', 'payer', 'amount', 'invoice', 'chainId']) {
       const expiresAt = Date.now() + 60000;
       const source = { ...chosen, accountId: 'private', payer, expiresAt };
       const order = { network: 'eip155:8453', asset, amount: '25000000', accountId: 'private', expiresAt };
@@ -483,6 +483,7 @@ test('stops a swap or bridge if its estimate or invoice changes during a balance
         override: { order, source, mobileWallet: 'metamask' },
         onCall() {
           if (field === 'invoice') order.amount = '26000000';
+          else if (field === 'chainId') order.chainId = 42161;
           else source[field] = field === 'payer' ? recipient : field === 'amount' ? '1' : 'next';
         }
       });
@@ -497,6 +498,7 @@ test('stops a swap or bridge if its estimate or invoice changes during a balance
 test('skip pending invoices, another payer or a replaced quote before any balance requests', async t => {
   for (const change of [
     o => { o.order.status = 'pending'; },
+    o => { o.order.chainId = 42161; },
     o => { o.order.payer = recipient; },
     o => { o.source.reviewId = 'previous'; },
     o => { o.isCurrent = () => 'yes'; },
@@ -729,5 +731,22 @@ test('selected USDC bridges to Base keep the source network and match the wallet
       'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(market));
     assert.equal(getConnection(config).chainId, chain.id);
     await disconnect(config);
+  }
+});
+
+test('invalidate market and app links when the invoice chain changes after the balance check', async t => {
+  for (const chosen of [local, input]) {
+    const expiresAt = Date.now() + 60000;
+    const order = {network: 'eip155:8453', chainId: 8453, asset, amount: '25000000', accountId: 'private', expiresAt};
+    const source = {...chosen, expiresAt};
+    const {check, root, calls} = await fixture(t, {override: {order, source, mobileWallet: 'metamask'}});
+    assert.ok(await check());
+    const link = chosen === local ? walletLink(root) : root.querySelector('a');
+    const count = calls.length;
+    order.chainId = 42161;
+    const event = new root.ownerDocument.defaultView.MouseEvent('contextmenu', {cancelable: true});
+    assert.equal(link.dispatchEvent(event), false);
+    assert.equal(root.querySelector('a'), null);
+    assert.equal(calls.length, count);
   }
 });

@@ -56,6 +56,24 @@ function unchanged(before, after, offer) {
     offer?.amount === after.amount && address(offer.payTo) === after.recipient;
 }
 
+// A host may reuse a balance object while the offer and invoice are loading.
+// Snapshot only funding fields. Reject changes, including a moved deadline.
+function balanceSnapshot(row) {
+  const { network, asset, units, chainId, decimals, expiresAt } = row;
+  if ((chainId !== undefined && chainId !== 8453) || (decimals !== undefined && decimals !== 6) ||
+      (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()))) return;
+  return {
+    network, asset, units, expiresAt,
+    current() {
+      try {
+        return row.network === network && row.asset === asset && row.units === units &&
+          row.chainId === chainId && row.decimals === decimals && row.expiresAt === expiresAt &&
+          (expiresAt === undefined || expiresAt > Date.now());
+      } catch { return false; }
+    }
+  };
+}
+
 // Ignore superseded results, including reads still pending when the user cancels.
 // A click, a tab focus event or a source receipt must never mark the order paid.
 function createCheckout(readInvoice) {
@@ -71,7 +89,7 @@ function createCheckout(readInvoice) {
       if (initial.status !== 'open') return empty('invoice-' + initial.status);
     }
     let balance;
-    try { balance = await readBalance(); } catch { balance = undefined; }
+    try { balance = balanceSnapshot(await readBalance()); } catch { balance = undefined; }
     if (active !== current) return empty('superseded');
     // Re-read the offer as well. A previous payment request may have expired.
     let context;
@@ -87,10 +105,11 @@ function createCheckout(readInvoice) {
     // Restrict the demo to Base. reviewX402 checks the exact USDC contract
     // using the same EVM address rules as the funding panel.
     const result = context?.selectedRequirements?.network === base.network
-      ? reviewX402(context, balance, { nativeBridges: true })
+      ? reviewX402(context, balance?.current() ? balance : undefined, { nativeBridges: true })
       : empty('unsupported');
-    if (initial?.terms && ['shortfall', 'covered'].includes(result.state)) {
-      return { ...result, expiresAt: initial.terms.expiresAt };
+    if (result.state === 'shortfall' || result.state === 'covered') {
+      const expiresAt = Math.min(initial?.terms?.expiresAt ?? Infinity, balance.expiresAt ?? Infinity);
+      if (Number.isFinite(expiresAt)) return { ...result, expiresAt };
     }
     return result;
   }

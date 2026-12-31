@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@SCRIPT_HASH@@'; style-src 'sha256-@@STYLE@@'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Safe batch payouts · Bitpont simulator</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#142f42;--muted:#506476;--border:#d9e3ea;--blue:#2456cd;--teal:#086654;--dark:#102a40;--mint:#79ead3}
+body{margin:0;color:var(--text);background:#f4f7fa;font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+main,header,footer{max-width:1032px;margin:auto;padding:0 28px}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding-block:20px;border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:730;letter-spacing:-.7px}
+.brand svg{height:30px;width:30px}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(30px,4.2vw,45px);letter-spacing:-.05em;line-height:1.13}
+h2{font-size:19px;line-height:1.4;letter-spacing:-.025em}
+.intro{padding:30px 0 23px}
+.intro p{margin-top:8px;max-width:790px;color:var(--muted)}
+.offline,.pill{font-size:13px;font-weight:650;display:inline-flex;align-items:center;gap:7px;line-height:1.5}
+.offline{color:var(--teal)}
+.offline:before{content:"";width:8px;height:8px;border-radius:20px;background:#27977e}
+.grid{display:grid;grid-template-columns:1fr 1.06fr;gap:20px;align-items:start}
+.grid>*{min-width:0}
+.box{padding:24px;border-radius:18px;border:1px solid var(--border);background:white;box-shadow:0 5px 16px #32497005}
+.muted,small,footer,details{font-size:14px;color:var(--muted)}
+.muted{margin-top:8px}
+.small{font-size:13px}
+button,select,.button{font:inherit;min-height:46px;border-radius:10px;border:1px solid #9cadba;min-width:0;padding:9px 12px;color:var(--text);background:white;width:100%;cursor:pointer}
+button,.button{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;gap:6px;font-weight:650}
+button:hover,.button:hover{background:#edf3fa}
+:focus-visible{outline:3px solid #e49825;outline-offset:3px}
+button.primary{background:var(--blue);border-color:var(--blue);color:white;margin-top:18px;scroll-margin-top:12px}
+button.primary:hover{background:#183fa2}
+button.secondary{color:#174bab;background:#eaf1ff;border-color:#eaf1ff;margin-top:18px}
+button.secondary:hover{background:#dce7fe}
+label{display:block;font-weight:650;font-size:14px;margin:17px 0 6px}
+.lead{font-size:32px;font-weight:680;letter-spacing:-.05em;line-height:1.15;margin-top:9px}
+.lead span{font-size:16px;font-weight:550;letter-spacing:0}
+.tag{color:#214da6;background:#eaf1ff;padding:3px 11px;border-radius:18px;font-size:13px;font-weight:650}
+.panel{background:var(--dark);color:white;border-color:var(--dark);scroll-margin-block:14px}
+.panel h2{color:#ebf4ff}
+.pill{color:#c4d6e8;border:1px solid #57748a;border-radius:22px;padding:4px 11px;text-align:center}
+.pill[data-mode=shortfall]{color:#ffdcac;border-color:#9c7d52}
+.pill[data-mode=covered]{color:var(--mint);border-color:#337970}
+#action:empty{display:none}#summary,#action{font-size:clamp(23px,2.7vw,29px);line-height:1.16;font-weight:660;letter-spacing:-.04em;margin:19px 0 11px;overflow-wrap:anywhere}
+.panel p{font-size:14px;font-weight:400;letter-spacing:0;color:#d7e3ed;margin-top:10px;line-height:1.48}
+.panel dl{margin:16px 0 0;border-block:1px solid #365265;padding-block:10px}
+dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:5px;padding:3px 0;font-size:15px;flex-wrap:wrap}
+dt{color:#c1d3e2}
+dd{font-weight:580;overflow-wrap:anywhere}
+#action a{display:flex;padding:10px 12px;min-height:46px;align-items:center;justify-content:center;text-align:center;gap:8px;font-size:16px;font-weight:660;letter-spacing:0;text-decoration:none;border-radius:10px;margin-top:13px;background:var(--mint);color:#082f30;border-color:var(--mint);line-height:1.3}
+#action a:hover{background:#b4f7ea}
+#action p{line-height:1.43}
+#action a::after{content:"↗";font-weight:600;flex-shrink:0}
+#clock{font-size:13px;font-weight:620;color:#f9dbab}
+#notice{color:#fff}
+#notice strong{color:var(--mint)}
+details{margin-top:17px;border:1px solid var(--border);border-radius:14px;padding:13px 20px;background:white}
+summary{font-size:15px;font-weight:650;color:var(--text);cursor:pointer;padding:7px 0}
+details p{margin-top:10px}
+code{font-size:13px;overflow-wrap:anywhere}
+footer{padding-top:18px;padding-bottom:30px}
+#license{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:760px){
+ main,header,footer{padding-inline:14px}
+ header{padding-block:12px}
+ .brand{font-size:19px;gap:6px}.brand svg{width:24px;height:24px}
+ .intro{padding:17px 0 14px}.intro p{font-size:14px;margin-top:6px}
+ h2{font-size:17px}
+ .grid{grid-template-columns:1fr;gap:12px}
+ .box{padding:16px}
+ .lead{font-size:27px;margin-top:5px}
+ .muted{margin-top:5px}
+ label{margin:10px 0 5px}
+ button.primary,button.secondary{margin-top:12px}
+ .panel dl{margin-top:10px;padding-block:8px}
+ dl>div{font-size:14px;padding:2px 0}
+ #summary,#action{margin:10px 0 7px}
+ .panel p{margin-top:8px}
+ details{margin-top:12px;padding:9px 15px}
+ footer{font-size:13px}
+}
+@media(max-width:355px){
+ main,header,footer{padding-inline:10px}
+ .offline{font-size:12px}
+ .box{padding:13px}
+ .panel{scroll-margin-block:6px}
+ button,select,.button{padding-inline:7px}
+ .panel p{line-height:1.4;margin-top:6px}
+ .panel dl{padding-block:6px}
+ #action p{line-height:1.38}
+ #action a{margin-top:10px}
+ #action{margin:8px 0 3px}
+ h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#2456cd"/><path d="M9 8v16h8a6 6 0 1 0 0-12h-2" stroke="#fff" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="18" r="2" fill="#79ead3"/></svg>bitpont</div><span class="offline">Offline simulation</span></header>
+<main>
+<div class="intro"><h1>Check a Safe payout</h1><p>Try a sample batch on Base before requesting approval. This simulator uses synthetic balances and cannot connect a wallet or pay anyone.</p></div>
+<noscript>Enable JavaScript locally to run the simulated checks.</noscript>
+<div class="grid">
+<section class="box" aria-labelledby="sample">
+<div class="row"><h2 id="sample">Two vendor payments</h2><span class="tag">Base</span></div>
+<div class="lead">25 <span>USDC total</span></div>
+<p class="muted">Keep 2 USDC in reserve for other obligations.</p>
+<label for="scenario">Simulated Safe balance</label>
+<select id="scenario" autocomplete="off">
+<option value="gap">20 USDC</option>
+<option value="exact">27 USDC</option>
+<option value="tiny">26.999999 USDC</option>
+<option value="surplus">30 USDC</option>
+<option value="stale">Expired block</option>
+<option value="wrong">Wrong network</option>
+<option value="error">Balance unavailable</option>
+<option value="slow">20 USDC · 3 s delay</option>
+</select>
+<label for="source">Optional funding source</label>
+<select id="source" autocomplete="off">
+<option value="">Balance only</option>
+<option value="base-eth">ETH on Base</option>
+<option value="ethereum-usdc">USDC on Ethereum</option>
+<option value="solana-usdc">USDC on Solana</option>
+<option value="arbitrum-usdc">USDC on Arbitrum One</option>
+<option value="optimism-usdc">USDC on OP Mainnet</option>
+<option value="avalanche-usdc">USDC on Avalanche</option>
+<option value="polygon-usdc">USDC on Polygon PoS</option>
+<option value="bnb-usdc">Binance-Peg USDC on BNB</option>
+</select>
+<p class="muted" id="tip">For a bridge example, choose USDC on Solana.</p>
+<button type="button" class="primary" id="check">Check sample balance</button>
+</section>
+<section class="box panel" id="panel" aria-labelledby="result">
+<div class="row"><h2 id="result">Sample check</h2><span class="pill" id="state">Ready</span></div>
+<div role="status" aria-atomic="true"><div id="summary">Awaiting check</div>
+<p id="message">Check the balance to see how much native USDC this Safe needs on Base after reserves.</p></div>
+<dl id="numbers" hidden>
+<div><dt>Balance on Base</dt><dd id="total"></dd></div>
+<div><dt>Reserved</dt><dd>2 USDC</dd></div>
+<div><dt>Available for payouts</dt><dd id="available"></dd></div>
+</dl>
+<p id="clock" hidden></p>
+<div id="market" hidden>
+<p id="costs"></p>
+<p id="notice">Opens <strong>www.bitpont.com</strong> in a new tab.</p>
+</div>
+<div role="status" aria-atomic="true" id="action"></div>
+<p id="approval">Verify the recipient Safe and actual USDC credit on Base before separate payout approval.</p>
+</section>
+</div>
+<details><summary>How the sample works</summary>
+<p>The sample transfers are 12.000001 and 12.999999 USDC. A 20 USDC balance leaves 18 USDC after the reserve. Only the market appears in the link. The 7 USDC gap is the minimum net credit needed after fees. A minimum of 6.999999 USDC would leave the batch short.</p>
+<p>Choose 27 USDC and check again to see full coverage. Try the delayed check and switch sources while it is running. Changing the inputs or leaving the page clears the check. Results last up to 15 seconds.</p>
+<p>No live route, quote or source balance is checked. Never use a sample account for a transfer. For a real payout, confirm all beneficiaries, the Safe address, both networks, the destination token, gas on both networks and approval requirements. Skip routes that cannot credit the intended Safe.</p>
+</details>
+<details id="contracts"><summary>Verify the network and token</summary>
+<p>Destination · Base (chain 8453), native USDC with six decimals</p><code id="base"></code>
+<p id="assetTitle"></p><code id="asset"></code>
+<p>Confirm the token contract or mint independently. Only the BNB Smart Chain source uses Binance-Peg USDC. Exclude USDC.e and lookalikes.</p></details>
+<details><summary>Source and license</summary>
+<p>The simulator combines the Bitpont payout reader and funding helper from this download with a local mock Safe SDK, synthetic batch and interface. The two modules and example are in the accompanying review ZIP.</p>
+<div id="license">@@LICENSE@@</div></details>
+</main>
+<footer><span>Sample data only · No live balances</span><span>Safe payout review · Base</span></footer>
+<script>@@SCRIPT@@</script>
+</body></html>
