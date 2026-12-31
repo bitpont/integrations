@@ -62,7 +62,7 @@ test('all six Solana pairs and mass send open the exact market in each supported
         const launch = new URL(row.mobile);
         assert.equal(launch.origin + launch.pathname, handlers.get(wallet) + encodeURIComponent(row.url));
         assert.deepEqual([...launch.searchParams], [['ref', 'https://github.com/bitpont/integrations/tree/main/examples/wallet-actions']]);
-        if (action !== 'batch') {
+        if (action !== 'batch' && action !== 'bridge') {
           const pair = row.title.split(' → ').map(token => token.toLowerCase());
           assert.equal(row.url, 'https://www.bitpont.com/swap/' + pair.join('/') + '/');
         }
@@ -71,8 +71,34 @@ test('all six Solana pairs and mass send open the exact market in each supported
   }
   assert.deepEqual(embedded, expected);
   assert.equal(new Set(images).size, expected.length);
-  assert.equal(images.length, 27);
-  assert.equal(new Set(expected.map(x => x.mobile)).size, 27);
+  assert.equal(images.length, 31);
+  assert.equal(new Set(expected.map(x => x.mobile)).size, 31);
+});
+
+test('bridge links open the exact native USDC route for the source wallet', () => {
+  for (const [source, destination] of [['solana', 'base'], ['base', 'solana']]) {
+    assert.ok(actionsFor(source).includes('bridge'));
+    for (const wallet of walletsFor(source)) {
+      const {url, mobile, title, review} = walletAction(source, 'bridge', wallet);
+      const destName = destination === 'base' ? 'Base' : 'Solana';
+      assert.equal(title, 'Bridge USDC to ' + destName);
+      assert.ok(review.includes(destName + ' recipient'));
+      assert.equal(url, 'https://www.bitpont.com/bridge/' + source + '/usdc/' + destination +
+        '/usdc/?utm_source=github&utm_medium=repository&utm_campaign=usdc_bridge&utm_content=wallet_actions_' +
+        source + '_' + destination + '#bridgeTicket');
+      const launch = new URL(mobile);
+      if (source === 'base') {
+        assert.equal(launch.origin + launch.pathname, 'https://rainbow.me/dapp');
+        assert.deepEqual([...launch.searchParams], [['url', url]]);
+      } else {
+        assert.equal(decodeURIComponent(launch.pathname.split('/').pop()), url);
+      }
+    }
+  }
+  assert.ok(!actionsFor('bnb').includes('bridge'));
+  assert.throws(() => walletAction('bnb', 'bridge'), RangeError);
+  assert.throws(() => walletAction('solana', 'bridge', 'Rainbow'), RangeError);
+  assert.throws(() => walletAction('base', 'bridge', 'Phantom'), RangeError);
 });
 
 test('chain-specific wallet and action choices cannot be mixed', () => {
