@@ -19,6 +19,11 @@ const bridgeGas=new Map([
 const labels=new Map([['velora','Velora'],['lifi','LI.FI'],['kyber','KyberSwap'],['0x','0x'],['1inch','1inch'],['zerox','0x'],['oneinch','1inch']]);
 function requireValue(value){if(!value)throw new Error('Unrecognized quote, fee terms or expiry. Check the market on Bitpont.')}
 const units=n=>typeof n==='string' && /^[1-9][0-9]{0,77}$/.test(n);
+// SPL, Sui and Aptos coin amounts are u64. EVM amounts use uint256.
+// Validate output against the destination's bound, which can differ from the input.
+export function validAtomicAmount(value,asset){
+  return units(value) && BigInt(value)<(1n<<(/^(?:solana|sui|aptos):/.test(asset.chain)?64n:256n));
+}
 // Live LI.FI estimates must include explicit input fee terms. Historical views
 // remain separate. The provider has already accounted for fees in its output.
 export function isLifiInputFee(option,source,expected){
@@ -65,12 +70,12 @@ export function decimal(n,d) {
   return x.slice(0,-d)+(fraction?'.'+fraction:'');
 }
 function row(name,out,min,asset,bps,cost,feeAsset){
-  requireValue(units(out)&&units(min)&&BigInt(min)<=BigInt(out));
+  requireValue(validAtomicAmount(out,asset)&&validAtomicAmount(min,asset)&&BigInt(min)<=BigInt(out));
   return {name,output:decimal(out,asset.decimals),minimum:decimal(min,asset.decimals),symbol:asset.symbol,
     rate:bps===40?'0.40%':'0%',fee:decimal(cost,feeAsset.decimals)+' '+feeAsset.symbol};
 }
 export function describeQuote(route,q,now=Date.now()){
-  requireValue(q?.market===route.url && units(q.amount) && Number.isSafeInteger(q.expiresAt) &&
+  requireValue(q?.market===route.url && validAtomicAmount(q.amount,route.from) && Number.isSafeInteger(q.expiresAt) &&
       q.expiresAt>now && q.expiresAt<=now+300000);
   const a=route.from,b=route.to,f=q.fee,expected=(BigInt(q.amount)*40n/10000n).toString();
   const result={expiresAt:q.expiresAt,quantity:decimal(q.amount,a.decimals),rows:[],notes:[]};
