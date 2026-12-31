@@ -81,3 +81,19 @@ test('chain-specific wallet and action choices cannot be mixed', () => {
     assert.throws(() => walletAction(...args), RangeError);
   }
 });
+
+test('Solana mass send opens wallet execution while EVM payment links identify drafts', () => {
+  for (const wallet of walletsFor('solana')) {
+    const row = walletAction('solana', 'batch', wallet);
+    assert.equal(row.url, 'https://www.bitpont.com/treasury/solana-workspace/');
+    assert.equal(row.title, 'Mass send');
+    assert.ok(decodeURIComponent(row.mobile).includes(row.url));
+    assert.ok(!row.mobile.includes('solana-bulk-payments'));
+  }
+  for (const name of ['base', 'bnb']) {
+    const row = walletAction(name, 'batch');
+    assert.equal(row.title, 'Payment draft');
+    assert.equal(row.url, 'https://www.bitpont.com/treasury/' + name + '/bulk-payments/');
+    assert.ok(readme.includes('[Payment draft](' + row.url + ')'));
+  }
+});

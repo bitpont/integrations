@@ -103,7 +103,7 @@ test('reconciles multiple batches to the original file and excludes transfer ins
   const result = plan.review(sent,makePlan(sent))
   assert.deepEqual(result.batches,[{batch:1,recipients:1,usdc:'12.000001'},{batch:2,recipients:1,usdc:'12.999999'}])
   assert.equal(result.totalUsdc,'25.000000')
-  assert.equal(result.reviewUrl,'https://www.bitpont.com/treasury/solana-bulk-payments/')
+  assert.equal(result.reviewUrl,'https://www.bitpont.com/treasury/solana-workspace/')
   assert.equal(result.submitted,false)
   for (const value of ['prepare',wallet,a,b]) assert.ok(!JSON.stringify(result).includes(value))
 })

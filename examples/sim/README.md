@@ -33,7 +33,7 @@ In the imported draft, set the values in **Start**, select **Run** and inspect *
    ```
 
 3. Expect two recipients totaling `25.000000` USDC for these amounts. **Review** checks each recipient and amount once, verifies batch totals and reports counts and amounts. A matching plan does not establish ownership, available funds or the validity of your source file.
-4. To continue, open [Bitpont Solana bulk payments](https://www.bitpont.com/treasury/solana-bulk-payments/). Select Solana USDC with six decimals and mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`. Import the same CSV and check each recipient, amount and network fee in your wallet. The link carries no recipient data.
+4. To continue, open the [Solana wallet workspace](https://www.bitpont.com/treasury/solana-workspace/). Connect the sending wallet, then change the default SOL asset to USDC with six decimals and mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`. Inspect the balance, import the same CSV and review each recipient, amount and network fee before signing. An earlier [local draft](https://www.bitpont.com/treasury/solana-bulk-payments/) is a separate preview. The link carries no recipient data.
 
 Run the offline checks with `node --test tests/sim-solana.test.mjs`.
 
