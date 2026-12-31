@@ -1,3 +1,4 @@
+import { fundingRoutes } from '../core/routes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { routes } from '../core/routes.mjs';
@@ -84,14 +85,15 @@ test('USDC buttons show the correct source assets for each destination, without 
     ['Bridge USDC on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/'],
     ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'],
     ...['Arbitrum','Optimism','Polygon','Avalanche'].map(name =>
-      ['Bridge USDC on ' + name, 'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/solana/usdc/'])
+      ['Bridge USDC on ' + name, 'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/solana/usdc/']),
+    ['Bridge BNB on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/bnb/solana/usdc/']
   ]);
   for (const network of ['solana','arbitrum','ethereum']) {
     const r = await ask('usdc ' + network);
     const buttons = r.options.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.length && r.options.link_preview_options.is_disabled);
     for (const {url} of buttons) {
-      const {to} = routes.find(route => route.url === url);
+      const {to} = fundingRoutes.find(route => route.url === url);
       assert.equal(to.network, network);
       assert.equal(to.symbol, 'USDC');
       assert.ok(r.text.includes(to.address));
@@ -162,6 +164,7 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
   const choices = [
     ['eth', 'Swap ETH on Base', 'base', 'eth', '0x0000000000000000000000000000000000000000'],
     ['weth', 'Swap WETH on Base', 'base', 'weth', '0x4200000000000000000000000000000000000006'],
+    ['native-bnb', 'Bridge BNB from BNB Chain', 'evm-56', 'bnb', '0x0000000000000000000000000000000000000000'],
     ['wbnb', 'Bridge WBNB from BNB Chain', 'evm-56', 'wbnb', '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c'],
     ['bnb-usdc', 'Bridge Binance-Peg USDC from BNB Chain', 'evm-56', 'usdc', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'],
     ['bnb-usdt', 'Bridge Binance-Peg USDT from BNB Chain', 'evm-56', 'usdt', '0x55d398326f99059ff775485246999027b3197955'],
@@ -195,7 +198,7 @@ test('Base USDC offers the exact swap or bridge for each source and verifies bot
     const one = await ask('USDC BASE ' + key.toUpperCase());
     assert.deepEqual(one.options.reply_markup.inline_keyboard, [[{text, url}]]);
     assert.ok(one.options.link_preview_options.is_disabled && one.text.includes(target));
-    assert.ok(one.text.includes(key === 'eth' ? 'Native ETH' : address));
+    assert.ok(one.text.includes(key === 'eth' ? 'Native ETH' : key === 'native-bnb' ? 'Native BNB' : address));
     if (key === 'polygon') assert.match(one.text, /POL.*extra source charge/);
     if (key.startsWith('bnb-')) assert.match(one.text, /18-decimal Binance-Peg token.*BNB for gas/);
     assert.match(one.text, /minimum/i);
@@ -539,4 +542,21 @@ test('Token search preserves the local Solana risk flag and never requests a quo
   assert.match(result.text,/Flagged/);
   assert.ok(result.text.includes(flagged.address));
   assert.equal(calls,0);
+});
+
+test('all seven USDC menus offer unique bridges with distinct BNB assets', async () => {
+  const ask = telegram(createBitpontBot({transport:() => assert.fail('unexpected quote')}));
+  const networks = ['base','arbitrum','ethereum','polygon','optimism','avalanche','solana'];
+  for (const dest of networks) {
+    const menu = await ask('usdc ' + dest);
+    const urls = menu.options.reply_markup.inline_keyboard.flat().map(b => b.url.split('#')[0]);
+    assert.equal(new Set(urls).size, urls.length);
+    for (const src of networks.filter(n => n !== dest).map(n => n + '/usdc')
+      .concat(['evm-56/bnb','evm-56/usdc','evm-56/usdt'])) {
+      assert.ok(urls.includes('https://www.bitpont.com/bridge/' + src + '/' + dest + '/usdc/'));
+    }
+  }
+  const native = await ask('usdc solana native-bnb');
+  assert.match(native.text, /native BNB/);
+  assert.doesNotMatch(native.text, /Binance-Peg|0x0000/);
 });

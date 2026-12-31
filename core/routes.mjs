@@ -58,6 +58,19 @@ export const routes=Object.freeze([
   market(polygonUsd,solUsd),market(avalancheUsd,solUsd)
 ]);
 
+// Hosted funding links do not imply a live quote or a recorded simulation.
+const nativeBnb=asset('bnb','BNB',nativeETH,18);
+const destinations=[baseUsd,ethUsd,arbUsd,optimismUsd,polygonUsd,avalancheUsd,solUsd];
+const listed=new Set(routes.map(r=>r.id));
+export const fundingRoutes=Object.freeze([
+  ...routes.filter(r=>r.to.symbol==='USDC'),
+  ...destinations.flatMap(to =>
+    [...destinations,bnbUsdc,bnbUsdt,nativeBnb]
+      .filter(from=>from.chain!==to.chain)
+      .map(from=>market(from,to))
+      .filter(r=>!listed.has(r.id)))
+]);
+
 // Only a confirmed single credit on the same chain, token contract and precision can suggest a market.
 // A receipt is never an instruction to trade. No amount is copied into a link.
 export function nextMarkets(result) {

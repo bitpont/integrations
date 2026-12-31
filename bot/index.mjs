@@ -1,6 +1,6 @@
 // Server-side integrations for existing bots. No registration, polling or message
 // delivery starts on import. Remote market calls are read-only estimates.
-import { routes, validateAmount } from '../core/routes.mjs';
+import { routes, fundingRoutes, validateAmount } from '../core/routes.mjs';
 import { requestQuote } from '../core/quote.mjs';
 import { formatQuote, feeLabel } from '../core/display.mjs';
 import { quoteMarket, quoteInput, needsWallet } from '../core/market-quote.mjs';
@@ -152,9 +152,9 @@ function baseUsdcMenu(options, source) {
       from.address === '0x0000000000000000000000000000000000000000';
     const symbol = (pegged ? 'Binance-Peg ' : '') + from.symbol;
     return {
-      key:pegged ? 'bnb-' + from.symbol.toLowerCase() : from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
+      key:from.symbol === 'BNB' ? 'native-bnb' : pegged ? 'bnb-' + from.symbol.toLowerCase() : from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
       text:(kind === 'swap' ? 'Swap ' + symbol + ' on ' : 'Bridge ' + symbol + ' from ') + from.name,
-      asset:nativeEth ? 'Native ETH' : from.address,
+      asset:from.symbol === 'BNB' ? 'Native BNB' : nativeEth ? 'Native ETH' : from.address,
       url:url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken')
     };
   });
@@ -190,6 +190,7 @@ function baseUsdcMenu(options, source) {
     if (key === 'polygon') caution = 'Use native USDC. Check POL for gas and any extra source charge. ';
     if (key === 'eth' || key === 'weth') caution = 'Keep enough native ETH on Base for gas. ';
     if (key === 'bnb-usdc' || key === 'bnb-usdt') caution = 'Check that you hold the named 18-decimal Binance-Peg token and have BNB for gas. ';
+    if (key === 'native-bnb') caution = 'Keep enough native BNB for gas.';
     if (key === 'wbnb') caution = 'Check that you hold wrapped BNB and have BNB for gas. ';
   }
   return {
@@ -204,6 +205,7 @@ function baseUsdcMenu(options, source) {
 // The same ticker can mean a local swap or a different asset on BNB Chain.
 function solanaUsdcChoice(options, source) {
   const choices = options.filter(({from}) => {
+    if (from.symbol === 'BNB') return source === 'native-bnb';
     if (from.network === 'bnb') return source === 'bnb-' + from.symbol.toLowerCase();
     if (from.network === 'solana') return (source === 'sol' && from.symbol === 'SOL') ||
       (source === 'solana-usdt' && from.symbol === 'USDT');
@@ -214,11 +216,11 @@ function solanaUsdcChoice(options, source) {
   }
   const [{from, to, kind, url}] = choices;
   const swap = kind === 'swap';
-  const asset = (from.network === 'bnb' ? 'Binance-Peg ' : '') + from.symbol;
+  const asset = (from.network === 'bnb' && from.symbol !== 'BNB' ? 'Binance-Peg ' : '') + from.symbol;
   const label = (swap ? 'Swap ' : 'Bridge ') + asset + (swap ? ' on ' : ' from ') + from.name;
   return {
     text: 'Receive USDC on Solana\nUSDC mint\n' + to.address + '\n\n' + label +
-      '\nSource token ID\n' + from.address + '\nNever send funds to either token identifier.' +
+      (from.symbol === 'BNB' ? '\nUse native BNB and reserve gas.' : '\nSource token ID\n' + from.address + '\nNever send funds to either token identifier.') +
       '\nCheck the source token, recipient, fees, gas and fresh minimum. Bitpont may earn a fee. ' +
       'Confirm USDC arrived on Solana before paying separately.\n' + PRIVACY,
     keyboard: [[{text:label, url:url + (swap ? '#swap-workspace' : '#sourceToken')}]]
@@ -228,7 +230,7 @@ function solanaUsdcChoice(options, source) {
 // Show only reviewed shortcuts. Building the menu never contacts a quote or wallet service.
 function usdcMenu(args) {
   const destination = args[1]?.toLowerCase();
-  const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
+  const options = fundingRoutes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
   const validLength = args.length === 2 || (['base','solana'].includes(destination) && args.length === 3);
   if (!validLength || !options.length || options.some(r => r.to !== options[0].to)) {
     return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by one of these networks: ' +
@@ -241,8 +243,8 @@ function usdcMenu(args) {
     text: 'Receive USDC on ' + target.name + '\n' + target.address +
       (destination === 'solana' ? '\nThis is the token mint. Never use it as a payment address.' +
         '\nFor one route, try /bitpont usdc solana polygon. ' +
-        'Use solana-usdt for a local swap or bnb-usdt for a bridge from BNB Chain.' : '') +
-      '\n\nChoose the asset you have. Each button opens Bitpont for a fresh quote. ' +
+        'Use native-bnb for BNB, solana-usdt for a local swap or bnb-usdt for a bridge from BNB Chain.' : '') +
+      '\n\nBNB Chain stablecoins are Binance-Peg. Reserve gas on the source network. Choose the asset you have. Each button opens Bitpont for a fresh quote. ' +
       'Check the token, recipient, fees and minimum before signing.\n' + PRIVACY,
     keyboard: options.map(({kind, from, url}) => [{
       text: (kind === 'swap' ? 'Swap ' : 'Bridge ') + from.symbol + ' on ' + from.name,
