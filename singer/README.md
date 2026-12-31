@@ -65,7 +65,7 @@ The single `gmx_open_interest` stream uses full-table replication. Each row repr
 
 The tap rejects stale, partial, missing or duplicate market data before emitting any record. It rejects timestamps more than five minutes old or over 30 seconds ahead of the local clock. It does not retry automatically. Use [ETH](https://www.bitpont.com/perps/arbitrum/eth/) and [BTC](https://www.bitpont.com/perps/arbitrum/btc/) for manual comparison. Snapshot times may differ.
 
-For an independent lookup, [connect an MCP client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp?catalog=compact`. Inspect `bitpont_read_gmx_markets` with `bitpont_getTool`. If it is public and read-only, call `bitpont_callTool` with `{"name":"bitpont_read_gmx_markets","arguments":{}}`. The tap itself uses the [market data API](https://www.bitpont.com/developers/markets/).
+For an independent lookup, [connect an MCP client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp`. Inspect `bitpont_read_gmx_markets` with `bitpont_getToolSchema`. If it is public and read-only, call `bitpont_callTool` with `{"name":"bitpont_read_gmx_markets","arguments":{}}`. The tap itself uses the [market data API](https://www.bitpont.com/developers/markets/).
 
 ## Test offline
 

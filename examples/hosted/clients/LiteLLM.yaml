@@ -1,0 +1,5 @@
+mcp_servers:
+  markets:
+    url: https://www.bitpont.com/api/v1/mcp
+    transport: http
+    allowed_tools: ["bitpont_discoverTools"]

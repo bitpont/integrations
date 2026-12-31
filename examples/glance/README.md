@@ -54,7 +54,7 @@ Long share is long open interest divided by the combined long and short open int
 
 The widget expects the two reviewed Arbitrum market addresses. At render time it checks the observation and market times, rejects updates older than five minutes or more than 30 seconds in the future, and suppresses percentages for incomplete or unexpected responses. A cached view can age. Check the UTC times and any Glance error before using it.
 
-For a separate [Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) comparison, ask your client to inspect `bitpont_read_gmx_markets` with `bitpont_getTool` and use `bitpont_callTool` only if the market tool is public and read-only. Compare records with matching market addresses and update times.
+For a separate [Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) comparison, ask your client to inspect `bitpont_read_gmx_markets` with `bitpont_getToolSchema` and use `bitpont_callTool` only if the market tool is public and read-only. Compare records with matching market addresses and update times.
 
 ## Check the renderer offline
 

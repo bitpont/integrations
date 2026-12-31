@@ -2,7 +2,7 @@
   "mcp_servers": [
     {
       "type": "url",
-      "url": "https://www.bitpont.com/api/v1/mcp?catalog=compact",
+      "url": "https://www.bitpont.com/api/v1/mcp",
       "name": "bitpont"
     }
   ],
@@ -14,10 +14,10 @@
         "enabled": false
       },
       "configs": {
-        "bitpont_searchTools": {
+        "bitpont_discoverTools": {
           "enabled": true
         },
-        "bitpont_getTool": {
+        "bitpont_getToolSchema": {
           "enabled": true
         }
       }

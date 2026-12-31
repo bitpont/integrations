@@ -74,7 +74,7 @@ class Check(unittest.TestCase):
             calls = []
 
             def send(req, timeout):
-                self.assertEqual(req.full_url, "https://www.bitpont.com/api/v1/mcp?catalog=compact")
+                self.assertEqual(req.full_url, "https://www.bitpont.com/api/v1/mcp")
                 self.assertFalse(req.has_header("Authorization"))
                 body = json.loads(req.data)
                 calls.append(body)
