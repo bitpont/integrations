@@ -222,11 +222,62 @@ test('Ten attempts per rolling minute leave offline links available', async () =
   assert.equal(calls,10);
 });
 
-test('Discord provides valid choices, defers privately, disables mentions and skips unrelated commands', async () => {
-  const choices = discordCommand.options[0].choices;
-  assert.ok(choices.length <= 25);
-  assert.deepEqual(choices.map(c => c.value),routes.map(r => r.id));
-  assert.ok(choices.every(c => c.name.length <= 100 && c.value.length <= 100));
+test('Discord can discover every shortcut locally and open the selected direction', async () => {
+  const calls = [];
+  const plugin = createBitpontBot({evmAddress:() => calls.push('wallet'), transport:() => calls.push('quote')});
+  async function suggestions(value) {
+    const replies = [];
+    const i = { ...discord({}, 1), isAutocomplete:() => true, isChatInputCommand:() => false,
+      options:{getFocused:full => full ? {name:'market', value} : value},
+      respond:async options => replies.push(options) };
+    assert.equal(await plugin.handleDiscord(i), true);
+    assert.deepEqual(i.stages, []);
+    assert.equal(replies.length, 1);
+    const [choices] = replies;
+    assert.ok(choices.length <= 25);
+    assert.ok(choices.every(c => c.name.length <= 100 && c.value.length <= 100));
+    return choices.map(c => c.value);
+  }
+  assert.deepEqual(await suggestions(''), routes.slice(0,25).map(r => r.id));
+  for (const kind of ['swap','bridge']) {
+    const ids = await suggestions(kind);
+    assert.deepEqual(ids, routes.filter(r => r.kind === kind).map(r => r.id));
+    for (const market of ids) {
+      assert.deepEqual(await suggestions(market), [market]);
+      const i = discord({market}, 1);
+      await plugin.handleDiscord(i);
+      assert.equal(i.response.components[0].components[0].url, url(market));
+    }
+  }
+  assert.equal((await suggestions('PoLyGoN to BaSe'))[0], 'bridge-polygon-usdc-base-usdc');
+  assert.equal((await suggestions('bridge base avax'))[0], 'bridge-base-usdc-avalanche-usdc');
+  assert.equal((await suggestions('Avalanche → Base'))[0], 'bridge-avalanche-usdc-base-usdc');
+  assert.deepEqual(await suggestions('ETHEREUM solana'), ['bridge-ethereum-usdc-solana-usdc']);
+  assert.deepEqual(await suggestions('@everyone https://example.invalid'), []);
+  assert.deepEqual(calls, []);
+});
+
+test('Discord autocomplete handles only the shortcut field and never trusts free text as a selection', async () => {
+  const calls = [];
+  const plugin = createBitpontBot({evmAddress:() => calls.push('wallet'), transport:() => calls.push('quote')});
+  const auto = {...discord({}), isAutocomplete:() => true, isChatInputCommand:() => false,
+    options:{getFocused:() => ({name:'market', value:'USDC'})}, respond:() => calls.push('autocomplete')};
+  for (const patch of [{commandName:'other'}, {commandName:'bitpont-market'}, {user:{id:'1',bot:true}},
+    {options:{getFocused:() => ({name:'amount',value:'1'})}}])
+    assert.equal(await plugin.handleDiscord({...auto,...patch}), false);
+  for (const market of ['polygon', 'find swap base USDC', 'https://example.invalid']) {
+    const i = discord({market,amount:'1'}, 1);
+    assert.equal(await plugin.handleDiscord(i), true);
+    assert.deepEqual(i.stages, [64, 'edit']);
+    assert.deepEqual(i.response.components, []);
+    assert.match(i.response.content, /select/i);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('Discord defers privately, disables mentions and skips unrelated commands', async () => {
+  assert.equal(discordCommand.options[0].autocomplete, true);
+  assert.equal(discordCommand.options[0].choices, undefined);
   const i = discord({market:bridge, amount:'100'});
   const plugin = createBitpontBot({transport:async (_,opts) => {
     assert.deepEqual(i.stages,[64]);

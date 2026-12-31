@@ -43,7 +43,11 @@ Supply a positive decimal source amount and, optionally, 1 through 300 whole bas
 
 ## Discord with discord.js
 
-Add the exported `discordCommand` and `discordMarketCommand` objects once to the application's existing slash-command registration list. Preserve the other commands. Registration remains in your deployment workflow. `/bitpont` offers 25 shortcuts. Re-register the updated command in the host application to make new choices visible. `/bitpont-market` accepts a Widget Studio ID or a search like `find swap base USDC` in the market field. Omit amount and slippage for searches. Amounts use strings to preserve precision.
+Add the exported `discordCommand` and `discordMarketCommand` objects once to the application's existing slash-command registration list. Preserve the other commands. Registration remains in your deployment workflow. When upgrading from a fixed menu, re-register the updated commands and forward autocomplete interactions to the same handler as slash commands.
+
+In `/bitpont`, type a network, token or direction in the **market** field. Try `bridge` to see bridge routes, `Polygon to Base` to prioritize that direction or `Avalanche` to see both swaps and bridges. The bot searches all reviewed shortcuts locally and returns at most 25 suggestions per response. Typing does not request a quote or look up a wallet. Select a suggestion and submit without an amount for a review link. Unrecognized text returns a selection prompt.
+
+`/bitpont-market` accepts a Widget Studio ID or a search like `find swap base USDC` in the market field. Omit amount and slippage for searches. Amounts use strings to preserve precision.
 
 ```js
 import { createBitpontBot, discordCommand, discordMarketCommand } from './bot/index.mjs';
@@ -58,7 +62,7 @@ client.on('interactionCreate', interaction => {
 });
 ```
 
-If your bot already dispatches commands, use `if (await bitpont.handleDiscord(interaction)) return;` inside its async handler. Avoid attaching both patterns. Responses are deferred as ephemeral and disable mentions. Discord servers and group DMs never invoke the wallet resolver. Studio EVM IDs can still request estimates without a wallet in these contexts.
+If your bot already dispatches commands, use `if (await bitpont.handleDiscord(interaction)) return;` inside its async handler. Avoid attaching both patterns. Autocomplete responds directly with public market names and IDs. Submitted commands defer privately and disable mentions. Discord servers and group DMs never invoke the wallet resolver. Studio EVM IDs can still request estimates without a wallet in these contexts.
 
 ## Optional EVM comparisons
 
@@ -86,6 +90,6 @@ npm install --ignore-scripts --no-save --no-package-lock telegraf@4.16.3 grammy@
 node --test bot/frameworks.check.mjs
 ```
 
-The optional checks dispatch synthetic updates through both Telegram frameworks and serialize Discord command and button data locally. Neither check requires a bot token, posts a message or sends an order.
+The optional checks dispatch synthetic updates through both Telegram frameworks and exercise Discord command serialization, focused market suggestions and link buttons locally. Neither check requires a bot token, posts a message or sends an order.
 
 Framework references include [Telegraf command middleware](https://telegraf.js.org/classes/Telegraf.html#command), [grammY commands](https://grammy.dev/ref/core/composer#command), [Telegram inline buttons](https://core.telegram.org/bots/api#inlinekeyboardbutton), [Discord commands](https://docs.discord.com/developers/interactions/application-commands) and [Discord interaction contexts](https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object-interaction-context-types).

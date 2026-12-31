@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {requestQuote} from '../core/quote.mjs';
 import {describeQuote,formatQuote,decimal} from '../core/display.mjs';
-import {routes} from '../core/routes.mjs';
+import {routes,validateAmount} from '../core/routes.mjs';
+import {tokensFor} from '../core/catalogue.mjs';
 
 const load=n=>JSON.parse(readFileSync(new URL(n,import.meta.url)));
 const samples=load('recorded.json'),fixtures=load('fixtures.json');
@@ -17,12 +18,52 @@ const ask=(id,change=()=>{},revision='1.36.0')=>{
  return requestQuote(id,id===sol?'1':'100',50,fixtures[id].data.wallet,async()=>
    Response.json(j,{headers:{'X-Bitpont-API-Revision':revision}}));
 };
-test('captured records cover every market and keep historical fees distinct',()=>{
+test('examples cover every market and keep fee options distinct',()=>{
  assert.deepEqual(Object.keys(samples).sort(),routes.map(r=>r.id).sort());
  for(const {id,kind,from} of routes){
    const {rows}=samples[id].view;
    assert.equal(rows.filter(row=>row.rate==='0.40%').length,1);
    if(kind==='swap'&&from.network!=='solana')assert.equal(rows.filter(row=>row.rate==='0%').length,1);
+ }
+});
+for(const route of routes.filter(r=>r.kind==='bridge')){
+ test(route.id+' checks the native source fee against the bridge catalogue',async()=>{
+   const {from,to,id}=route;
+   const native=(await tokensFor('bridge',from.bridgeSlug)).filter(t=>t.native);
+   assert.equal(native.length,1);
+   const [{symbol,decimals}]=native;
+   const asset=t=>({chainId:t.chain,address:t.address,decimals:t.decimals});
+   const request=extra=>requestQuote(id,'1',50,undefined,async()=>{
+     const payload=structuredClone(fixtures[bridge]),d=payload.data;
+     payload.servedAt=Date.now();
+     Object.assign(d,{source:asset(from),destination:asset(to),reviewUrl:new URL(route.url).pathname,
+       amount:validateAmount(route,'1'),expiresAt:payload.servedAt+25000,additionalSourceFee:extra});
+     Object.assign(d.fee,{chainId:from.chain,sourceAsset:from.address,
+       expectedBaseUnits:String(BigInt(d.amount)*40n/10000n)});
+     if(from.network==='solana')d.fee.recipient='CX2FXhaxKj4QkpKcZ6ZNCF4CfTnCSQZ91CSCUUo3YE9A';
+     return Response.json(payload,{headers:{'X-Bitpont-API-Revision':'1.36.0'}});
+   });
+   const extra={amount:'1',symbol,decimals};
+   const view=describeQuote(route,await request(extra));
+   assert.ok(view.notes.includes('Additional source fee '+decimal('1',decimals)+' '+symbol+'.'));
+   await assert.rejects(request({...extra,symbol:symbol==='ETH'?'POL':'ETH'}));
+   await assert.rejects(request({...extra,decimals:6}));
+ });
+}
+test('expanded route simulations use the correct input fee and source gas asset',async()=>{
+ for(const route of routes){
+   const {id,kind,from,to}=route;
+   if(![from,to].some(t=>['optimism','polygon','avalanche'].includes(t.network)))continue;
+   const {quantity,view,stamp}=samples[id];
+   const expected=String(BigInt(validateAmount(route,quantity))*40n/10000n);
+   assert.equal(view.quantity,quantity);
+   assert.equal(view.rows.find(r=>r.rate==='0.40%').fee,decimal(expected,from.decimals)+' '+from.symbol,id);
+   assert.match(stamp,/simulation/);
+   assert.ok(!view.rows.some(r=>r.name==='LI.FI'&&r.rate==='0%'));
+   if(kind==='bridge'){
+     const gas=(await tokensFor('bridge',from.bridgeSlug)).find(t=>t.native);
+     assert.ok(view.notes.includes('Additional source fee 0.001 '+gas.symbol+'.'),id);
+   }
  }
 });
 test('preserves precision, including a one-unit fractional balance',()=>{
