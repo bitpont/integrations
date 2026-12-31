@@ -28,7 +28,7 @@ The tests and schema display work offline. Run the following command for one pub
 python bitpont_bridge.py --live evm:196
 ```
 
-Compare the response with [the X Layer token API](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A196&q=USDC). The provider checks the public read permissions of `bitpont_read_bridge_tokens` at `https://www.bitpont.com/api/v1/mcp?catalog=compact`. It dispatches only that tool with a fixed USDC query and the selected destination.
+Compare the response with [the X Layer token API](https://www.bitpont.com/api/v1/read/bridge.tokens?chainId=evm%3A196&q=USDC). The provider checks the public read permissions of `bitpont_read_bridge_tokens` at `https://www.bitpont.com/api/v1/mcp`. It dispatches only that tool with a fixed USDC query and the selected destination.
 
 ## Use it in an application
 

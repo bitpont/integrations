@@ -1,0 +1,1 @@
+{"connectors":[{"name":"bitpont","transport":"http","url":"https://www.bitpont.com/api/v1/mcp","auth":{"kind":"none"},"agents":["researcher"]}]}

@@ -28,6 +28,6 @@ The fixed list covers Arbitrum, Arc, Codex, HyperEVM, Plasma, World Chain and X 
 
 ## Developer reference
 
-For an independent check, [connect a remote MCP client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp?catalog=compact` over Streamable HTTP. Inspect `bitpont_bridgeRouteSearch` with `bitpont_getTool` and confirm public read access before using it via `bitpont_callTool`. The plugin itself uses HTTP directly.
+For an independent check, [connect a remote MCP client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp` over Streamable HTTP. Inspect `bitpont_bridgeRouteSearch` with `bitpont_getToolSchema` and confirm public read access before using it via `bitpont_callTool`. The plugin itself uses HTTP directly.
 
 [Source repository](https://github.com/bitpont/integrations/tree/main/dify) · Support via partnerships@bitpont.com

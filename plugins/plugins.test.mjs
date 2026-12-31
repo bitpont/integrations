@@ -7,7 +7,7 @@ import {createBitpont,openAITools,mcpTools,claudeTools,geminiTools} from './tool
 import {createSession} from './mcp.mjs';
 import {routes} from '../core/routes.mjs';
 
-const hostedUrl='https://www.bitpont.com/api/v1/mcp?catalog=full';
+const hostedUrl='https://www.bitpont.com/api/v1/mcp';
 const readExample=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 
 test('the default MCP example contains only the hosted Bitpont URL',()=>{
@@ -23,8 +23,8 @@ test('both the source and packaged setup guides point to hosted discovery',()=>{
     const guide=readExample(path);
     assert.ok(guide.includes(hostedUrl));
     assert.ok(guide.includes('bitpont_bridgeQuote'));
-    assert.ok(guide.includes('https://www.bitpont.com/api/v1/mcp?catalog=compact'));
-    assert.ok(guide.includes('bitpont_searchTools'));
+    assert.ok(guide.includes('bitpont_getToolSchema'));
+    assert.ok(guide.includes('bitpont_discoverTools'));
   }
 });
 

@@ -1,0 +1,93 @@
+version: "7.53.0"
+type: DeclarativeSource
+check:
+  type: CheckStream
+  stream_names: [bridge_networks]
+spec:
+  type: Spec
+  documentation_url: https://www.bitpont.com/developers/free-access/
+  connection_specification:
+    type: object
+    properties: {}
+streams:
+  - type: DeclarativeStream
+    name: bridge_networks
+    primary_key: id
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url: https://www.bitpont.com/api/v1/read/bridge.networks
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor:
+          type: DpathExtractor
+          field_path: [data, chains]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        additionalProperties: true
+        properties:
+          id: {type: string}
+          name: {type: string}
+          nativeSymbol: {type: ["null", string]}
+          family: {type: ["null", string]}
+          debridge: {type: ["null", string]}
+  - type: DeclarativeStream
+    name: gmx_markets
+    primary_key: address
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url: https://www.bitpont.com/api/v1/read/gmx.markets
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor:
+          type: DpathExtractor
+          field_path: [data, markets]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        additionalProperties: true
+        properties:
+          id: {type: string}
+          address: {type: string}
+          symbol: {type: string}
+          available: {type: ["null", boolean]}
+          updatedAt: {type: ["null", integer]}
+          longInterest: {type: ["null", string]}
+          shortInterest: {type: ["null", string]}
+          minPosition: {type: ["null", string]}
+          minCollateral: {type: ["null", string]}
+  - type: DeclarativeStream
+    name: hyperliquid_markets
+    primary_key: key
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url: https://www.bitpont.com/api/v1/read/hyperliquid.markets
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor:
+          type: DpathExtractor
+          field_path: [data, markets]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        additionalProperties: true
+        properties:
+          key: {type: string}
+          symbol: {type: string}
+          kind: {type: string}
+          coin: {type: ["null", string]}
+          dex: {type: ["null", string]}
+          at: {type: ["null", integer]}
+          stale: {type: ["null", boolean]}

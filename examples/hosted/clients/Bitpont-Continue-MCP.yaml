@@ -1,0 +1,4 @@
+mcpServers:
+  - name: Bitpont
+    type: streamable-http
+    url: https://www.bitpont.com/api/v1/mcp

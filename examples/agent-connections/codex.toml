@@ -1,4 +1,4 @@
 [mcp_servers.bitpont]
-url = "https://www.bitpont.com/api/v1/mcp?catalog=compact"
-enabled_tools = ["bitpont_searchTools", "bitpont_getTool"]
+url = "https://www.bitpont.com/api/v1/mcp"
+enabled_tools = ["bitpont_discoverTools", "bitpont_getToolSchema"]
 default_tools_approval_mode = "prompt"

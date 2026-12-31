@@ -17,7 +17,7 @@ hurl --test --max-time 25 --retry 0 bridge-networks.hurl
 
 [Hurl test mode](https://hurl.dev/docs/running-tests.html) reports failed assertions and returns a nonzero exit code on failure. No model, Bitpont key, wallet or credentials are required.
 
-1. Four Streamable HTTP POSTs to `https://www.bitpont.com/api/v1/mcp?catalog=compact` initialize the client, notify the server, list tools and call `bitpont_getTool` for `bitpont_read_bridge_networks`. The test expects a public GET with scope `discovery:read` and no required arguments. It never uses `bitpont_callTool`.
+1. Four Streamable HTTP POSTs to `https://www.bitpont.com/api/v1/mcp` initialize the client, notify the server, list tools and call `bitpont_getToolSchema` for `bitpont_read_bridge_networks`. The test expects a public GET with scope `discovery:read` and no required arguments. It never uses `bitpont_callTool`.
 2. One GET reads the [public network catalog](https://www.bitpont.com/api/v1/read/bridge.networks). Each ID must occur once with the values above. Order and the number of unrelated networks can change. Partial data, pagination or unavailable providers fail the check.
 
 A pass confirms those selector fields. The catalog can report unknown freshness. It cannot confirm a live route, token support, available liquidity or fees. This check never requests a quote, signs or submits a transfer.
