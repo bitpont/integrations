@@ -6,7 +6,7 @@ Use a market link to send the customer to Bitpont.com for a fresh quote and wall
 
 **Pay multiple recipients on Solana** · [Open the wallet and CSV form](https://www.bitpont.com/treasury/solana-workspace/?utm_source=github&utm_medium=repository&utm_campaign=solana_payouts&utm_content=integrations) or [prepare a local draft](https://www.bitpont.com/treasury/solana-bulk-payments/). Use one asset per file and review each batch before signing.
 
-**On a phone?** [Swap SOL, USDC or USDT in Phantom, Solflare or Backpack](examples/wallet-actions/README.md). The same picker opens Base and BNB Chain in Rainbow. Base bulk payments require a Safe.
+**On a phone?** [Choose a swap or bridge across six networks](https://bitpont.github.io/bitpont/#routes) and turn on **Use a phone wallet or QR code**. The [downloadable wallet tool](examples/wallet-actions/README.md) also supports USDT swaps on Solana and payment drafts on Base and BNB Chain.
 
 **Using a Base Safe?** [Review USDC payments in Safe Wallet](examples/safe-wallet/README.md). Check a batch against the Safe balance and your reserve before opening a swap or mass send.
 

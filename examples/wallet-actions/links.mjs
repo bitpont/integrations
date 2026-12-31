@@ -29,9 +29,14 @@ const solanaBrowsers = new Map([
   ['Backpack', 'https://backpack.app/ul/v1/browse/'],
 ]);
 
+// A bridge uses native USDC on both networks. The BNB payment draft uses a different asset.
+const bridgeDestinations = new Map([['solana', 'base'], ['base', 'solana']]);
+
 export function actionsFor(network) {
   if (!markets.has(network)) throw new RangeError('Unsupported network');
-  return network === 'solana' ? ['buy', 'sell', ...solanaPairs.keys(), 'batch'] : [...actions];
+  if (!bridgeDestinations.has(network)) return [...actions];
+  const pairs = network === 'solana' ? [...solanaPairs.keys()] : [];
+  return ['buy', 'sell', ...pairs, 'bridge', 'batch'];
 }
 
 export function walletsFor(network) {
@@ -45,13 +50,28 @@ export function walletAction(network, action, wallet = markets.get(network)?.wal
   if (!actionsFor(network).includes(action) || !walletsFor(network).includes(wallet)) {
     throw new RangeError('Unsupported action or wallet');
   }
-  const {name, native, review} = market;
+  const {name, native} = market;
   const pair = solanaPairs.get(action);
-  const url = ROOT + (pair ? '/swap/' + pair.join('/').toLowerCase() + '/' : market[action]);
+  const destination = action === 'bridge' ? bridgeDestinations.get(network) : undefined;
+  const receiving = markets.get(destination)?.name;
+  const review = destination
+    ? 'Bridge native USDC from ' + name + ' to ' + receiving + '. Check the ' + receiving + ' recipient, fees and minimum received.'
+    : market.review;
+  let path = market[action];
+  if (pair) path = '/swap/' + pair.join('/').toLowerCase() + '/';
+  if (destination) {
+    path = '/bridge/' + network + '/usdc/' + destination + '/usdc/' +
+      '?utm_source=github&utm_medium=repository&utm_campaign=usdc_bridge&utm_content=wallet_actions_' +
+      network + '_' + destination + '#bridgeTicket';
+  }
+  const url = ROOT + path;
   const encoded = encodeURIComponent(url);
   const mobile = network === 'solana'
     ? solanaBrowsers.get(wallet) + encoded + '?ref=' + encodeURIComponent(SOURCE)
     : 'https://rainbow.me/dapp?url=' + encoded;
-  const title = pair ? pair.join(' → ') : action === 'batch' ? (network === 'solana' ? 'Mass send' : 'Payment draft') : action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
+  let title = action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
+  if (pair) title = pair.join(' → ');
+  if (destination) title = 'Bridge USDC to ' + receiving;
+  if (action === 'batch') title = network === 'solana' ? 'Mass send' : 'Payment draft';
   return {network, name, action, title, wallet, mobile, url, review};
 }
