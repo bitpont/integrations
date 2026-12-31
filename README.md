@@ -48,6 +48,7 @@ Already using the six local tools? [Review the local setup before switching](plu
 | WooCommerce classic checkout | [Optional Base USDC links for the CoderPress Coinbase Business gateway](examples/wordpress/coinbase/README.md) |
 | WooCommerce Checkout Blocks | [Base USDC swaps and bridges for shoppers using CoderPress Coinbase Business](examples/wordpress/coinbase-blocks/README.md) |
 | Shopify Payments | [Add optional Base USDC help to a Shopify cart](examples/shopify/README.md) |
+| BTCPay invoices | [Offer optional Base USDC funding after a trusted invoice shortfall](examples/btcpay/README.md) |
 | Telegram and Discord | [Add a USDC destination menu to Telegram or swap and bridge choices to Discord](bot/README.md) |
 | Trading integrations | [Check minimum output in Python](trading/README.md) |
 | OpenBB / FINOS Workspace | [Compare GMX open interest and Pendle yields on Arbitrum](openbb/README.md) |
