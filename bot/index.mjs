@@ -14,13 +14,42 @@ const BUSY = 'Quote limit reached. Try again later.';
 const validUser = id => /^[1-9]\d{0,19}$/.test(String(id));
 const isEvmSwap = route => route.kind === 'swap' && route.from.chain.startsWith('evm:');
 
-// Discord API chat input, STRING choices, exact decimal as STRING, INTEGER bps.
+// Filter before applying Discord's per-response limit. The index contains only
+// reviewed public shortcuts. Typing never triggers a quote or wallet lookup.
+const shortcuts = routes.map(r => ({
+  name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id
+}));
+
+function suggestMarkets(input) {
+  if (typeof input !== 'string' || input.length > 100) return [];
+  const query = input.trim().toLowerCase();
+  const exact = shortcuts.find(c => c.value === query);
+  if (exact) return [exact];
+  const terms = (query.match(/[a-z0-9]+/g) ?? []).filter(t => t !== 'to');
+  if (query && !terms.length) return [];
+  const ordered = [], other = [];
+  for (const choice of shortcuts) {
+    const label = choice.name.toLowerCase().replaceAll('avalanche', 'avalanche avax');
+    const words = label.split(/[^a-z0-9]+/);
+    if (!terms.every(t => words.some(w => w.startsWith(t)))) continue;
+    // Prefer the typed direction, but leave the reverse available for review.
+    let start = 0;
+    const inOrder = terms.every(t => {
+      const match = words.findIndex((w, i) => i >= start && w.startsWith(t));
+      start = match + 1;
+      return match !== -1;
+    });
+    (inOrder ? ordered : other).push(choice);
+  }
+  return ordered.concat(other).slice(0, 25);
+}
+
 export const discordCommand = {
   name: 'bitpont', type: 1,
   description: 'Review a Bitpont swap or bridge. Include an amount to request an estimate.',
   options: [
-    { name: 'market', type: 3, description: 'Choose a pair and direction', required: true,
-      choices: routes.map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
+    { name: 'market', type: 3, description: 'Search swaps and bridges by token or network, then select a direction',
+      required: true, autocomplete: true, max_length: 100 },
     { name: 'amount', type: 3, description: 'Amount in source tokens, e.g. 0.1', min_length: 1, max_length: 97 },
     { name: 'bps', type: 4, description: 'Slippage in basis points, default 50 (0.50%)', min_value: 1, max_value: 300 }
   ]
@@ -315,15 +344,28 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
   }
 
   async function handleDiscord(interaction) {
-    if (!interaction.isChatInputCommand() || !['bitpont','bitpont-market'].includes(interaction.commandName) ||
+    if (!['bitpont','bitpont-market'].includes(interaction.commandName) ||
         interaction.user?.bot || !validUser(interaction.user?.id)) return false;
+    if (interaction.isAutocomplete?.()) {
+      if (interaction.commandName !== 'bitpont') return false;
+      const focused = interaction.options.getFocused(true);
+      if (focused.name !== 'market') return false;
+      await interaction.respond(suggestMarkets(focused.value));
+      return true;
+    }
+    if (!interaction.isChatInputCommand()) return false;
     await interaction.deferReply({ flags: 64 }); // MessageFlags.Ephemeral
     const market = interaction.options.getString('market', true).trim();
-    const response = await respond({ platform: 'discord', userId: String(interaction.user.id),
-      direct: !interaction.inGuild() && interaction.context === 1, // BOT_DM only
-      market, search:/^find(?:\s|$)/.test(market) ? market.split(/\s+/) : undefined,
-      amount: interaction.options.getString('amount') ?? undefined,
-      bps: interaction.options.getInteger('bps') ?? undefined });
+    // Discord also accepts typed text. Require a reviewed shortcut before resolving a quote.
+    const response = interaction.commandName === 'bitpont' && !routes.some(r => r.id === market)
+      ? {text:'Select a market from the suggestions. For full IDs and token search, use /bitpont-market.'}
+      : await respond({
+          platform: 'discord', userId: String(interaction.user.id),
+          direct: !interaction.inGuild() && interaction.context === 1, // BOT_DM only
+          market, search:/^find(?:\s|$)/.test(market) ? market.split(/\s+/) : undefined,
+          amount: interaction.options.getString('amount') ?? undefined,
+          bps: interaction.options.getInteger('bps') ?? undefined
+        });
     await interaction.editReply({ content: response.text, allowedMentions: { parse: [] },
       components: response.url ? [{ type: 1, components: [
         { type: 2, style: 5, label: BUTTON, url: response.url }
