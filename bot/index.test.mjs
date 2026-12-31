@@ -82,7 +82,9 @@ test('USDC buttons show the correct source assets for each destination, without 
     ['Bridge USDC on Ethereum', 'https://www.bitpont.com/bridge/ethereum/usdc/solana/usdc/'],
     ['Swap USDT on Solana', 'https://www.bitpont.com/swap/usdt/usdc/'],
     ['Bridge USDC on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/'],
-    ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/']
+    ['Bridge USDT on BNB Chain', 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'],
+    ...['Arbitrum','Optimism','Polygon','Avalanche'].map(name =>
+      ['Bridge USDC on ' + name, 'https://www.bitpont.com/bridge/' + name.toLowerCase() + '/usdc/solana/usdc/'])
   ]);
   for (const network of ['solana','arbitrum','ethereum']) {
     const r = await ask('usdc ' + network);
@@ -104,6 +106,54 @@ test('USDC buttons show the correct source assets for each destination, without 
   assert.equal(group.options, undefined);
   assert.match(group.text,/private chat/);
   assert.equal(calls,0);
+});
+
+test('one Solana funding choice identifies the exact source token and destination mint', async () => {
+  const {tokensFor, marketId, resolveMarket} = await import('../core/catalogue.mjs');
+  let calls = 0;
+  const unexpected = () => { calls++; };
+  const ask = telegram(createBitpontBot({transport:unexpected, evmAddress:unexpected}));
+  const mint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+  const cases = [
+    ['sol','solana','SOL'], ['solana-usdt','solana','USDT'],
+    ['bnb-usdc','evm-56','USDC'], ['bnb-usdt','evm-56','USDT'],
+    ...['base','ethereum','arbitrum','optimism','polygon','avalanche'].map(n => [n,n,'USDC'])
+  ];
+  const distinct = new Set();
+  for (const [key, src, symbol] of cases) {
+    const kind = src === 'solana' ? 'swap' : 'bridge';
+    const match = routes.filter(r => r.from.bridgeSlug === src && r.from.symbol === symbol &&
+      r.to.address === mint && r.kind === kind);
+    assert.equal(match.length, 1, key);
+    const from = (await tokensFor(kind, src)).find(t => t.address === match[0].from.address);
+    const to = (await tokensFor(kind,'solana')).find(t => t.address === mint);
+    assert.ok([from,to].every(t => t?.reviewed && !t.flagged), key);
+    assert.equal(from.symbol, symbol);
+    assert.equal(from.decimals, src === 'evm-56' ? 18 : symbol === 'SOL' ? 9 : 6);
+    assert.equal(to.decimals, 6);
+    const market = await resolveMarket(marketId(from,to));
+    const r = await ask('USDC Solana ' + key.toUpperCase());
+    const expected = market.url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken');
+    assert.deepEqual(r.options.reply_markup.inline_keyboard.flat().map(b => b.url), [expected]);
+    assert.ok(r.text.includes(mint) && r.text.includes(from.address));
+    assert.match(r.text, /Never send funds to either token identifier/);
+    assert.match(r.text, /minimum/);
+    assert.match(r.text, /Bitpont may earn/);
+    assert.ok(r.options.link_preview_options.is_disabled);
+    distinct.add(expected);
+  }
+  assert.equal(distinct.size, 10);
+  assert.equal(calls, 0);
+});
+
+test('ambiguous Solana sources and non-private requests never open a market', async () => {
+  const ask = telegram(createBitpontBot({transport:noQuote, evmAddress:noQuote}));
+  for (const src of ['usdt','usdc','bnb','usdc.e','polygon 100','solana','sol?to=x',evm]) {
+    const result = await ask('usdc solana ' + src);
+    assert.equal(result.options.reply_markup, undefined);
+    assert.doesNotMatch(result.text, /https?:|0x[0-9a-f]{40}/i);
+  }
+  assert.equal((await ask('usdc solana base',1,'group')).options, undefined);
 });
 
 test('Base USDC offers the exact swap or bridge for each source and verifies both assets offline', async () => {

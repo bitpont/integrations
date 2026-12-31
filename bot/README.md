@@ -22,6 +22,7 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | `/bitpont` | Shortcuts and syntax |
 | `/bitpont usdc base polygon` | Show only the bridge from native Polygon USDC to Base. Omit `polygon` for all Base sources. |
 | `/bitpont usdc solana` | USDC funding buttons for Solana. Replace `solana` with `base`, `arbitrum` or `ethereum` for another destination. |
+| `/bitpont usdc solana polygon` | Open the native Polygon USDC to Solana USDC bridge. No amount or wallet address is needed. |
 | `/bitpont swap-usdt-usdc 250` | Estimate for 250 USDT to USDC on Solana |
 | `/bitpont bridge-evm-56-usdt-arbitrum-usdc 500` | Estimate for 500 Binance-Peg USDT on BNB Smart Chain to USDC on Arbitrum |
 | `/bitpont find swap base USDC` | Up to five matching tokens and their contract addresses |
@@ -50,6 +51,16 @@ These buttons carry only the market and form fragment. Enter the amount on Bitpo
 To check the menu in staging, try `/bitpont usdc base polygon` and expect one Polygon bridge button. Adding an amount or using `usdc.e` must produce no button. Use the existing market ID commands for estimates.
 
 **Getting USDC on Solana.** The private command `/bitpont usdc solana` shows the destination mint and a button for each supported shortcut. A trader with USDT on Solana can [swap on Solana](https://www.bitpont.com/swap/usdt/usdc/). A trader with Binance-Peg [USDT](https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/) or [USDC](https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/) can review a bridge from BNB Smart Chain. The menu runs locally and sends no amount or address to Bitpont. Opening a button loads the selected market. Check the source token, receiving mint, fees and minimum before signing.
+
+To see one market, append the source to `/bitpont usdc solana`. A bare `usdt` is ambiguous, so the bot asks you to choose the network. The reply includes both asset identifiers and a button to review the pair on Bitpont.
+
+| What you have | Source to append |
+| --- | --- |
+| SOL or USDT on Solana | `sol` or `solana-usdt` |
+| Binance-Peg USDC or USDT on BNB Smart Chain | `bnb-usdc` or `bnb-usdt` |
+| Native USDC on an EVM network | `base`, `ethereum`, `arbitrum`, `optimism`, `polygon` or `avalanche` |
+
+For an estimate, use the full shortcut, for example `/bitpont bridge-polygon-usdc-solana-usdc 100`. In Discord, search for `Polygon to Solana` in the market field. Check the native asset needed for source fees and gas separately from the USDC amount. Bitpont can earn a fee on eligible routes.
 
 Use `s~network~input~output` for swaps or `b~source~input~destination~output` for bridges. Replace network fields with the catalogue slugs and input and output fields with the full token identifiers. Preserve case. Search results display ticker labels, token identifiers and catalogue warnings. Verify each contract or mint before selecting a pair. Search by ticker, a single keyword or the exact token contract or mint. Here is a Base to Ethereum bridge example.
 

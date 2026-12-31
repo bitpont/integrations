@@ -961,5 +961,97 @@
       ]
     },
     "stamp": "2026-12-30 17:55 UTC"
+  },
+  "bridge-arbitrum-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation"
+  },
+  "bridge-optimism-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 ETH.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation"
+  },
+  "bridge-polygon-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 POL.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation"
+  },
+  "bridge-avalanche-usdc-solana-usdc": {
+    "quantity": "100",
+    "view": {
+      "expiresAt": 1797606000000,
+      "quantity": "100",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "99",
+          "minimum": "98.5",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.4 USDC"
+        }
+      ],
+      "notes": [
+        "Simulated values. Request a fresh quote on Bitpont.",
+        "Additional source fee 0.001 AVAX.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation"
   }
 }

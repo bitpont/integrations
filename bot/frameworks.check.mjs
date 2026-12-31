@@ -27,19 +27,32 @@ for (const name of ['Telegraf', 'grammY']) {
     let id = 0;
     for (const [command, args] of [['/bitpont@otherbot', market], ['/bitpont@testbot', market],
       ['/bitpont', 'usdc solana'], ['/bitpont', 'usdc base'], ['/bitpont@testbot', 'usdc base polygon'],
-      ['/bitpont', 'usdc base avalanche'], ['/bitpont', 'usdc base optimism'], ['/bitpont', 'usdc']]) {
+      ['/bitpont', 'usdc base avalanche'], ['/bitpont', 'usdc base optimism'], ['/bitpont', 'usdc'],
+      ['/bitpont', 'usdc solana polygon'], ['/bitpont@testbot', 'usdc solana bnb-usdt'],
+      ['/bitpont', 'usdc solana solana-usdt'], ['/bitpont', 'usdc solana usdt']]) {
       const sender = {id: 42, is_bot: false, first_name: 'Trader'};
       await bot.handleUpdate({update_id:++id, message:{
         message_id:id, chat:{type:'private', id:sender.id}, from:sender, date:Math.floor(Date.now()/1000),
         text:command + ' ' + args, entities:[{type:'bot_command',offset:0,length:command.length}]
       }});
     }
-    assert.equal(replies.length, 7);
+    assert.equal(replies.length, 11);
     assert.match(replies[0].text, /Pair link only/);
     assert.equal(replies[0].options.reply_markup.inline_keyboard[0][0].url, destination);
     const buttons = replies[1].options.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/'));
     assert.ok(buttons.some(b => b.url === 'https://www.bitpont.com/swap/usdt/usdc/'));
+    assert.equal(new Set(buttons.map(b => b.url)).size, 10);
+    const expected = [
+      '/bridge/polygon/usdc/solana/usdc/#sourceToken',
+      '/bridge/evm-56/usdt/solana/usdc/#sourceToken',
+      '/swap/usdt/usdc/#swap-workspace'
+    ];
+    for (const [i,path] of expected.entries()) {
+      const selected = replies[7 + i].options.reply_markup.inline_keyboard.flat();
+      assert.deepEqual(selected.map(b => b.url), ['https://www.bitpont.com' + path]);
+    }
+    assert.equal(replies[10].options.reply_markup, undefined);
     const { routes } = await import('../core/routes.mjs');
     const destinations = new Set(routes.filter(r => r.to.symbol === 'USDC').map(r => r.to.network));
     for (const network of destinations) assert.ok(replies[6].text.includes(network));
