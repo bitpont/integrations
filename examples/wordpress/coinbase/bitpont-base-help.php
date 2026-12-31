@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bitpont Base USDC help for classic checkout
  * Description: Optional funding links inside CoderPress Coinbase Business Gateway 2.0.0 on USD stores. No payment processing.
- * Version: 1.0.2
+ * Version: 1.0.6
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce, commerce-coinbase-for-woocommerce
  */
@@ -34,45 +34,120 @@ jQuery(function ($) {
     const form = document.querySelector('form.checkout');
     if (!form) return;
     let revision = 0;
+    let pendingCoupons = 0;
     let ready = false;
     const clearChoice = new WeakMap();
+    const actions = ['click', 'auxclick', 'contextmenu', 'mouseup', 'dragstart'];
+
+    // A responsive theme can copy the entire picker into a second order summary.
+    // Copies keep the marker and URLs but do not own a live checkout selection.
+    const mounted = '.bitpont-base-help[data-bitpont-mounted]';
+    function isCopy(panel) {
+        return panel?.dataset.bitpontMounted && !clearChoice.has(panel);
+    }
+    function retire(panel) {
+        panel.open = false;
+        panel.hidden = true;
+        for (const link of panel.querySelectorAll('.bitpont-sources a')) link.removeAttribute('href');
+    }
+    function clearCopies() {
+        for (const panel of document.querySelectorAll?.(mounted) ?? []) {
+            if (isCopy(panel)) retire(panel);
+        }
+    }
+    function rejectCopy(event) {
+        const link = event.target.closest?.('.bitpont-sources a');
+        const panel = link?.closest(mounted);
+        if (!isCopy(panel)) return;
+        event.preventDefault();
+        retire(panel);
+    }
+    for (const type of actions) document.addEventListener?.(type, rejectCopy, true);
+
 
     // Keep the source out of form data and WooCommerce's saved payment fields.
     // A choice reveals one fixed link. It never navigates or submits the form.
     function prepare(panel) {
+        if (panel.dataset.picker !== 'source-v3') return false;
         if (clearChoice.has(panel)) return true;
         const list = panel.querySelector('ul.bitpont-sources');
         const items = Array.from(list?.children || []);
-        if (items.length !== 6 || items.some(item => !item.dataset.source)) return false;
+        if (items.length !== 8 || items.some(item => !item.dataset.source)) return false;
 
         const label = document.createElement('label');
         const select = document.createElement('select');
         select.autocomplete = 'off';
-        select.add(new Option('Choose token and network', ''));
-        for (const item of items) select.add(new Option(item.dataset.source));
+        const blank = new Option('Choose a source', '');
+        select.add(blank);
+        // A theme can reorder options or add a placeholder. Never route by position.
+        const sources = new Map();
+        for (const item of items) {
+            const option = new Option(item.dataset.source);
+            const link = item.querySelector('a');
+            if (!link?.href) return false;
+            sources.set(option, { item, link, href: link.href });
+            select.add(option);
+        }
         label.append('Funds you have (optional)', select);
         list.before(label);
 
-        function showChoice() {
-            items.forEach((item, index) => {
-                item.hidden = panel.hidden || index + 1 !== select.selectedIndex;
-            });
+        function currentChoice() {
+            const option = select.options[select.selectedIndex];
+            const choice = sources.get(option);
+            // A theme can replace the select or disable a surrounding fieldset.
+            if (!choice || panel.hidden || panel.querySelector('select') !== select ||
+                select.matches(':disabled') || option.disabled) return;
+            const { item, link, href } = choice;
+            if (option.text === item.dataset.source && option.value === item.dataset.source &&
+                link.href === href && link.target === '_blank' && link.rel === 'noopener noreferrer') return choice;
         }
-        select.addEventListener('change', showChoice);
+        function showChoice() {
+            clearCopies();
+            const choice = currentChoice();
+            for (const item of items) item.hidden = item !== choice?.item;
+        }
+
+        // A theme can change the source or gateway without firing a general change event.
+        function checkChoice(event) {
+            if (event.type === 'mouseup' && event.button !== 2) return;
+            const link = event.target.closest('a');
+            if (!link) return;
+            const choice = currentChoice();
+            if (choice?.link === link && choice.item === link.closest('li') && !choice.item.hidden &&
+                eligible() && checkoutPanel() === panel && panel.open) return;
+            event.preventDefault();
+            clearChoice.get(panel)();
+            render();
+        }
+        for (const type of actions) {
+            list.addEventListener(type, checkChoice);
+        }
+        // The visible option can change before the theme commits a change event.
+        $(select).on('input change', showChoice);
+        panel.dataset.bitpontMounted = 'true';
         clearChoice.set(panel, () => {
-            select.selectedIndex = 0;
+            select.selectedIndex = Array.from(select.options).indexOf(blank);
             showChoice();
         });
         showChoice();
         return true;
     }
 
-    function render() {
-        const panel = form.querySelector('.payment_box.payment_method_coinbase_commerce_gateway .bitpont-base-help');
-        if (!panel) return;
+    const panelSelector = '.payment_box.payment_method_coinbase_commerce_gateway .bitpont-base-help';
+    function eligible() {
         const method = form.querySelector('#payment_method_coinbase_commerce_gateway');
-        panel.hidden = !ready || !method?.checked || method.disabled ||
-            form.classList.contains('processing') || !prepare(panel);
+        return ready && method?.checked && !method.matches(':disabled') && !form.classList.contains('processing');
+    }
+    function checkoutPanel() {
+        const first = form.querySelector(panelSelector);
+        if (!isCopy(first)) return first;
+        return Array.from(form.querySelectorAll(panelSelector)).find(panel => !isCopy(panel));
+    }
+    function render() {
+        clearCopies();
+        const panel = checkoutPanel();
+        if (!panel) return;
+        panel.hidden = !eligible() || !prepare(panel);
         if (panel.hidden) {
             panel.open = false;
             clearChoice.get(panel)?.();
@@ -85,7 +160,7 @@ jQuery(function ($) {
     }
 
     $(document.body).on('update_checkout checkout_error', reset).on('payment_method_selected', render);
-    $(form).on('checkout_place_order reset', reset);
+    $(form).on('checkout_place_order submit reset', reset);
     window.addEventListener('pagehide', reset);
     window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
 
@@ -95,13 +170,23 @@ jQuery(function ($) {
         const action = /[?&]wc-ajax=(update_order_review|apply_coupon|remove_coupon)(&|$)/.exec(settings.url);
         if (!action) return;
         reset();
-        if (action[1] !== 'update_order_review') return;
+        if (action[1] !== 'update_order_review') {
+            pendingCoupons++;
+            request.always(() => { pendingCoupons--; });
+            return;
+        }
+        // A review started during a coupon change can finish after it and
+        // still describe the old cart. Wait for WooCommerce's next review.
+        if (pendingCoupons) return;
         const started = revision;
         request.done(function (data) {
             if (started !== revision) return;
             const payment = data?.fragments?.['.woocommerce-checkout-payment'];
-            ready = data?.result === 'success' && !data.has_errors && !data.reload &&
-                typeof payment === 'string' && payment.includes('class="bitpont-base-help" data-picker="source" hidden') &&
+            // WooCommerce also returns the legacy 'failure' result for informational notices.
+            const noticeOnly = data?.result === 'failure' && data.has_errors === false &&
+                typeof data.messages === 'string' && data.messages.trim() !== '';
+            ready = (data?.result === 'success' || noticeOnly) && !data.has_errors && !data.reload &&
+                typeof payment === 'string' && payment.includes('class="bitpont-base-help" data-picker="source-v3" hidden') &&
                 payment.includes('class="bitpont-sources"');
             render();
         });
@@ -144,15 +229,17 @@ function help_text( $description, $id ) {
         return $description;
     }
     return ( '' === (string) $description ? '' : $description . "\n\n" ) .
-        '<details class="bitpont-base-help" data-picker="source" hidden><summary>Need USDC on Base?</summary>' .
+        '<details class="bitpont-base-help" data-picker="source-v3" hidden><summary>Need USDC on Base?</summary>' .
         '<p>Fund only your own wallet. Bitpont may earn a fee.</p>' .
         '<ul class="bitpont-sources" aria-live="polite">' .
         '<li hidden data-source="ETH on Base"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">Swap ETH on Base for USDC</a></li>' .
-        '<li hidden data-source="USDC on Ethereum"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket">Bridge USDC from Ethereum</a></li>' .
-        '<li hidden data-source="USDC on Arbitrum One"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket">Bridge USDC from Arbitrum</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
-        '<li hidden data-source="USDC on OP Mainnet"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#bridgeTicket">Bridge USDC from Optimism</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
-        '<li hidden data-source="USDC on Solana"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket">Bridge USDC from Solana</a></li>' .
-        '<li hidden data-source="Binance-Peg USDC on BNB"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#bridgeTicket">Bridge Binance-Peg USDC from BNB Smart Chain</a></li></ul>' .
+        '<li hidden data-source="USDC on Ethereum"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#sourceToken">Bridge USDC from Ethereum</a></li>' .
+        '<li hidden data-source="USDC on Arbitrum One"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#sourceToken">Bridge USDC from Arbitrum</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
+        '<li hidden data-source="USDC on OP Mainnet"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/optimism/usdc/base/usdc/#sourceToken">Bridge USDC from Optimism</a>Use native USDC. USDC.e is unsupported. Keep ETH for gas and any extra bridge charge.</li>' .
+        '<li hidden data-source="USDC on Solana"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#sourceToken">Bridge USDC from Solana</a></li>' .
+        '<li hidden data-source="BNB Binance-Peg USDC"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken">Bridge Binance-Peg USDC from BNB Smart Chain</a></li>' .
+        '<li hidden data-source="USDC on Polygon PoS"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken">Bridge USDC from Polygon PoS</a>Use native USDC. USDC.e is unsupported. Keep POL for gas and any extra bridge charge.</li>' .
+        '<li hidden data-source="USDC on Avalanche"><a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/avalanche/usdc/base/usdc/#sourceToken">Bridge USDC from Avalanche C-Chain</a>Use native USDC. USDC.e is unsupported. Keep AVAX for gas and any extra bridge charge.</li></ul>' .
         '<p>Bitpont opens in a new tab. Check <a target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/fees/">fees</a>, gas, recipient, minimum received and timing on a fresh quote.</p>' .
         '<p>Funding does not pay this order. Confirm receipt on Base, then return to pay separately.</p></details>';
 }
