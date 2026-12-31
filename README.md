@@ -212,7 +212,11 @@ Choose 24 hours, three days or a week and run all cells. Two public [Bitpont cha
 
 For a lending dashboard, [add the Morpho view](examples/glance/README.md#morpho-liquidity-on-base) to check USDC liquidity and utilization in the [wstETH collateral market on Base](https://www.bitpont.com/earn/base/morpho/0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae/). Each widget can run on its own.
 
-## Compare GMX open interest in Sim
+## Review swaps and payouts in Sim
+
+Import the [SOL and USDC quote](examples/sim/Bitpont-Solana-Quote.json) to check a swap in either direction, or use the [Solana USDC payout review](examples/sim/Bitpont-Solana-Payouts.json) to reconcile a CSV against Bitpont’s payment batches. Both workflows use built-in Sim blocks and leave signing in your wallet. [Preview the workflows and check the input format](examples/sim/README.md).
+
+### Compare GMX open interest in Sim
 
 [Download the Sim workflow](https://raw.githubusercontent.com/bitpont/integrations/main/examples/sim/Bitpont-GMX-Interest.json) and follow the [preview and import steps](examples/sim/README.md). Each manual run makes one public request to [Bitpont’s GMX API](https://www.bitpont.com/api/v1/read/gmx.markets). The **Compare** block returns the observation time and the exact difference between long and short open interest for each available Arbitrum market.
 
