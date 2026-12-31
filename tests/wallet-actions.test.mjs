@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {actions, networks, walletAction} from '../examples/wallet-actions/links.mjs';
+import {actions, actionsFor, networks, walletAction, walletsFor} from '../examples/wallet-actions/links.mjs';
 
 const readme = readFileSync(new URL('../examples/wallet-actions/README.md', import.meta.url), 'utf8');
 const selector = readFileSync(new URL('../examples/wallet-actions/Bitpont-Wallet-Actions.html', import.meta.url), 'utf8');
@@ -39,4 +39,45 @@ test('all public links open just the intended page and expose no account or amou
     }
   }
   assert.equal(seen.size, 9);
+});
+
+test('all six Solana pairs and mass send open the exact market in each supported wallet', () => {
+  const handlers = new Map([
+    ['Phantom', 'https://phantom.com/ul/browse/'],
+    ['Solflare', 'https://solflare.com/ul/v1/browse/'],
+    ['Backpack', 'https://backpack.app/ul/v1/browse/'],
+  ]);
+  assert.deepEqual(walletsFor('solana'), [...handlers.keys()]);
+  const embedded = JSON.parse(selector.split('const data=')[1].split(',images=')[0]);
+  const images = JSON.parse(selector.split(',images=')[1].split(',get=id=>')[0]);
+  const expected = [];
+  for (const network of networks) {
+    for (const wallet of walletsFor(network)) {
+      for (const action of actionsFor(network)) {
+        const row = walletAction(network, action, wallet);
+        expected.push(row);
+        assert.ok(readme.includes('](' + row.url + ')'));
+        assert.ok(readme.includes('](' + row.mobile + ')'));
+        if (network !== 'solana') continue;
+        const launch = new URL(row.mobile);
+        assert.equal(launch.origin + launch.pathname, handlers.get(wallet) + encodeURIComponent(row.url));
+        assert.deepEqual([...launch.searchParams], [['ref', 'https://github.com/bitpont/integrations/tree/main/examples/wallet-actions']]);
+        if (action !== 'batch') {
+          const pair = row.title.split(' → ').map(token => token.toLowerCase());
+          assert.equal(row.url, 'https://www.bitpont.com/swap/' + pair.join('/') + '/');
+        }
+      }
+    }
+  }
+  assert.deepEqual(embedded, expected);
+  assert.equal(new Set(images).size, expected.length);
+  assert.equal(images.length, 27);
+  assert.equal(new Set(expected.map(x => x.mobile)).size, 27);
+});
+
+test('chain-specific wallet and action choices cannot be mixed', () => {
+  for (const args of [['base', 'usdt-usdc'], ['solana', 'buy', 'Rainbow'], ['bnb', 'batch', 'Phantom'],
+    ['solana', 'sell', 'https://invalid.example'], ['solana', 'usdt-sol', '__proto__']]) {
+    assert.throws(() => walletAction(...args), RangeError);
+  }
 });

@@ -19,17 +19,39 @@ const markets = new Map([
 
 export const networks = Object.freeze([...markets.keys()]);
 export const actions = Object.freeze(['buy', 'sell', 'batch']);
+const solanaPairs = new Map([
+  ['usdt-usdc', ['USDT', 'USDC']], ['usdc-usdt', ['USDC', 'USDT']],
+  ['sol-usdt', ['SOL', 'USDT']], ['usdt-sol', ['USDT', 'SOL']],
+]);
+const solanaBrowsers = new Map([
+  ['Phantom', 'https://phantom.com/ul/browse/'],
+  ['Solflare', 'https://solflare.com/ul/v1/browse/'],
+  ['Backpack', 'https://backpack.app/ul/v1/browse/'],
+]);
+
+export function actionsFor(network) {
+  if (!markets.has(network)) throw new RangeError('Unsupported network');
+  return network === 'solana' ? ['buy', 'sell', ...solanaPairs.keys(), 'batch'] : [...actions];
+}
+
+export function walletsFor(network) {
+  if (!markets.has(network)) throw new RangeError('Unsupported network');
+  return network === 'solana' ? [...solanaBrowsers.keys()] : [markets.get(network).wallet];
+}
 
 /** Present both links and let the user choose. For another host, replace SOURCE with its public origin. */
-export function walletAction(network, action) {
+export function walletAction(network, action, wallet = markets.get(network)?.wallet) {
   const market = markets.get(network);
-  if (!market || !actions.includes(action)) throw new RangeError('Unsupported network or action');
-  const {name, wallet, native, review} = market;
-  const url = ROOT + market[action];
+  if (!actionsFor(network).includes(action) || !walletsFor(network).includes(wallet)) {
+    throw new RangeError('Unsupported action or wallet');
+  }
+  const {name, native, review} = market;
+  const pair = solanaPairs.get(action);
+  const url = ROOT + (pair ? '/swap/' + pair.join('/').toLowerCase() + '/' : market[action]);
   const encoded = encodeURIComponent(url);
-  const mobile = wallet === 'Phantom'
-    ? 'https://phantom.com/ul/browse/' + encoded + '?ref=' + encodeURIComponent(SOURCE)
+  const mobile = network === 'solana'
+    ? solanaBrowsers.get(wallet) + encoded + '?ref=' + encodeURIComponent(SOURCE)
     : 'https://rainbow.me/dapp?url=' + encoded;
-  const title = action === 'batch' ? 'Mass send' : action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
+  const title = pair ? pair.join(' → ') : action === 'batch' ? 'Mass send' : action === 'buy' ? native + ' → USDC' : 'USDC → ' + native;
   return {network, name, action, title, wallet, mobile, url, review};
 }
