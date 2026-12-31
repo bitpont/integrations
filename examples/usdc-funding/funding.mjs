@@ -263,14 +263,14 @@ export function reviewUsdcSource(order, snapshot) {
   const blocked = { state: 'check-source', validUntil };
   if (source?.network === binancePeg.network) {
     const base = to.network === 'eip155:8453';
-    if (!base && to.native !== 'SOL') return blocked;
+    if (!markets.includes(to)) return blocked;
     if (source.decimals !== 18 || source.usdc?.decimals !== 18 || !matchesToken(source, binancePeg) ||
         !coversFundingInput(binancePeg, source, accountId, source.gas?.requiredUnits)) return blocked;
     return {
       state: 'shortfall', validUntil, missingUnits: String(amount - available),
       label: 'Bridge Binance-Peg USDC from BNB Smart Chain to USDC on ' + to.name,
       url: base ? 'https://www.bitpont.com/bridge/evm-56/usdc/base/usdc/#sourceToken'
-        : 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket'
+        : 'https://www.bitpont.com/bridge/evm-56/usdc/' + to.name.toLowerCase() + '/usdc/#bridgeTicket'
     };
   }
   const from = markets.find(m => m.network === source?.network);

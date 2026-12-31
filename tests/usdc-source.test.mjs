@@ -197,14 +197,19 @@ test('respect the earliest BNB read expiry and remove the link when Base USDC co
   assert.deepEqual(check(data), { state: 'expired' });
 });
 
-test('Binance-Peg USDC remains source only and limited to Base and Solana', () => {
+test('Binance-Peg USDC remains source only and funds all seven native USDC markets', () => {
   assert.equal(check(fromBnb(solana)).url, 'https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/#bridgeTicket');
-  for (const other of markets.slice(2)) assert.equal(check(fromBnb(other)).url, undefined);
+  for (const other of markets.slice(2)) {
+    const data = fromBnb(other);
+    assert.equal(check(data).url, `https://www.bitpont.com/bridge/evm-56/usdc/${other.name.toLowerCase()}/usdc/#bridgeTicket`);
+    data.snapshot.source.gas.units = '0';
+    assert.equal(check(data).state, 'check-source');
+  }
   assert.equal(check(fromBnb(peg)).state, 'unsupported');
 });
 
 test('do not report a covered payment from a mismatched USDC precision', () => {
-  for (const to of [base, solana]) {
+  for (const to of markets) {
     const data = fromBnb(to);
     data.snapshot.usdc.units = data.order.amount;
     assert.equal(check(data).state, 'covered');
@@ -218,8 +223,8 @@ test('do not report a covered payment from a mismatched USDC precision', () => {
   }
 });
 
-test('both Binance-Peg markets require consistent source identity and BNB units', () => {
-  for (const to of [base, solana]) {
+test('all Binance-Peg routes require consistent source identity and BNB units', () => {
+  for (const to of markets) {
     const data = fromBnb(to);
     const { source } = data.snapshot;
     source.accountId = 'different-wallet';
