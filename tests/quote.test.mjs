@@ -23,7 +23,15 @@ test('examples cover every market and keep fee options distinct',()=>{
  for(const {id,kind,from} of routes){
    const {rows}=samples[id].view;
    assert.equal(rows.filter(row=>row.rate==='0.40%').length,1);
-   if(kind==='swap'&&!['solana','sui'].includes(from.network))assert.equal(rows.filter(row=>row.rate==='0%').length,1);
+   // These two simulations replay a single observed fee-bearing provider;
+   // do not invent a zero-fee alternative that was not returned.
+   if(['swap-base-eth-usdc','swap-base-usdc-eth'].includes(id)){
+     assert.match(samples[id].stamp,/offline simulation/);
+     assert.equal(rows.length,1);
+     assert.equal(rows[0].name,'KyberSwap');
+   }else if(kind==='swap'&&!['solana','sui'].includes(from.network)){
+     assert.equal(rows.filter(row=>row.rate==='0%').length,1);
+   }
  }
 });
 for(const route of routes.filter(r=>r.kind==='bridge')){

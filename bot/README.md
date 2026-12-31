@@ -21,6 +21,8 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | --- | --- |
 | `/bitpont` | Shortcuts and syntax |
 | `/bitpont usdc base polygon` | Show only the bridge from native Polygon USDC to Base. Omit `polygon` for all Base sources. |
+| `/bitpont usdc base bnb-usdc` or `/bitpont usdc base bnb-usdt` | Select the exact Binance-Peg stablecoin to bridge to native Base USDC. |
+| `/bitpont swap-base-eth-usdc` or `/bitpont swap-base-usdc-eth` | Open the native ETH market in either direction. |
 | `/bitpont usdc solana` | USDC funding buttons for Solana. Replace `solana` with `base`, `arbitrum` or `ethereum` for another destination. |
 | `/bitpont usdc solana polygon` | Open the native Polygon USDC to Solana USDC bridge. No amount or wallet address is needed. |
 | `/bitpont swap-usdt-usdc 250` | Estimate for 250 USDT to USDC on Solana |
@@ -43,12 +45,14 @@ Open a **private chat** with your bot. Group requests receive a privacy reminder
 | Native USDC on Polygon PoS | `/bitpont usdc base polygon` |
 | Native USDC on Ethereum, Solana, Arbitrum One, Avalanche C-Chain or OP Mainnet | Replace `polygon` with `ethereum`, `solana`, `arbitrum`, `avalanche` or `optimism` |
 | [WBNB on BNB Smart Chain](https://bscscan.com/token/0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c) | `/bitpont usdc base wbnb` |
+| Binance-Peg USDC on BNB Smart Chain (18 decimals) | `/bitpont usdc base bnb-usdc` |
+| Binance-Peg USDT on BNB Smart Chain (18 decimals) | `/bitpont usdc base bnb-usdt` |
 
 For example, someone holding native USDC on Polygon can [review a bridge to Base](https://www.bitpont.com/bridge/polygon/usdc/base/usdc/#sourceToken). Compare both token IDs with [Circle's native USDC list](https://developers.circle.com/stablecoins/usdc-contract-addresses). USDC.e is unsupported. Check POL for gas and any separate POL charge. A user holding native ETH on Base can [swap on Base](https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace) instead.
 
 These buttons carry only the market and form fragment. Enter the amount on Bitpont. Verify the destination network, recipient, current minimum received, approvals, gas and provider costs. Bitpont can earn a [fee](https://www.bitpont.com/fees/). Confirm the receiving account was credited on Base before making a separate payment.
 
-To check the menu in staging, try `/bitpont usdc base polygon` and expect one Polygon bridge button. Adding an amount or using `usdc.e` must produce no button. Use the existing market ID commands for estimates.
+To check the menu in staging, try `/bitpont usdc base polygon` and expect one Polygon bridge button. Adding an amount or using `usdc.e` must produce no button. Use `/bitpont bridge-evm-56-usdc-base-usdc 250` or `/bitpont bridge-evm-56-usdt-base-usdc 250` for a read-only estimate from BNB Smart Chain. Confirm the exact Binance-Peg token and keep BNB for gas. Bare `bnb` is ambiguous and returns no market. EVM swap estimates with a legacy shortcut still require the existing consented public-address resolver, otherwise the bot opens a pair link.
 
 **Getting USDC on Solana.** The private command `/bitpont usdc solana` shows the destination mint and a button for each supported shortcut. A trader with USDT on Solana can [swap on Solana](https://www.bitpont.com/swap/usdt/usdc/). A trader with Binance-Peg [USDT](https://www.bitpont.com/bridge/evm-56/usdt/solana/usdc/) or [USDC](https://www.bitpont.com/bridge/evm-56/usdc/solana/usdc/) can review a bridge from BNB Smart Chain. The menu runs locally and sends no amount or address to Bitpont. Opening a button loads the selected market. Check the source token, receiving mint, fees and minimum before signing.
 
