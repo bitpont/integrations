@@ -13,17 +13,19 @@ Build `checkout` from the verified unpaid invoice. Supply the verified `recipien
 Two invoices can share the same recipient and amount. Set `checkout.references` to the ordered Base58 strings from the trusted invoice, for example `[invoice.paymentReference]`. Use `[]` if no references are allowed. Omitting the field checks only the encoding of scanned references. Never take the expected list from the QR code. Clear the previous panel before every scan. If the references differ, ask the customer to check the invoice before trying again.
 
 ```js
-import { solanaPayOrder } from './solana-pay.mjs';
+import { solanaPayReview } from './solana-pay.mjs';
 import { solanaWalletReader } from './solana-wallet.mjs';
 import { mountUsdcReview } from './source-panel.mjs';
 
 export function offerFunding(root, { uri, checkout, wallet, selected, rpc, paymentReserve, source }) {
-  const order = solanaPayOrder(uri, checkout);
+  const review = solanaPayReview(uri, checkout);
+  if (!review) return;
+  const { order, isCurrent } = review;
   const events = wallet.features['standard:events'];
-  if (!order || !events || !selected()) return;
-  const read = solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source });
+  if (!events || !selected()) return;
+  const read = solanaWalletReader({ order, wallet, selected, rpc, paymentReserve, source, isCurrent });
   if (!read) return;
-  const panel = mountUsdcReview(root, order, read);
+  const panel = mountUsdcReview(root, order, read, { isCurrent });
   const unsubscribe = events.on('change', () => panel.destroy());
   return () => {
     unsubscribe();
@@ -31,6 +33,10 @@ export function offerFunding(root, { uri, checkout, wallet, selected, rpc, payme
   };
 }
 ```
+
+Keep the original invoice current. If provided, `status` must be `'open'`, `pending` must be `false` and `decimals` must be `6`. Use `network` alone for Solana and omit the EVM `chainId` field. The merchant must still verify that payment is due if status is absent.
+
+The reader and panel call `isCurrent` locally. A 7 USDC discount on the example invoice removes the gap. A changed reference, pending payment or discount invalidates the old review at its next check, including a link click. Refresh merchant data outside this callback. Once a check fails, verify the new request and start over.
 
 Call the returned cleanup function before changing the selected account, invoice, wallet, input or network, on payment start and on unmount. Mount a fresh panel after checking the new terms.
 
