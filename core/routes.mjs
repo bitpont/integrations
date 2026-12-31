@@ -2,6 +2,8 @@
 const networkTable = {
   base:['Base','evm:8453','base'], bnb:['BNB Chain','evm:56','evm-56'],
   ethereum:['Ethereum','evm:1','ethereum'], arbitrum:['Arbitrum','evm:42161','arbitrum'],
+  optimism:['Optimism','evm:10','optimism'], polygon:['Polygon','evm:137','polygon'],
+  avalanche:['Avalanche','evm:43114','avalanche'],
   solana:['Solana','solana:mainnet','solana'], sui:['Sui','sui:mainnet','sui']
 };
 const nativeETH='0x0000000000000000000000000000000000000000';
@@ -16,9 +18,15 @@ const bnbUsdc=asset('bnb','USDC','0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',18
 const bnbWrapped=asset('bnb','WBNB','0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c',18);
 const ethUsd=asset('ethereum','USDC','0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',6);
 const arbUsd=asset('arbitrum','USDC','0xaf88d065e77c8cc2239327c5edb3a432268e5831',6);
+const optimismUsd=asset('optimism','USDC','0x0b2c639c533813f4aa9d7837caf62653d097ff85',6);
+const polygonUsd=asset('polygon','USDC','0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',6);
+const avalancheUsd=asset('avalanche','USDC','0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',6);
 const solUsd=asset('solana','USDC','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',6);
 const solUsdt=asset('solana','USDT','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',6);
 const solAsset=asset('solana','SOL','So11111111111111111111111111111111111111112',9);
+const optimismNative=asset('optimism','ETH',nativeETH,18);
+const polygonNative=asset('polygon','POL',nativeETH,18);
+const avalancheNative=asset('avalanche','AVAX',nativeETH,18);
 const suiUsd=asset('sui','USDC','0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC',6);
 const suiAsset=asset('sui','SUI','0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI',9);
 function market(a,b) {
@@ -37,7 +45,10 @@ export const routes=Object.freeze([
   ...roundTrip(baseWeth,baseUsd), ...roundTrip(bnbUsdt,bnbWrapped),
   ...roundTrip(solAsset,solUsd), ...roundTrip(asset('ethereum','ETH',nativeETH,18),ethUsd),
   ...roundTrip(asset('arbitrum','ETH',nativeETH,18),arbUsd),
+  ...roundTrip(optimismNative,optimismUsd), ...roundTrip(polygonNative,polygonUsd),
+  ...roundTrip(avalancheNative,avalancheUsd),
   ...roundTrip(baseUsd,ethUsd), ...roundTrip(baseUsd,solUsd), ...roundTrip(baseUsd,arbUsd),
+  ...roundTrip(baseUsd,optimismUsd), ...roundTrip(baseUsd,polygonUsd), ...roundTrip(baseUsd,avalancheUsd),
   market(bnbWrapped,baseUsd),market(ethUsd,solUsd),
   ...roundTrip(solUsdt,solUsd), ...roundTrip(solUsdt,solAsset),
   ...roundTrip(suiAsset,suiUsd),

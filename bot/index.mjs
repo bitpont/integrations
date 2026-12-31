@@ -14,15 +14,42 @@ const BUSY = 'Quote limit reached. Try again later.';
 const validUser = id => /^[1-9]\d{0,19}$/.test(String(id));
 const isEvmSwap = route => route.kind === 'swap' && route.from.chain.startsWith('evm:');
 
-// Discord API chat input, STRING choices, exact decimal as STRING, INTEGER bps.
+// Filter before applying Discord's per-response limit. The index contains only
+// reviewed public shortcuts. Typing never triggers a quote or wallet lookup.
+const shortcuts = routes.map(r => ({
+  name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id
+}));
+
+function suggestMarkets(input) {
+  if (typeof input !== 'string' || input.length > 100) return [];
+  const query = input.trim().toLowerCase();
+  const exact = shortcuts.find(c => c.value === query);
+  if (exact) return [exact];
+  const terms = (query.match(/[a-z0-9]+/g) ?? []).filter(t => t !== 'to');
+  if (query && !terms.length) return [];
+  const ordered = [], other = [];
+  for (const choice of shortcuts) {
+    const label = choice.name.toLowerCase().replaceAll('avalanche', 'avalanche avax');
+    const words = label.split(/[^a-z0-9]+/);
+    if (!terms.every(t => words.some(w => w.startsWith(t)))) continue;
+    // Prefer the typed direction, but leave the reverse available for review.
+    let start = 0;
+    const inOrder = terms.every(t => {
+      const match = words.findIndex((w, i) => i >= start && w.startsWith(t));
+      start = match + 1;
+      return match !== -1;
+    });
+    (inOrder ? ordered : other).push(choice);
+  }
+  return ordered.concat(other).slice(0, 25);
+}
+
 export const discordCommand = {
   name: 'bitpont', type: 1,
   description: 'Review a Bitpont swap or bridge. Include an amount to request an estimate.',
   options: [
-    { name: 'market', type: 3, description: 'Choose a pair and direction', required: true,
-      // Discord caps static STRING choices at 25. The free-text bitpont-market
-      // command remains available for the overflow routes and future additions.
-      choices: routes.slice(0,25).map(r => ({ name: (r.kind === 'swap' ? 'Swap · ' : 'Bridge · ') + r.label, value: r.id })) },
+    { name: 'market', type: 3, description: 'Search swaps and bridges by token or network, then select a direction',
+      required: true, autocomplete: true, max_length: 100 },
     { name: 'amount', type: 3, description: 'Amount in source tokens, e.g. 0.1', min_length: 1, max_length: 97 },
     { name: 'bps', type: 4, description: 'Slippage in basis points, default 50 (0.50%)', min_value: 1, max_value: 300 }
   ]
@@ -84,10 +111,16 @@ function summaryOf(route, view) {
     'Refresh by '+new Date(view.expiresAt).toISOString()].join('\n');
 }
 
+// Keep the help and error prompts in sync with the installed shortcuts.
+const usdcDestinations = [...new Set(routes.filter(r => r.to.symbol === 'USDC')
+  .map(r => r.to.network))].join(', ');
+
 function catalogue(kind) {
   const lines = [
     'Bitpont markets',
-    'Get USDC: /bitpont usdc solana (or base, arbitrum, ethereum)',
+    'Get USDC: /bitpont usdc solana',
+    'USDC destinations: ' + usdcDestinations,
+    'One Base route: /bitpont usdc base polygon',
     '/bitpont MARKET AMOUNT [BPS]',
     'Use a Widget Studio ID or one of the shortcuts below.',
     '/bitpont find swap base USDC',
@@ -103,13 +136,77 @@ function catalogue(kind) {
   return { text: lines.join('\n') };
 }
 
+// Fill gaps in the local catalogue without adding quote or Discord shortcuts.
+// Enter at the source token so the recipient and Compare routes fit on mobile.
+const extraBaseBridges = [
+  ['Avalanche', 'evm:43114', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+  ['Polygon', 'evm:137', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+  ['Optimism', 'evm:10', '0x0b2c639c533813f4aa9d7837caf62653d097ff85']
+];
+
+function baseUsdcMenu(options, source) {
+  const choices = [
+    { key:'eth', text:'Swap ETH on Base', asset:'Native ETH',
+      url:'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace' },
+    ...options.map(({kind, from, url}) => ({
+      key:from.symbol === 'USDC' ? from.network : from.symbol.toLowerCase(),
+      text:(kind === 'swap' ? 'Swap ' + from.symbol + ' on ' : 'Bridge ' + from.symbol + ' from ') + from.name,
+      asset:from.address,
+      url:url + (kind === 'swap' ? '#swap-workspace' : '#sourceToken')
+    }))
+  ];
+  // A newer catalogue may already contain some or all of these bridges.
+  // Never offer two buttons for one source or substitute a different token.
+  const conflict = { text:'Check the Base USDC catalogue before continuing. ' + PRIVACY };
+  const target = options[0].to;
+  if (target.chain !== 'evm:8453' || target.decimals !== 6 ||
+      target.address !== '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913') return conflict;
+  for (const [name, chain, asset] of extraBaseBridges) {
+    const key = name.toLowerCase();
+    const url = 'https://www.bitpont.com/bridge/' + key + '/usdc/base/usdc/';
+    const listed = options.find(r => r.from.network === key && r.from.symbol === 'USDC');
+    if (listed) {
+      if (listed.kind !== 'bridge' || listed.from.chain !== chain || listed.from.address !== asset ||
+          listed.from.decimals !== 6 || listed.url !== url) return conflict;
+      continue;
+    }
+    choices.push({ key, text:'Bridge USDC from ' + name, asset, url:url + '#sourceToken' });
+  }
+  if (new Set(choices.map(c => c.key)).size !== choices.length ||
+      new Set(choices.map(c => c.url)).size !== choices.length) return conflict;
+  const selected = source === undefined ? choices : choices.filter(c => c.key === source.toLowerCase());
+  if (!selected.length || (source !== undefined && selected.length !== 1)) {
+    return { text:'Choose a source with /bitpont usdc base. ' + PRIVACY };
+  }
+  const intro = source === undefined
+    ? 'Choose what you have. For one route, try /bitpont usdc base polygon.'
+    : selected[0].text + '\n' + selected[0].asset;
+  let caution = 'Use native USDC for USDC bridges. USDC.e is unsupported. ';
+  if (source !== undefined) {
+    const key = selected[0].key;
+    if (key === 'polygon') caution = 'Use native USDC. Check POL for gas and any extra source charge. ';
+    if (key === 'eth' || key === 'weth') caution = 'Keep enough native ETH on Base for gas. ';
+    if (key === 'wbnb') caution = 'Check that you hold wrapped BNB and have BNB for gas. ';
+  }
+  return {
+    text:'Receive USDC on Base\n' + options[0].to.address + '\n\n' + intro +
+      '\n' + caution +
+      'Check the recipient, gas, fees and fresh minimum received. Bitpont may earn a fee. ' +
+      'Confirm USDC arrived on Base before paying separately.\n' + PRIVACY,
+    keyboard:selected.map(({text, url}) => [{text, url}])
+  };
+}
+
 // Show only reviewed shortcuts. Building the menu never contacts a quote or wallet service.
 function usdcMenu(args) {
-  const destination = args.length === 2 ? args[1].toLowerCase() : '';
+  const destination = args[1]?.toLowerCase();
   const options = routes.filter(r => r.to.network === destination && r.to.symbol === 'USDC');
-  if (!options.length || options.some(r => r.to !== options[0].to)) {
-    return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by solana, base, arbitrum or ethereum. ' + PRIVACY };
+  const validLength = args.length === 2 || (destination === 'base' && args.length === 3);
+  if (!validLength || !options.length || options.some(r => r.to !== options[0].to)) {
+    return { text: 'Choose where to receive USDC. Use /bitpont usdc followed by one of these networks: ' +
+      usdcDestinations + '. ' + PRIVACY };
   }
+  if (destination === 'base') return baseUsdcMenu(options, args[2]);
   const target = options[0].to;
   return {
     text: 'Receive USDC on ' + target.name + '\n' + target.address +
@@ -225,7 +322,7 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
     let response;
     if (!args.length || (args.length === 1 && ['swap','bridge','help'].includes(args[0]))) {
       response = catalogue(args[0] === 'help' ? undefined : args[0]);
-    } else if (args[0] === 'usdc') {
+    } else if (args[0].toLowerCase() === 'usdc') {
       response = usdcMenu(args);
     } else if (args[0] === 'find') {
       response = await respond({platform:'telegram',userId:String(ctx.from.id),direct:true,search:args});
@@ -247,15 +344,28 @@ export function createBitpontBot({ evmAddress, transport = fetch } = {}) {
   }
 
   async function handleDiscord(interaction) {
-    if (!interaction.isChatInputCommand() || !['bitpont','bitpont-market'].includes(interaction.commandName) ||
+    if (!['bitpont','bitpont-market'].includes(interaction.commandName) ||
         interaction.user?.bot || !validUser(interaction.user?.id)) return false;
+    if (interaction.isAutocomplete?.()) {
+      if (interaction.commandName !== 'bitpont') return false;
+      const focused = interaction.options.getFocused(true);
+      if (focused.name !== 'market') return false;
+      await interaction.respond(suggestMarkets(focused.value));
+      return true;
+    }
+    if (!interaction.isChatInputCommand()) return false;
     await interaction.deferReply({ flags: 64 }); // MessageFlags.Ephemeral
     const market = interaction.options.getString('market', true).trim();
-    const response = await respond({ platform: 'discord', userId: String(interaction.user.id),
-      direct: !interaction.inGuild() && interaction.context === 1, // BOT_DM only
-      market, search:/^find(?:\s|$)/.test(market) ? market.split(/\s+/) : undefined,
-      amount: interaction.options.getString('amount') ?? undefined,
-      bps: interaction.options.getInteger('bps') ?? undefined });
+    // Discord also accepts typed text. Require a reviewed shortcut before resolving a quote.
+    const response = interaction.commandName === 'bitpont' && !routes.some(r => r.id === market)
+      ? {text:'Select a market from the suggestions. For full IDs and token search, use /bitpont-market.'}
+      : await respond({
+          platform: 'discord', userId: String(interaction.user.id),
+          direct: !interaction.inGuild() && interaction.context === 1, // BOT_DM only
+          market, search:/^find(?:\s|$)/.test(market) ? market.split(/\s+/) : undefined,
+          amount: interaction.options.getString('amount') ?? undefined,
+          bps: interaction.options.getInteger('bps') ?? undefined
+        });
     await interaction.editReply({ content: response.text, allowedMentions: { parse: [] },
       components: response.url ? [{ type: 1, components: [
         { type: 2, style: 5, label: BUTTON, url: response.url }
