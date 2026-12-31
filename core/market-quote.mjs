@@ -1,5 +1,5 @@
 // Public estimates only. The caller resolves the pair against Bitpont's catalogue first.
-import {isLifiInputFee,jupiterCollector,checkVenueFee} from './display.mjs';
+import {isLifiInputFee,jupiterCollector,checkVenueFee,validAtomicAmount} from './display.mjs';
 const origin='https://www.bitpont.com';
 const evm=/^evm:[1-9]\d{0,9}$/;
 const addr=/^0x[\da-fA-F]{40}$/;
@@ -243,6 +243,7 @@ export function checkMarketView(view,route,quantity,slippageBps){
     names.add(row.name);
     const output=displayUnits(row.output,route.to.decimals);
     const minimum=displayUnits(row.minimum,route.to.decimals);
+    check(validAtomicAmount(String(output),route.to)&&validAtomicAmount(String(minimum),route.to));
     if(route.kind==='swap')checkSwapMinimum(String(output),String(minimum),slippageBps,route.from.network);
     else check(route.kind==='bridge'&&minimum<=output);
     checkDisplayFee(route,quantity,row,output,inputFee,index,view.rows.length);
@@ -276,6 +277,7 @@ async function normalize(route,body,payload,amount,started){
   }
   function row(name,out,min,feeToken,cost,bps=40){
     check(name&&[0,40].includes(bps));
+    check(validAtomicAmount(out,b)&&validAtomicAmount(min,b));
     if(route.kind==='swap')checkSwapMinimum(out,min,body.slippageBps,network);
     else check(uint(min)<=uint(out));
     check(bps?uint(cost)>0n:cost==='0');
