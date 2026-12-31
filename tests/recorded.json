@@ -1053,5 +1053,97 @@
       ]
     },
     "stamp": "as an offline simulation"
+  },
+  "swap-base-eth-usdc": {
+    "quantity": "0.1",
+    "view": {
+      "expiresAt": 1798692282806,
+      "quantity": "0.1",
+      "rows": [
+        {
+          "name": "KyberSwap",
+          "output": "163.742665",
+          "minimum": "162.92395",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "0.0004 ETH"
+        }
+      ],
+      "notes": [
+        "Offline simulation based on an expired indicative quote. Request a fresh quote on Bitpont.",
+        "Only the observed provider is shown; this is not an exhaustive comparison. Missing fees are unknown.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation from an indicative quote observed 2026-12-31 04:44 UTC"
+  },
+  "swap-base-usdc-eth": {
+    "quantity": "250",
+    "view": {
+      "expiresAt": 1798692282673,
+      "quantity": "250",
+      "rows": [
+        {
+          "name": "KyberSwap",
+          "output": "0.151459184144824544",
+          "minimum": "0.15070188822410042",
+          "symbol": "ETH",
+          "rate": "0.40%",
+          "fee": "1 USDC"
+        }
+      ],
+      "notes": [
+        "Offline simulation based on an expired indicative quote. Request a fresh quote on Bitpont.",
+        "Only the observed provider is shown; this is not an exhaustive comparison. Missing fees are unknown.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation from an indicative quote observed 2026-12-31 04:44 UTC"
+  },
+  "bridge-evm-56-usdc-base-usdc": {
+    "quantity": "250",
+    "view": {
+      "expiresAt": 1798692285399,
+      "quantity": "250",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "248.757465",
+          "minimum": "248.757465",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "1 USDC"
+        }
+      ],
+      "notes": [
+        "Offline simulation based on an expired indicative quote. Request a fresh quote on Bitpont.",
+        "Only the observed provider is shown; this is not an exhaustive comparison. Missing fees are unknown.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation from an indicative quote observed 2026-12-31 04:44 UTC"
+  },
+  "bridge-evm-56-usdt-base-usdc": {
+    "quantity": "250",
+    "view": {
+      "expiresAt": 1798692285738,
+      "quantity": "250",
+      "rows": [
+        {
+          "name": "deBridge",
+          "output": "248.305102",
+          "minimum": "248.305102",
+          "symbol": "USDC",
+          "rate": "0.40%",
+          "fee": "1 USDT"
+        }
+      ],
+      "notes": [
+        "Offline simulation based on an expired indicative quote. Request a fresh quote on Bitpont.",
+        "Only the observed provider is shown; this is not an exhaustive comparison. Missing fees are unknown.",
+        "Network and approval costs may be extra."
+      ]
+    },
+    "stamp": "as an offline simulation from an indicative quote observed 2026-12-31 04:44 UTC"
   }
 }

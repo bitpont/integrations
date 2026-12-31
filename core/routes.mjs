@@ -37,19 +37,20 @@ function market(a,b) {
   const path='/'+kind+'/'+pair.toLowerCase()+'/';
   return Object.freeze({id:path.slice(1,-1).replaceAll('/','-'),kind,from:a,to:b,
     label:kind==='swap'?a.name+' · '+a.symbol+' → '+b.symbol:
-        a.symbol+' on '+a.name+' → '+b.symbol+' on '+b.name,
+        (a.network==='bnb' && ['USDC','USDT'].includes(a.symbol)?'Binance-Peg ':'')+a.symbol+' on '+a.name+' → '+b.symbol+' on '+b.name,
     url:'https://www.bitpont.com'+path});
 }
 const roundTrip=(a,b)=>[market(a,b),market(b,a)];
 export const routes=Object.freeze([
-  ...roundTrip(baseWeth,baseUsd), ...roundTrip(bnbUsdt,bnbWrapped),
+  ...roundTrip(baseWeth,baseUsd), ...roundTrip(asset('base','ETH',nativeETH,18),baseUsd),
+  ...roundTrip(bnbUsdt,bnbWrapped),
   ...roundTrip(solAsset,solUsd), ...roundTrip(asset('ethereum','ETH',nativeETH,18),ethUsd),
   ...roundTrip(asset('arbitrum','ETH',nativeETH,18),arbUsd),
   ...roundTrip(optimismNative,optimismUsd), ...roundTrip(polygonNative,polygonUsd),
   ...roundTrip(avalancheNative,avalancheUsd),
   ...roundTrip(baseUsd,ethUsd), ...roundTrip(baseUsd,solUsd), ...roundTrip(baseUsd,arbUsd),
   ...roundTrip(baseUsd,optimismUsd), ...roundTrip(baseUsd,polygonUsd), ...roundTrip(baseUsd,avalancheUsd),
-  market(bnbWrapped,baseUsd),market(ethUsd,solUsd),
+  market(bnbWrapped,baseUsd),market(bnbUsdc,baseUsd),market(bnbUsdt,baseUsd),market(ethUsd,solUsd),
   ...roundTrip(solUsdt,solUsd), ...roundTrip(solUsdt,solAsset),
   ...roundTrip(suiAsset,suiUsd),
   market(bnbUsdc,solUsd),market(bnbUsdt,solUsd),market(bnbUsdt,arbUsd),
