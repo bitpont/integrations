@@ -4,7 +4,7 @@
 
 [Connect an AI client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) · [Try a widget](https://www.bitpont.com/developers/widgets/) · [Choose your download](https://github.com/bitpont/integrations/blob/v1.3.0/DOWNLOADS.md)
 
-- Use the Partner Kit for widgets, the quote relay, Safe payout reviews and Solana Pay wallet examples. The widget keeps a direct market link if its script fails to load. Quote checks now reject outputs outside the destination token’s range.
+- Use the Partner Kit for widgets, the quote relay, Safe payout reviews and Solana Pay wallet examples. Telegram and Discord bots can offer new Base ETH and BNB Smart Chain stablecoin routes. The widget keeps a direct market link if its script fails to load. Quote checks now reject outputs outside the destination token’s range.
 - Try the hosted examples or nine agent settings. Use the Postman collection for one network lookup or import an n8n workflow to check a USDC contract or request a SOL quote.
 - Review optional funding steps for Stripe, BTCPay, Coinbase Business, Shopify Dawn and Safe using the individual downloads. For WooCommerce staging, choose the matching Classic or Checkout Blocks ZIP.
 

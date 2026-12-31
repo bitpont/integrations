@@ -24,7 +24,7 @@ If an order needs 25 USDC on Base and a verified balance covers 18 USDC, the gap
 
 | Download | What to try |
 | --- | --- |
-| [Partner Kit](https://github.com/bitpont/integrations/releases/download/v1.3.0/Bitpont-Partner-Kit-1.3.0.zip) | Follow the [partner guide](PARTNERS.md) to add a widget, use Bitpont quotes through a relay or check a Solana Pay shortfall. |
+| [Partner Kit](https://github.com/bitpont/integrations/releases/download/v1.3.0/Bitpont-Partner-Kit-1.3.0.zip) | Follow the [partner guide](PARTNERS.md) to add a widget, [connect Telegram or Discord](bot/README.md), use Bitpont quotes through a relay or check a Solana Pay shortfall. |
 | [Stripe Payment Element](https://github.com/bitpont/integrations/releases/download/v1.3.0/Bitpont-Stripe-Payment-Element.zip) | [Review the payment flow](examples/usdc-funding/STRIPE.md) with a simulated order. |
 | [BTCPay invoice](https://github.com/bitpont/integrations/releases/download/v1.3.0/Bitpont-BTCPay-Review.zip) | [Check an invoice](examples/btcpay/README.md) and see what happens when it expires. |
 | [Wallet checkout](https://github.com/bitpont/integrations/releases/download/v1.3.0/Bitpont-Wallet-Checkout-Example.zip) | Open `checkout.html` with synthetic balances. [Review wallet selection](examples/usdc-funding/MIPD.md) before integrating. |
